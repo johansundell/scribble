@@ -70,6 +70,7 @@ type shareLink struct {
 	about      string // what the tab says first
 	create     string // the label of the button that makes it
 	defaultTTL string // the picker's label to start with
+	aboutLive  bool   // what the tab says first stays once the link is live
 	url        func(notes.Share) string
 	expires    func(notes.Share) *time.Time
 	clear      func(*notes.Share)
@@ -77,6 +78,7 @@ type shareLink struct {
 	unshare    func(*client.Client, context.Context, int64) error
 }
 
+// viewLink and editLink are the note's two links (ADR 11, ADR 15).
 var (
 	viewLink = shareLink{
 		name: "View link", about: shareExplanation, create: "Create public link", defaultTTL: "Never",
@@ -87,7 +89,7 @@ var (
 		unshare: (*client.Client).UnshareNote,
 	}
 	editLink = shareLink{
-		name: "Edit link", about: shareEditWarning, create: "Create edit link", defaultTTL: "In 1 day",
+		name: "Edit link", about: shareEditWarning, aboutLive: true, create: "Create edit link", defaultTTL: "In 1 day",
 		url:     func(sh notes.Share) string { return sh.EditURL },
 		expires: func(sh notes.Share) *time.Time { return sh.EditExpiresAt },
 		clear:   func(sh *notes.Share) { sh.EditURL, sh.EditExpiresAt = "", nil },
@@ -107,21 +109,21 @@ func (l *shareLink) live(sh notes.Share, now time.Time) string {
 
 // shareDialog is the open Share dialog of note id.
 type shareDialog struct {
-	ui     *UI
-	id     int64
-	expiry bool // the server takes an expiry and makes edit links
-	sh     notes.Share
-	tabs   *container.AppTabs
-	links  []*shareTab
-	d      dialog.Dialog
+	ui       *UI
+	id       int64
+	level8   bool // the server is at shareEditAPILevel: it takes an expiry and makes edit links
+	sh       notes.Share
+	tabs     *container.AppTabs
+	linkTabs []*shareTab
+	d        dialog.Dialog
 }
 
 // shareTab is the dialog's tab of one link.
 type shareTab struct {
-	link *shareLink
-	ttl  string // the picker's label
-	item *container.TabItem
-	body *fyne.Container // rebuilt by show
+	link     *shareLink
+	ttlLabel string // the picker's choice
+	item     *container.TabItem
+	body     *fyne.Container // rebuilt by show
 }
 
 // showShare opens the Share dialog of the open note, as the server has it.
@@ -137,15 +139,15 @@ func (ui *UI) showShare() {
 		return
 	}
 	_, api := ui.c.ServerVersion()
-	s := &shareDialog{ui: ui, id: id, expiry: api == 0 || api >= shareEditAPILevel, tabs: container.NewAppTabs()}
+	s := &shareDialog{ui: ui, id: id, level8: api == 0 || api >= shareEditAPILevel, tabs: container.NewAppTabs()}
 	links := []*shareLink{&viewLink}
-	if s.expiry {
+	if s.level8 {
 		links = append(links, &editLink)
 	}
 	for _, l := range links {
-		tab := &shareTab{link: l, ttl: l.defaultTTL, body: container.NewVBox()}
+		tab := &shareTab{link: l, ttlLabel: l.defaultTTL, body: container.NewVBox()}
 		tab.item = container.NewTabItem(l.name, tab.body)
-		s.links = append(s.links, tab)
+		s.linkTabs = append(s.linkTabs, tab)
 		s.tabs.Append(tab.item)
 	}
 	s.d = dialog.NewCustom("Share "+ui.current.Title, "Done", s.tabs, ui.w)
@@ -158,7 +160,7 @@ func (ui *UI) showShare() {
 func (s *shareDialog) show(sh notes.Share, failed *shareTab, problem string) {
 	s.sh = sh
 	now := time.Now()
-	for _, tab := range s.links {
+	for _, tab := range s.linkTabs {
 		url := tab.link.live(sh, now)
 		tab.item.Text = tab.link.name
 		if url != "" {
@@ -169,17 +171,17 @@ func (s *shareDialog) show(sh notes.Share, failed *shareTab, problem string) {
 		about.Wrapping = fyne.TextWrapWord
 		if url == "" {
 			objs = append(objs, about)
-			if s.expiry {
-				picker := widget.NewSelect(nil, func(label string) { tab.ttl = label })
+			if s.level8 {
+				picker := widget.NewSelect(nil, func(label string) { tab.ttlLabel = label })
 				for _, c := range shareTTLs {
 					picker.Options = append(picker.Options, c.label)
 				}
-				picker.SetSelected(tab.ttl)
+				picker.SetSelected(tab.ttlLabel)
 				objs = append(objs, container.NewBorder(nil, nil, widget.NewLabel("Expires"), nil, picker))
 			}
 			objs = append(objs, widget.NewButton(tab.link.create, func() { s.create(tab) }))
 		} else {
-			if tab.link == &editLink {
+			if tab.link.aboutLive {
 				objs = append(objs, about)
 			}
 			// Selectable, not editable: the link is the server's.
@@ -213,8 +215,8 @@ func (s *shareDialog) show(sh notes.Share, failed *shareTab, problem string) {
 // shareEditAPILevel is sent none, for a link that never expires.
 func (s *shareDialog) create(tab *shareTab) {
 	ttl := ""
-	if s.expiry {
-		ttl = ttlOf(tab.ttl)
+	if s.level8 {
+		ttl = ttlOf(tab.ttlLabel)
 	}
 	ctx, cancel := requestContext()
 	defer cancel()

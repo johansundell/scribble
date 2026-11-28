@@ -387,7 +387,7 @@ limit stays. Never set it on a server with notes of your own.
   of the web app: with `WEB_TOTP_SECRET` unset they answer 404. Deleting a note
   revokes its link. (#83) A link can expire in 1 hour, 1 day, 7 days or 30
   days, or never (the default); the pane and the public page show when, and
-  an expired link answers 404 like a revoked one. (#145) The desktop app
+  an expired link answers 410. (#145) The desktop app
   has the same in its **Share** button and File → Share note…: Create
   public link, Copy link, a QR code and Revoke link. (#142) Against a
   server at API level 8 its dialog has a **View link** tab and an **Edit
