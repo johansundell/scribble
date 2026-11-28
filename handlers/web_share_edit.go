@@ -46,7 +46,8 @@ const (
 )
 
 // editLinkNote is the note behind the edit link in :token and the link, or
-// a 404 when the token is unknown, revoked or expired.
+// a 404 when the token is unknown or revoked and a 410 when it expired. Pages
+// pass the error to shareGone.
 func (h *Handler) editLinkNote(c *gin.Context) (store.NoteStore, *notes.Note, store.Share, error) {
 	publicHeaders(c)
 	ns, err := h.noteStore()
@@ -65,7 +66,7 @@ func (h *Handler) editLinkNote(c *gin.Context) (store.NoteStore, *notes.Note, st
 func (h *Handler) EditShared(c *gin.Context) error {
 	_, n, sh, err := h.editLinkNote(c)
 	if err != nil {
-		return err
+		return h.shareGone(c, err)
 	}
 	out, err := renderSharedNote(n.Body)
 	if err != nil {
@@ -103,7 +104,7 @@ func linkEditor(token string) *noteEditor {
 func (h *Handler) EditSharedForm(c *gin.Context) error {
 	_, n, sh, err := h.editLinkNote(c)
 	if err != nil {
-		return err
+		return h.shareGone(c, err)
 	}
 	ed := sharedEditor(n, sh.Token)
 	ed.Body, ed.Revision = n.Body, n.Revision
@@ -192,7 +193,7 @@ func (h *Handler) EditSharedPreview(c *gin.Context) error {
 func (h *Handler) EditSharedHistory(c *gin.Context) error {
 	ns, n, sh, err := h.editLinkNote(c)
 	if err != nil {
-		return err
+		return h.shareGone(c, err)
 	}
 	ctx := c.Request.Context()
 	all, err := ns.NoteVersions(ctx, n.ID)
@@ -271,6 +272,31 @@ type sharedPage struct {
 func publicHeaders(c *gin.Context) {
 	c.Header("Referrer-Policy", "no-referrer")
 	c.Header("X-Robots-Tag", "noindex")
+}
+
+// shareGone answers a share link's page whose lookup failed with err: the
+// link-gone page (#210), 410 when the link expired and 404 when it is
+// unknown, revoked or its note deleted. Any other error passes through.
+func (h *Handler) shareGone(c *gin.Context, err error) error {
+	if !errors.Is(err, store.ErrNoteNotFound) {
+		return err
+	}
+	expired := errors.Is(err, store.ErrShareExpired)
+	status := http.StatusNotFound
+	if expired {
+		status = http.StatusGone
+	}
+	tmpl, perr := template.New("share_gone.html").Funcs(webFuncs).ParseFS(h.templates, "tmpl/share_gone.html")
+	if perr != nil {
+		return httperror.ReturnWithHTTPStatus(perr, http.StatusInternalServerError)
+	}
+	publicHeaders(c)
+	c.Header("Content-Type", "text/html; charset=utf-8")
+	c.Status(status)
+	if perr := tmpl.Execute(c.Writer, struct{ Expired bool }{expired}); perr != nil {
+		return httperror.ReturnWithHTTPStatus(perr, http.StatusInternalServerError)
+	}
+	return nil
 }
 
 // renderShared renders a share link's public page with p.

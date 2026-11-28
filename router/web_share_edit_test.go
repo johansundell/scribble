@@ -137,7 +137,7 @@ func TestWebShareEdit_Page(t *testing.T) {
 		t.Errorf("edit token at /s/ = %d, want 404", w.Code)
 	}
 
-	// An expiry is shown; an expired link is a 404.
+	// An expiry is shown; an expired link is gone (#210).
 	soon := time.Now().Add(time.Hour)
 	if _, err := e.store.ShareNoteEdit(context.Background(), n.ID, &soon); err != nil {
 		t.Fatal(err)
@@ -146,8 +146,8 @@ func TestWebShareEdit_Page(t *testing.T) {
 	past := time.Now().Add(-time.Minute)
 	e.store.ShareNoteEdit(context.Background(), n.ID, &past)
 	for _, p := range []string{"", "/edit", "/history"} {
-		if w := e.do(get("/e/" + tok + p)); w.Code != http.StatusNotFound {
-			t.Errorf("expired GET /e/…%s = %d, want 404", p, w.Code)
+		if w := e.do(get("/e/" + tok + p)); w.Code != http.StatusGone {
+			t.Errorf("expired GET /e/…%s = %d, want 410", p, w.Code)
 		}
 	}
 

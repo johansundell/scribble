@@ -198,14 +198,14 @@ func TestWebShare_Expiry(t *testing.T) {
 		t.Errorf("unknown ttl = %d, want 400", w.Code)
 	}
 
-	// An expired link is a plain 404, and the pane offers a new one.
+	// An expired link is gone (#210), and the pane offers a new one.
 	past := time.Now().Add(-time.Minute)
 	tok, err := e.store.ShareNote(ctx, n.ID, &past)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if w := e.do(get("/s/" + tok)); w.Code != http.StatusNotFound {
-		t.Errorf("expired link = %d, want 404", w.Code)
+	if w := e.do(get("/s/" + tok)); w.Code != http.StatusGone {
+		t.Errorf("expired link = %d, want 410", w.Code)
 	}
 	wantBody(t, e.do(get(sharePath(n), c)), http.StatusOK, ">Create public link</button>")
 }
