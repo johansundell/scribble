@@ -1,6 +1,7 @@
 package router_test
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -644,14 +645,44 @@ func TestSameOrigin(t *testing.T) {
 func TestWebHeader_BrandAndTagline(t *testing.T) {
 	e := newWebEnv(t)
 	c := e.login(t)
-	for _, req := range []*http.Request{get("/", c), get("/login")} {
-		w := e.do(req)
-		wantBody(t, w, http.StatusOK,
-			`<div class="app-brand">`,
-			`<span class="app-logo" aria-hidden="true"></span>`,
-			`<span class="app-name">Scribble</span>`,
-			`<span class="app-tagline">a note is never alone</span>`,
-		)
+	ctx := context.Background()
+	n := e.note(t, "# Shared\nbody")
+	view, err := e.store.ShareNote(ctx, n.ID, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	edit, err := e.store.ShareNoteEdit(ctx, n.ID, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The app's pages and every public share page (#213) carry the brand;
+	// the share pages carry none of the app's controls.
+	for _, tc := range []struct {
+		req    *http.Request
+		status int
+		public bool
+	}{
+		{get("/", c), http.StatusOK, false},
+		{get("/login"), http.StatusOK, false},
+		{get("/s/" + view), http.StatusOK, true},
+		{get("/e/" + edit), http.StatusOK, true},
+		{get("/e/" + edit + "/edit"), http.StatusOK, true},
+		{get("/e/" + edit + "/history"), http.StatusOK, true},
+		{get("/s/nope"), http.StatusNotFound, true}, // the Link-gone page
+	} {
+		t.Run(tc.req.URL.Path, func(t *testing.T) {
+			w := e.do(tc.req)
+			wantBody(t, w, tc.status,
+				`<header class="app-header">`,
+				`<div class="app-brand">`,
+				`<span class="app-logo" aria-hidden="true"></span>`,
+				`<span class="app-name">Scribble</span>`,
+				`<span class="app-tagline">a note is never alone</span>`,
+			)
+			if tc.public {
+				wantNot(t, w.Body.String(), "data-theme-toggle", "Log out", "header-actions")
+			}
+		})
 	}
 
 	// The stylesheet defines the logo background and hides the tagline on phones.
@@ -669,4 +700,3 @@ func TestWebHeader_BrandAndTagline(t *testing.T) {
 		}
 	}
 }
-

@@ -1,5 +1,6 @@
-{{/* A share link's public page (#83): the note and nothing of the app
-around it. Its [[links]] go through the login screen. Behind an edit link
+{{/* A share link's public page (#83): the note under Scribble's brand
+(#213), with none of the app's controls. Its [[links]] go through the login
+screen. Behind an edit link
 (#195) it also has Edit and History, and shows the note's editor or its
 history in place of the note. */}}<!DOCTYPE html>
 <html lang="en">
@@ -22,6 +23,9 @@ history in place of the note. */}}<!DOCTYPE html>
 </head>
 
 <body class="web">
+	<header class="app-header">
+		{{template "brand"}}
+	</header>
 	<main class="shared">
 		{{- if .Editor}}
 		{{/* editor.js swaps the .note-view the server answers with. */}}

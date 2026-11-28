@@ -297,9 +297,10 @@ func (h *Handler) renderShared(c *gin.Context, status int, p sharedPage) error {
 }
 
 // renderPublic renders a share link page from files, the first of which is
-// the page, with data and publicHeaders.
+// the page, with data and publicHeaders. Every one has the brand header
+// (#213).
 func (h *Handler) renderPublic(c *gin.Context, status int, data any, files ...string) error {
-	tmpl, err := template.New(path.Base(files[0])).Funcs(webFuncs).ParseFS(h.templates, files...)
+	tmpl, err := template.New(path.Base(files[0])).Funcs(webFuncs).ParseFS(h.templates, append(files, "tmpl/brand.html")...)
 	if err != nil {
 		return httperror.ReturnWithHTTPStatus(err, http.StatusInternalServerError)
 	}
