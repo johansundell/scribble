@@ -242,8 +242,12 @@ func LinkifyProjectsForView(body string) string {
 }
 
 // addressRe matches bare URLs and email addresses. Markdown renders them as
-// plain text, but a title inside one must not be linked.
-var addressRe = regexp.MustCompile(`(?i)\b(?:[a-z][a-z0-9+.-]*://|www\.)\S+|[\w.+-]+@[\w-]+(?:\.[\w-]+)+`)
+// plain text, but a title inside one must not be linked. An address's local
+// part may hold the punctuation RFC 5322 allows and, like its domain, any
+// Unicode letter, mark or digit (RFC 6531); domain labels also keep '_'.
+// Erring wide only costs a missed link. Quoted local parts ("John Doe"@example.com) are not covered.
+var addressRe = regexp.MustCompile(`(?i)\b(?:[a-z][a-z0-9+.-]*://|www\.)\S+|` +
+	"[\\p{L}\\p{M}\\p{N}.!#$%&'*+/=?^_`{|}~-]+@[\\p{L}\\p{M}\\p{N}_-]+(?:\\.[\\p{L}\\p{M}\\p{N}_-]+)+")
 
 // AutoLink wraps bare mentions of titles in body as [[links]] and reports
 // how many it added. A link keeps the mention's spelling unless that would
