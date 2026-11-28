@@ -1,6 +1,6 @@
 {{/* The page a share link shows once it no longer works (#210): expired,
-revoked, its note deleted or never made. Like shared.html it shows nothing
-of the app, and nothing of the note. */}}<!DOCTYPE html>
+revoked, its note deleted or never made. Like shared.html it shows Scribble's
+brand (#213) and none of the app's controls, and nothing of the note. */}}<!DOCTYPE html>
 <html lang="en">
 
 <head>
@@ -15,6 +15,9 @@ of the app, and nothing of the note. */}}<!DOCTYPE html>
 </head>
 
 <body class="web">
+	<header class="app-header">
+		{{template "brand"}}
+	</header>
 	<main class="shared">
 		<h1>Link not available</h1>
 		{{- if .Expired}}
