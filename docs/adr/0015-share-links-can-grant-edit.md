@@ -1,7 +1,7 @@
 # 15. Share links can grant edit
 
 - **Status:** Accepted (amends [ADR 11](0011-public-share-links.md))
-- **Tickets:** #195, #197
+- **Tickets:** #195, #197, #157
 
 ## Context
 
@@ -17,7 +17,8 @@ A share link ([ADR 11](0011-public-share-links.md)) lets anyone with it read one
 - They can't rename, delete, pin or share the note.
 - Every `/e/` page is sent with `Referrer-Policy: no-referrer`, `X-Robots-Tag: noindex` and `no-store`, and answers 404 for an unknown or revoked token or a deleted note, and while the web app is off. An expired token answers 410. The page routes (`/e/<token>`, its editor and its history) answer with the link-gone page of ADR 11 (#210); preview and image upload answer with the bare status, and a save shows the editor again with its text.
 - The save and the preview take no same-origin check: the key is the token in the path, not a cookie a cross-site form could ride on, and with `no-referrer` browsers send `Origin: null`.
-- The web app's share pane has two sections, View link and Edit link, each with its own expiry, Share, Revoke, URL and QR code; the edit section warns that anyone with the link can change the note. `GET /notes/:id/share` adds `edit_url` and `edit_expires_at`; the API has no way to make or revoke an edit link yet.
+- The web app's share pane has two sections, View link and Edit link, each with its own expiry, Share, Revoke, URL and QR code; the edit section warns that anyone with the link can change the note. `GET /notes/:id/share` adds `edit_url` and `edit_expires_at`.
+- **Note (#157):** the API can now make and revoke an edit link (`POST` and `DELETE /notes/:id/share/edit`, API level 8), and both `POST`s take an expiry (`{"ttl": "1h"|"1d"|"7d"|"30d"|"never"}`). The desktop app's Share dialog has a View link tab and an Edit link tab, like the web pane. A new edit link defaults to expiring in 1 day, in the web pane and the desktop app; the view link still defaults to never.
 
 ## Consequences
 

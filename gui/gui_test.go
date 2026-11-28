@@ -44,11 +44,44 @@ func newServer(t *testing.T) *client.Client {
 // links.
 func newSharingServer(t *testing.T) *client.Client {
 	t.Helper()
+	return newSharingServerAt(t, 0)
+}
+
+// newSharingServerAt is newSharingServer at API level apiLevel (0: the
+// current one).
+func newSharingServerAt(t *testing.T, apiLevel int) *client.Client {
+	t.Helper()
 	a, err := auth.New(auth.Config{TOTPKey: []byte("abcdefghij0123456789"), Secret: []byte("0123456789abcdef0123456789abcdef"), SessionTTL: time.Hour})
 	if err != nil {
 		t.Fatal(err)
 	}
-	return startServer(t, a, 0)
+	return startServer(t, a, apiLevel)
+}
+
+// shownObjects is o and what it shows, laid out, leaving out hidden objects
+// and all they hold, such as the content of a tab that is not selected.
+func shownObjects(o fyne.CanvasObject) []fyne.CanvasObject {
+	test.LaidOutObjects(o) // lays it out
+	var out []fyne.CanvasObject
+	var walk func(fyne.CanvasObject)
+	walk = func(o fyne.CanvasObject) {
+		if o == nil || !o.Visible() {
+			return
+		}
+		out = append(out, o)
+		switch o := o.(type) {
+		case fyne.Widget:
+			for _, c := range test.WidgetRenderer(o).Objects() {
+				walk(c)
+			}
+		case *fyne.Container:
+			for _, c := range o.Objects {
+				walk(c)
+			}
+		}
+	}
+	walk(o)
+	return out
 }
 
 // startServer starts the server, with the web app on when a is not nil, at

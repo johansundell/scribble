@@ -54,6 +54,8 @@ func GetRoutes(handler *handlers.Handler) Routes {
 		Route{Name: "GetShare", Method: "GET", Pattern: "/notes/:id/share", HandlerFunc: handler.GetShare, UseAuth: true, CheckClient: true},
 		Route{Name: "ShareNote", Method: "POST", Pattern: "/notes/:id/share", HandlerFunc: handler.ShareNote, UseAuth: true, CheckClient: true},
 		Route{Name: "UnshareNote", Method: "DELETE", Pattern: "/notes/:id/share", HandlerFunc: handler.UnshareNote, UseAuth: true, CheckClient: true},
+		Route{Name: "ShareEditNote", Method: "POST", Pattern: "/notes/:id/share/edit", HandlerFunc: handler.ShareEditNote, UseAuth: true, CheckClient: true},
+		Route{Name: "UnshareEditNote", Method: "DELETE", Pattern: "/notes/:id/share/edit", HandlerFunc: handler.UnshareEditNote, UseAuth: true, CheckClient: true},
 		Route{Name: "NoteChanges", Method: "GET", Pattern: "/changes", HandlerFunc: handler.NoteChanges, UseAuth: true, CheckClient: true},
 		Route{Name: "ListProjects", Method: "GET", Pattern: "/projects", HandlerFunc: handler.ListProjects, UseAuth: true, CheckClient: true},
 		// Note history (#55, ADR 7). gin matches the static /notes/deleted

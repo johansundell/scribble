@@ -242,9 +242,11 @@ func TestGetRoutes(t *testing.T) {
 		"ExportNotes": {method: "GET", pattern: "/export", useAuth: true, checkClient: true},
 		"ImportNotes": {method: "POST", pattern: "/import", useAuth: true, checkClient: true},
 		// Share links over the API (#142): the same rules.
-		"GetShare":    {method: "GET", pattern: "/notes/:id/share", useAuth: true, checkClient: true},
-		"ShareNote":   {method: "POST", pattern: "/notes/:id/share", useAuth: true, checkClient: true},
-		"UnshareNote": {method: "DELETE", pattern: "/notes/:id/share", useAuth: true, checkClient: true},
+		"GetShare":        {method: "GET", pattern: "/notes/:id/share", useAuth: true, checkClient: true},
+		"ShareNote":       {method: "POST", pattern: "/notes/:id/share", useAuth: true, checkClient: true},
+		"UnshareNote":     {method: "DELETE", pattern: "/notes/:id/share", useAuth: true, checkClient: true},
+		"ShareEditNote":   {method: "POST", pattern: "/notes/:id/share/edit", useAuth: true, checkClient: true},
+		"UnshareEditNote": {method: "DELETE", pattern: "/notes/:id/share/edit", useAuth: true, checkClient: true},
 	}
 
 	if len(routes) != len(expectedRoutes) {
