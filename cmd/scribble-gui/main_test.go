@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/binary"
 	"errors"
+	"image"
 	"image/png"
 	"os"
 	"path/filepath"
@@ -164,9 +165,39 @@ func TestNewWindowSetsTheAppIconOnTheWindow(t *testing.T) {
 	}
 }
 
-// icon.ico, which the Windows tray embeds, is the multi-size app icon that
-// make icons copies from assets/img (#120). Checked here so it runs on every
-// platform, not only on Windows.
+// tray.png, which the Windows tray embeds, must survive what Fyne does with
+// it there: image.Decode, then ico.Encode, which stores width and height as
+// uint8 (#183). So it must decode to visible pixels and be at most 256px.
+// Checked here so it runs on every platform, not only on Windows.
+func TestTrayPNGDecodesToAVisibleIconOfAtMost256px(t *testing.T) {
+	f, err := os.Open("tray.png")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer f.Close()
+	img, _, err := image.Decode(f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b := img.Bounds()
+	if b.Dx() > 256 || b.Dy() > 256 {
+		t.Errorf("tray.png is %dx%d, want at most 256x256", b.Dx(), b.Dy())
+	}
+	visible := 0
+	for y := b.Min.Y; y < b.Max.Y; y++ {
+		for x := b.Min.X; x < b.Max.X; x++ {
+			if _, _, _, a := img.At(x, y).RGBA(); a > 0 {
+				visible++
+			}
+		}
+	}
+	if visible == 0 {
+		t.Error("tray.png decodes to a blank image")
+	}
+}
+
+// icon.ico is the multi-size app icon that make icons copies from assets/img
+// for cmd/winicon (#123).
 func TestIconICOIsTheAppIcon(t *testing.T) {
 	ico, err := os.ReadFile("icon.ico")
 	if err != nil {
