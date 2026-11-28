@@ -1,0 +1,29 @@
+{{/* The page a share link shows once it no longer works (#210): expired,
+revoked, its note deleted or never made. Like shared.html it shows nothing
+of the app, and nothing of the note. */}}<!DOCTYPE html>
+<html lang="en">
+
+<head>
+	<meta charset="UTF-8" />
+	<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+	<meta name="color-scheme" content="light dark" />
+	<meta name="robots" content="noindex" />
+	<link rel="stylesheet" href="/assets/css/app.css" />
+	<link rel="icon" type="image/svg+xml" href="/assets/img/icon.svg" />
+	<link rel="icon" type="image/png" sizes="64x64" href="/assets/img/favicon.png" />
+	<title>Link not available – Scribble</title>
+</head>
+
+<body class="web">
+	<main class="shared">
+		<h1>Link not available</h1>
+		{{- if .Expired}}
+		<p>This link has expired. Ask the person who shared it with you for a new link.</p>
+		{{- else}}
+		<p>This link is not available. It may have been removed, or the address may be wrong. Ask the person who shared it with you for a new link.</p>
+		{{- end}}
+	</main>
+	<footer class="app-footer"><span class="footer-item">Shared from <a class="footer-link" href="{{repoURL}}" target="_blank" rel="noopener">Scribble</a> · © Johan Sundell</span></footer>
+</body>
+
+</html>

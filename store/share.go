@@ -6,6 +6,7 @@ import (
 	"database/sql"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/johansundell/scribble/notes"
@@ -18,6 +19,11 @@ import (
 // ErrTitleChanged is why a save through an edit link was refused: renaming
 // is RenameNote's job, which rewrites the [[links]] to the note.
 var ErrTitleChanged = errors.New("the title can't be changed through an edit link")
+
+// ErrShareExpired is a share link whose token is still set but whose expiry
+// has passed (#210). It is also an ErrNoteNotFound. A revoked link, or one
+// on a deleted note, has no token left, so it is a plain ErrNoteNotFound.
+var ErrShareExpired = fmt.Errorf("share link expired: %w", ErrNoteNotFound)
 
 // reasonShareEdit is the history reason of a save through an edit link.
 const reasonShareEdit = "share-edit"
@@ -156,17 +162,23 @@ func shareOf(tok string, exp, created sql.NullString) Share {
 	return sh
 }
 
-// sharedNote is the live note whose live link l has token, read in x.
+// sharedNote is the live note whose live link l has token, read in x. A
+// token whose link has expired is ErrShareExpired.
 func (s *SQLStore) sharedNote(ctx context.Context, x dbx, l shareLink, token string) (*notes.Note, Share, error) {
 	if token == "" {
 		return nil, Share{}, ErrNoteNotFound
 	}
 	var exp, created sql.NullString
-	r := x.QueryRowContext(ctx, `SELECT `+noteCols+`, `+l.expires+`, `+l.createdCol()+` FROM notes
-		WHERE `+l.token+` = ? AND deleted = 0 AND `+l.live(), token, timeArg(time.Now()))
-	n, err := scanNote(scanFunc(func(dest ...any) error { return r.Scan(append(dest, &exp, &created)...) }))
+	var live bool
+	// live() is in the SELECT, so its time comes before the token.
+	r := x.QueryRowContext(ctx, `SELECT `+noteCols+`, `+l.expires+`, `+l.createdCol()+`, `+l.live()+` FROM notes
+		WHERE `+l.token+` = ? AND deleted = 0`, timeArg(time.Now()), token)
+	n, err := scanNote(scanFunc(func(dest ...any) error { return r.Scan(append(dest, &exp, &created, &live)...) }))
 	if err != nil {
 		return nil, Share{}, err
+	}
+	if !live {
+		return nil, Share{}, ErrShareExpired
 	}
 	return n, shareOf(token, exp, created), nil
 }

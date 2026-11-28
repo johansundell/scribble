@@ -56,7 +56,8 @@ type NoteStore interface {
 	// it isn't shared or its link has expired.
 	NoteShare(ctx context.Context, id int64) (Share, error)
 	// GetSharedNote returns the live note with an unexpired token and when
-	// the link expires (nil for never), or ErrNoteNotFound.
+	// the link expires (nil for never), ErrShareExpired when the token's
+	// link has expired (#210), or ErrNoteNotFound.
 	GetSharedNote(ctx context.Context, token string) (*notes.Note, *time.Time, error)
 	// The edit link (#195, ADR 15) works like the view link above, on its
 	// own token and expiry. A new one records when it was made
@@ -65,7 +66,8 @@ type NoteStore interface {
 	UnshareNoteEdit(ctx context.Context, id int64) error
 	NoteEditShare(ctx context.Context, id int64) (Share, error)
 	// GetEditSharedNote returns the live note with an unexpired edit token
-	// and its link, or ErrNoteNotFound.
+	// and its link, ErrShareExpired when the link has expired (#210), or
+	// ErrNoteNotFound.
 	GetEditSharedNote(ctx context.Context, token string) (*notes.Note, Share, error)
 	// UpdateEditSharedNote saves body to the note of a live edit token, as
 	// a version of its own with reason share-edit. baseRev works as in

@@ -137,7 +137,7 @@ func TestWebShareEdit_Page(t *testing.T) {
 		t.Errorf("edit token at /s/ = %d, want 404", w.Code)
 	}
 
-	// An expiry is shown; an expired link is a 404.
+	// An expiry is shown; an expired link is gone (#210).
 	soon := time.Now().Add(time.Hour)
 	if _, err := e.store.ShareNoteEdit(context.Background(), n.ID, &soon); err != nil {
 		t.Fatal(err)
@@ -146,8 +146,8 @@ func TestWebShareEdit_Page(t *testing.T) {
 	past := time.Now().Add(-time.Minute)
 	e.store.ShareNoteEdit(context.Background(), n.ID, &past)
 	for _, p := range []string{"", "/edit", "/history"} {
-		if w := e.do(get("/e/" + tok + p)); w.Code != http.StatusNotFound {
-			t.Errorf("expired GET /e/…%s = %d, want 404", p, w.Code)
+		if w := e.do(get("/e/" + tok + p)); w.Code != http.StatusGone {
+			t.Errorf("expired GET /e/…%s = %d, want 410", p, w.Code)
 		}
 	}
 
@@ -212,6 +212,17 @@ func TestWebShareEdit_Editor(t *testing.T) {
 	big := url.Values{"body": {"# Shared\n" + strings.Repeat("x", 5<<20)}, "revision": {"4"}, "action": {"save"}}
 	if w := e.do(postForm(path, big)); w.Code != http.StatusRequestEntityTooLarge {
 		t.Errorf("huge save = %d, want 413", w.Code)
+	}
+
+	// An expired link saves nothing either, and says the same (#210).
+	past := time.Now().Add(-time.Minute)
+	if _, err := e.store.ShareNoteEdit(context.Background(), n.ID, &past); err != nil {
+		t.Fatal(err)
+	}
+	w = e.do(postForm(path, url.Values{"body": {"# Shared\nlate"}, "revision": {"4"}, "action": {"save"}}))
+	wantBody(t, w, http.StatusNotFound, "This link no longer works", "# Shared\nlate</textarea>")
+	if e.get(t, n.ID).Body != "# Shared\nmine" {
+		t.Error("an expired link saved")
 	}
 
 	// A revoked link saves nothing.

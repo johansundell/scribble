@@ -129,13 +129,15 @@ func TestShareNoteEdit_Expiry(t *testing.T) {
 	if _, err := s.ShareNoteEdit(ctx, n.ID, &past); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := s.GetEditSharedNote(ctx, tok); !errors.Is(err, ErrNoteNotFound) {
-		t.Errorf("expired edit token: %v", err)
+	if _, _, err := s.GetEditSharedNote(ctx, tok); !errors.Is(err, ErrShareExpired) {
+		t.Errorf("expired edit token: want ErrShareExpired, got %v", err)
 	}
 	if sh, _ := s.NoteEditShare(ctx, n.ID); sh != (Share{}) {
 		t.Errorf("expired edit link reads as %+v", sh)
 	}
-	if _, err := s.UpdateEditSharedNote(ctx, tok, "# Timed\nnew", n.Revision); !errors.Is(err, ErrNoteNotFound) {
+	// ErrShareExpired is also an ErrNoteNotFound, so callers that only know
+	// "gone" keep working.
+	if _, err := s.UpdateEditSharedNote(ctx, tok, "# Timed\nnew", n.Revision); !errors.Is(err, ErrShareExpired) || !errors.Is(err, ErrNoteNotFound) {
 		t.Errorf("save through an expired link: %v", err)
 	}
 	if fresh, err := s.ShareNoteEdit(ctx, n.ID, nil); err != nil || fresh == tok {

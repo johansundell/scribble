@@ -50,6 +50,8 @@ func (h *Handler) noteStore() (store.NoteStore, error) {
 // noteError maps store errors onto HTTP statuses.
 func noteError(err error) error {
 	switch {
+	case errors.Is(err, store.ErrShareExpired): // before ErrNoteNotFound, which it also is
+		return httperror.ReturnWithHTTPStatus(err, http.StatusGone)
 	case errors.Is(err, store.ErrNoteNotFound), errors.Is(err, store.ErrVersionNotFound):
 		return httperror.ReturnWithHTTPStatus(err, http.StatusNotFound)
 	case errors.Is(err, store.ErrStaleRevision):

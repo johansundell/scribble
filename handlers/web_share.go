@@ -172,8 +172,9 @@ func (h *Handler) AppShare(c *gin.Context) error {
 }
 
 // Shared shows the note shared with :token to anyone, with no session and
-// none of the app around it. An unknown, revoked or expired token is a
-// plain 404.
+// none of the app around it. An expired token shows the link-gone page with
+// 410; an unknown or revoked one, or one whose note was deleted, with 404
+// (#210).
 func (h *Handler) Shared(c *gin.Context) error {
 	publicHeaders(c)
 	ns, err := h.noteStore()
@@ -182,7 +183,7 @@ func (h *Handler) Shared(c *gin.Context) error {
 	}
 	n, expires, err := ns.GetSharedNote(c.Request.Context(), c.Param("token"))
 	if err != nil {
-		return noteError(err)
+		return h.renderShareGone(c, err)
 	}
 	out, err := renderSharedNote(n.Body)
 	if err != nil {

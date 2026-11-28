@@ -4,6 +4,7 @@ import (
 	"errors"
 	"html/template"
 	"net/http"
+	"path"
 	"strconv"
 
 	"github.com/gin-gonic/gin"
@@ -46,7 +47,8 @@ const (
 )
 
 // editLinkNote is the note behind the edit link in :token and the link, or
-// a 404 when the token is unknown, revoked or expired.
+// a 404 when the token is unknown or revoked and a 410 when it expired. Pages
+// pass the error to renderShareGone.
 func (h *Handler) editLinkNote(c *gin.Context) (store.NoteStore, *notes.Note, store.Share, error) {
 	publicHeaders(c)
 	ns, err := h.noteStore()
@@ -65,7 +67,7 @@ func (h *Handler) editLinkNote(c *gin.Context) (store.NoteStore, *notes.Note, st
 func (h *Handler) EditShared(c *gin.Context) error {
 	_, n, sh, err := h.editLinkNote(c)
 	if err != nil {
-		return err
+		return h.renderShareGone(c, err)
 	}
 	out, err := renderSharedNote(n.Body)
 	if err != nil {
@@ -103,7 +105,7 @@ func linkEditor(token string) *noteEditor {
 func (h *Handler) EditSharedForm(c *gin.Context) error {
 	_, n, sh, err := h.editLinkNote(c)
 	if err != nil {
-		return err
+		return h.renderShareGone(c, err)
 	}
 	ed := sharedEditor(n, sh.Token)
 	ed.Body, ed.Revision = n.Body, n.Revision
@@ -192,7 +194,7 @@ func (h *Handler) EditSharedPreview(c *gin.Context) error {
 func (h *Handler) EditSharedHistory(c *gin.Context) error {
 	ns, n, sh, err := h.editLinkNote(c)
 	if err != nil {
-		return err
+		return h.renderShareGone(c, err)
 	}
 	ctx := c.Request.Context()
 	all, err := ns.NoteVersions(ctx, n.ID)
@@ -273,16 +275,38 @@ func publicHeaders(c *gin.Context) {
 	c.Header("X-Robots-Tag", "noindex")
 }
 
+// renderShareGone answers a share link page whose lookup failed with err, a
+// store error, bare or wrapped by noteError: the link-gone page (#210), 410
+// when the link expired and 404 when it is unknown, revoked or its note
+// deleted. Any other error is returned as it is.
+func (h *Handler) renderShareGone(c *gin.Context, err error) error {
+	if !errors.Is(err, store.ErrNoteNotFound) {
+		return err
+	}
+	expired := errors.Is(err, store.ErrShareExpired)
+	status := http.StatusNotFound
+	if expired {
+		status = http.StatusGone
+	}
+	return h.renderPublic(c, status, struct{ Expired bool }{expired}, "tmpl/share_gone.html")
+}
+
 // renderShared renders a share link's public page with p.
 func (h *Handler) renderShared(c *gin.Context, status int, p sharedPage) error {
-	tmpl, err := template.New("shared.html").Funcs(webFuncs).ParseFS(h.templates, "tmpl/shared.html", "tmpl/editor.html")
+	return h.renderPublic(c, status, p, "tmpl/shared.html", "tmpl/editor.html")
+}
+
+// renderPublic renders a share link page from files, the first of which is
+// the page, with data and publicHeaders.
+func (h *Handler) renderPublic(c *gin.Context, status int, data any, files ...string) error {
+	tmpl, err := template.New(path.Base(files[0])).Funcs(webFuncs).ParseFS(h.templates, files...)
 	if err != nil {
 		return httperror.ReturnWithHTTPStatus(err, http.StatusInternalServerError)
 	}
 	publicHeaders(c)
 	c.Header("Content-Type", "text/html; charset=utf-8")
 	c.Status(status)
-	if err := tmpl.Execute(c.Writer, p); err != nil {
+	if err := tmpl.Execute(c.Writer, data); err != nil {
 		return httperror.ReturnWithHTTPStatus(err, http.StatusInternalServerError)
 	}
 	return nil

@@ -262,13 +262,13 @@ func TestShareNote_Expiry(t *testing.T) {
 		t.Errorf("made permanent: expires %v (%v), want never", exp, err)
 	}
 
-	// Once expired the link is a plain not-found, and the note reads as private.
+	// Once expired the link says so (#210), and the note reads as private.
 	past := time.Now().Add(-time.Minute)
 	if _, err := s.ShareNote(ctx, n.ID, &past); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := s.GetSharedNote(ctx, tok); !errors.Is(err, ErrNoteNotFound) {
-		t.Errorf("expired token: want ErrNoteNotFound, got %v", err)
+	if _, _, err := s.GetSharedNote(ctx, tok); !errors.Is(err, ErrShareExpired) {
+		t.Errorf("expired token: want ErrShareExpired, got %v", err)
 	}
 	if sh, err := s.NoteShare(ctx, n.ID); err != nil || sh != (Share{}) {
 		t.Errorf("expired share reads as %+v %v, want none", sh, err)
@@ -278,8 +278,8 @@ func TestShareNote_Expiry(t *testing.T) {
 	if err != nil || fresh == tok {
 		t.Fatalf("reshare after expiry: %q %v, want a new token", fresh, err)
 	}
-	if _, _, err := s.GetSharedNote(ctx, tok); !errors.Is(err, ErrNoteNotFound) {
-		t.Errorf("old expired token came back: %v", err)
+	if _, _, err := s.GetSharedNote(ctx, tok); !errors.Is(err, ErrNoteNotFound) || errors.Is(err, ErrShareExpired) {
+		t.Errorf("old expired token after reshare: want plain ErrNoteNotFound, got %v", err)
 	}
 
 	// Revoking clears the expiry with the token.
