@@ -657,20 +657,25 @@ func TestWebHeader_BrandAndTagline(t *testing.T) {
 	}
 	// The app's pages and every public share page (#213) carry the brand;
 	// the share pages carry none of the app's controls.
+	// reload is a save that shows the edit link's editor again.
+	reload := postForm("/e/"+edit+"/edit", url.Values{"body": {"# Shared\nnew"}, "revision": {"1"}, "action": {"reload"}})
 	for _, tc := range []struct {
+		name   string
 		req    *http.Request
 		status int
 		public bool
 	}{
-		{get("/", c), http.StatusOK, false},
-		{get("/login"), http.StatusOK, false},
-		{get("/s/" + view), http.StatusOK, true},
-		{get("/e/" + edit), http.StatusOK, true},
-		{get("/e/" + edit + "/edit"), http.StatusOK, true},
-		{get("/e/" + edit + "/history"), http.StatusOK, true},
-		{get("/s/nope"), http.StatusNotFound, true}, // the Link-gone page
+		{"app", get("/", c), http.StatusOK, false},
+		{"login", get("/login"), http.StatusOK, false},
+		{"view link", get("/s/" + view), http.StatusOK, true},
+		{"edit link", get("/e/" + edit), http.StatusOK, true},
+		{"edit link editor", get("/e/" + edit + "/edit"), http.StatusOK, true},
+		{"edit link save", reload, http.StatusOK, true},
+		{"edit link history", get("/e/" + edit + "/history"), http.StatusOK, true},
+		{"link gone", get("/s/nope"), http.StatusNotFound, true},
+		{"edit link gone", get("/e/nope"), http.StatusNotFound, true},
 	} {
-		t.Run(tc.req.URL.Path, func(t *testing.T) {
+		t.Run(tc.name, func(t *testing.T) {
 			w := e.do(tc.req)
 			wantBody(t, w, tc.status,
 				`<header class="app-header">`,
