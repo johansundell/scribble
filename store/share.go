@@ -170,6 +170,7 @@ func (s *SQLStore) sharedNote(ctx context.Context, x dbx, l shareLink, token str
 	}
 	var exp, created sql.NullString
 	var live bool
+	// live() is in the SELECT, so its time comes before the token.
 	r := x.QueryRowContext(ctx, `SELECT `+noteCols+`, `+l.expires+`, `+l.createdCol()+`, `+l.live()+` FROM notes
 		WHERE `+l.token+` = ? AND deleted = 0`, timeArg(time.Now()), token)
 	n, err := scanNote(scanFunc(func(dest ...any) error { return r.Scan(append(dest, &exp, &created, &live)...) }))

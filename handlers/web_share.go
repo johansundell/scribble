@@ -183,7 +183,7 @@ func (h *Handler) Shared(c *gin.Context) error {
 	}
 	n, expires, err := ns.GetSharedNote(c.Request.Context(), c.Param("token"))
 	if err != nil {
-		return h.shareGone(c, err)
+		return h.renderShareGone(c, err)
 	}
 	out, err := renderSharedNote(n.Body)
 	if err != nil {

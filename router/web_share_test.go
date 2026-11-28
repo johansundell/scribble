@@ -209,3 +209,88 @@ func TestWebShare_Expiry(t *testing.T) {
 	}
 	wantBody(t, e.do(get(sharePath(n), c)), http.StatusOK, ">Create public link</button>")
 }
+
+// A share link that no longer works shows a page saying so (#210): 410 when
+// it expired, 404 when it was revoked, its note deleted or it never existed.
+// The page tells the visitor to ask for a new link and shows nothing of the
+// note.
+func TestWebShare_GonePage(t *testing.T) {
+	const (
+		heading  = "Link not available"
+		expired  = "This link has expired. Ask the person who shared it with you for a new link."
+		notThere = "This link is not available. It may have been removed, or the address may be wrong. Ask the person who shared it with you for a new link."
+	)
+	e := newWebEnv(t)
+	ctx := context.Background()
+	past := time.Now().Add(-time.Minute)
+
+	// pages are the routes a visitor opens in the browser for a link.
+	pages := func(view, edit string) []string {
+		return []string{"/s/" + view, "/e/" + edit, "/e/" + edit + "/edit", "/e/" + edit + "/history"}
+	}
+	check := func(t *testing.T, path string, status int, text string, other string) {
+		t.Helper()
+		w := e.do(get(path))
+		wantBody(t, w, status, "<title>"+heading+" – Scribble</title>", "<h1>"+heading+"</h1>", text, "Shared from")
+		wantNot(t, w.Body.String(), other, "Secret Title", "secret body", "login")
+		wantPublicHeaders(t, w)
+	}
+	// share gives n a view and an edit link that never expire.
+	share := func(t *testing.T, id int64) (view, edit string) {
+		t.Helper()
+		view, err := e.store.ShareNote(ctx, id, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if edit, err = e.store.ShareNoteEdit(ctx, id, nil); err != nil {
+			t.Fatal(err)
+		}
+		return view, edit
+	}
+
+	t.Run("expired", func(t *testing.T) {
+		n := e.note(t, "# Secret Title\nsecret body")
+		view, err := e.store.ShareNote(ctx, n.ID, &past)
+		if err != nil {
+			t.Fatal(err)
+		}
+		edit, err := e.store.ShareNoteEdit(ctx, n.ID, &past)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, p := range pages(view, edit) {
+			check(t, p, http.StatusGone, expired, notThere)
+		}
+	})
+
+	t.Run("revoked", func(t *testing.T) {
+		n := e.note(t, "# Secret Title 2\nsecret body")
+		view, edit := share(t, n.ID)
+		if err := e.store.UnshareNote(ctx, n.ID); err != nil {
+			t.Fatal(err)
+		}
+		if err := e.store.UnshareNoteEdit(ctx, n.ID); err != nil {
+			t.Fatal(err)
+		}
+		for _, p := range pages(view, edit) {
+			check(t, p, http.StatusNotFound, notThere, expired)
+		}
+	})
+
+	t.Run("deleted note", func(t *testing.T) {
+		n := e.note(t, "# Secret Title 3\nsecret body")
+		view, edit := share(t, n.ID)
+		if err := e.store.DeleteNote(ctx, n.ID); err != nil {
+			t.Fatal(err)
+		}
+		for _, p := range pages(view, edit) {
+			check(t, p, http.StatusNotFound, notThere, expired)
+		}
+	})
+
+	t.Run("unknown", func(t *testing.T) {
+		for _, p := range pages("nope", "nope") {
+			check(t, p, http.StatusNotFound, notThere, expired)
+		}
+	})
+}

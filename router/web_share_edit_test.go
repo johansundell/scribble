@@ -214,6 +214,17 @@ func TestWebShareEdit_Editor(t *testing.T) {
 		t.Errorf("huge save = %d, want 413", w.Code)
 	}
 
+	// An expired link saves nothing either, and says the same (#210).
+	past := time.Now().Add(-time.Minute)
+	if _, err := e.store.ShareNoteEdit(context.Background(), n.ID, &past); err != nil {
+		t.Fatal(err)
+	}
+	w = e.do(postForm(path, url.Values{"body": {"# Shared\nlate"}, "revision": {"4"}, "action": {"save"}}))
+	wantBody(t, w, http.StatusNotFound, "This link no longer works", "# Shared\nlate</textarea>")
+	if e.get(t, n.ID).Body != "# Shared\nmine" {
+		t.Error("an expired link saved")
+	}
+
 	// A revoked link saves nothing.
 	if err := e.store.UnshareNoteEdit(context.Background(), n.ID); err != nil {
 		t.Fatal(err)
