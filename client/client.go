@@ -24,7 +24,7 @@ import (
 // APILevel is the server API level this client is written for. The CLI and
 // the GUI share it. Raise it with the server's when the client starts using
 // what a new level adds (ADR 8).
-const APILevel = 7
+const APILevel = 8
 
 // ReleasesURL is where the latest release can be downloaded.
 const ReleasesURL = "https://github.com/johansundell/scribble/releases/latest"
@@ -259,16 +259,40 @@ func (c *Client) GetShare(ctx context.Context, id int64) (notes.Share, error) {
 	return sh, c.do(ctx, "GET", notePath(id, "/share"), nil, nil, &sh)
 }
 
-// ShareNote gives note id a public link that never expires, keeping its
-// live one. The server refuses while its web app is off (see IsSharingOff).
-func (c *Client) ShareNote(ctx context.Context, id int64) (notes.Share, error) {
+// shareRequest is the body of a share request: ttl is how long the link
+// works, "1h", "1d", "7d", "30d" or "never" (#157). "" sends no body,
+// which servers below API level 8 take too, for a link that never expires.
+func shareRequest(ttl string) any {
+	if ttl == "" {
+		return nil
+	}
+	return map[string]string{"ttl": ttl}
+}
+
+// ShareNote gives note id a public, read-only link that works for ttl (see
+// shareRequest), keeping its live one, and returns both of its links. The
+// server refuses while its web app is off (see IsSharingOff).
+func (c *Client) ShareNote(ctx context.Context, id int64, ttl string) (notes.Share, error) {
 	var sh notes.Share
-	return sh, c.do(ctx, "POST", notePath(id, "/share"), nil, nil, &sh)
+	return sh, c.do(ctx, "POST", notePath(id, "/share"), nil, shareRequest(ttl), &sh)
 }
 
 // UnshareNote revokes note id's public link.
 func (c *Client) UnshareNote(ctx context.Context, id int64) error {
 	return c.do(ctx, "DELETE", notePath(id, "/share"), nil, nil, nil)
+}
+
+// ShareEditNote gives note id an edit link (#195) that works for ttl (see
+// shareRequest), keeping its live one, and returns both of its links. It
+// needs API level 8.
+func (c *Client) ShareEditNote(ctx context.Context, id int64, ttl string) (notes.Share, error) {
+	var sh notes.Share
+	return sh, c.do(ctx, "POST", notePath(id, "/share/edit"), nil, shareRequest(ttl), &sh)
+}
+
+// UnshareEditNote revokes note id's edit link.
+func (c *Client) UnshareEditNote(ctx context.Context, id int64) error {
+	return c.do(ctx, "DELETE", notePath(id, "/share/edit"), nil, nil, nil)
 }
 
 // ChangeSet is the answer to Changes.

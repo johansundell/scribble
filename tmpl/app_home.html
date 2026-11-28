@@ -237,13 +237,15 @@ a note, the list otherwise. */}}
 </main>
 {{end}}
 
-{{/* share-ttl is a share link's expiry choice; its id is the argument. */}}
+{{/* share-ttl is a share link's expiry choice; its id is the argument. The
+edit link (edit-ttl) defaults to 1 day, the view link to never (#157). */}}
 {{define "share-ttl"}}
+					{{- $edit := eq . "edit-ttl"}}
 					<select name="ttl" id="{{.}}" class="share-ttl">
 						<option value="1h">In 1 hour</option>
-						<option value="1d">In 1 day</option>
+						<option value="1d"{{if $edit}} selected{{end}}>In 1 day</option>
 						<option value="7d">In 7 days</option>
 						<option value="30d">In 30 days</option>
-						<option value="never" selected>Never</option>
+						<option value="never"{{if not $edit}} selected{{end}}>Never</option>
 					</select>
 {{- end}}

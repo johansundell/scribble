@@ -41,10 +41,9 @@ type Note struct {
 // empty while the note has none. An expiry is nil for a link that never
 // expires.
 type Share struct {
-	Token     string     `json:"token"`
-	URL       string     `json:"url"`
-	ExpiresAt *time.Time `json:"expires_at,omitempty"`
-	// The edit link has no API to make or revoke it yet.
+	Token         string     `json:"token"`
+	URL           string     `json:"url"`
+	ExpiresAt     *time.Time `json:"expires_at,omitempty"`
 	EditURL       string     `json:"edit_url"`
 	EditExpiresAt *time.Time `json:"edit_expires_at,omitempty"`
 }

@@ -1,8 +1,12 @@
 package handlers
 
 import (
+	"context"
+	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/johansundell/scribble/httperror"
@@ -62,10 +66,29 @@ func (h *Handler) GetShare(c *gin.Context) error {
 	return h.shareJSON(c, ns, id)
 }
 
-// ShareNote handles POST /notes/:id/share: it shares the note with a view
-// link that never expires, keeping a live link's token, and answers with
-// the note's links as GET does.
-func (h *Handler) ShareNote(c *gin.Context) error {
+// requestExpiry is when the link a share request makes stops working, from
+// its optional JSON body {"ttl": ...} (#157), which takes the web app's
+// choices (shareTTLs). No body, or no ttl, is a link that never expires.
+func requestExpiry(c *gin.Context) (*time.Time, error) {
+	var req struct {
+		TTL string `json:"ttl"`
+	}
+	if c.Request.Body != nil && c.Request.ContentLength != 0 {
+		if err := json.NewDecoder(c.Request.Body).Decode(&req); err != nil && !errors.Is(err, io.EOF) {
+			return nil, httperror.ReturnWithHTTPStatus(err, http.StatusBadRequest)
+		}
+	}
+	expires, err := shareExpiry(req.TTL)
+	if err != nil {
+		return nil, httperror.ReturnWithHTTPStatus(err, http.StatusBadRequest)
+	}
+	return expires, nil
+}
+
+// shareLink shares the note with the link share makes, for the ttl the
+// request asks, keeping a live link's token, and answers with the note's
+// links as GET does.
+func (h *Handler) shareLink(c *gin.Context, share func(store.NoteStore, context.Context, int64, *time.Time) (string, error)) error {
 	if !h.webOn() {
 		return httperror.ReturnWithHTTPStatus(errShareOff, http.StatusNotImplemented)
 	}
@@ -77,14 +100,18 @@ func (h *Handler) ShareNote(c *gin.Context) error {
 	if err != nil {
 		return err
 	}
-	if _, err := ns.ShareNote(c.Request.Context(), id, nil); err != nil {
+	expires, err := requestExpiry(c)
+	if err != nil {
+		return err
+	}
+	if _, err := share(ns, c.Request.Context(), id, expires); err != nil {
 		return noteError(err)
 	}
 	return h.shareJSON(c, ns, id)
 }
 
-// UnshareNote handles DELETE /notes/:id/share: it revokes the note's link.
-func (h *Handler) UnshareNote(c *gin.Context) error {
+// unshareLink revokes the note's link that unshare clears.
+func (h *Handler) unshareLink(c *gin.Context, unshare func(store.NoteStore, context.Context, int64) error) error {
 	ns, err := h.noteStore()
 	if err != nil {
 		return err
@@ -93,9 +120,32 @@ func (h *Handler) UnshareNote(c *gin.Context) error {
 	if err != nil {
 		return err
 	}
-	if err := ns.UnshareNote(c.Request.Context(), id); err != nil {
+	if err := unshare(ns, c.Request.Context(), id); err != nil {
 		return noteError(err)
 	}
 	c.Status(http.StatusNoContent)
 	return nil
+}
+
+// ShareNote handles POST /notes/:id/share: it shares the note with a view
+// link (see shareLink).
+func (h *Handler) ShareNote(c *gin.Context) error {
+	return h.shareLink(c, store.NoteStore.ShareNote)
+}
+
+// UnshareNote handles DELETE /notes/:id/share: it revokes the view link.
+func (h *Handler) UnshareNote(c *gin.Context) error {
+	return h.unshareLink(c, store.NoteStore.UnshareNote)
+}
+
+// ShareEditNote handles POST /notes/:id/share/edit: it shares the note with
+// an edit link (#195, #157; see shareLink).
+func (h *Handler) ShareEditNote(c *gin.Context) error {
+	return h.shareLink(c, store.NoteStore.ShareNoteEdit)
+}
+
+// UnshareEditNote handles DELETE /notes/:id/share/edit: it revokes the edit
+// link.
+func (h *Handler) UnshareEditNote(c *gin.Context) error {
+	return h.unshareLink(c, store.NoteStore.UnshareNoteEdit)
 }

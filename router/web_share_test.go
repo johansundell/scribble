@@ -42,6 +42,16 @@ func TestWebShare_RequireSessionAndOrigin(t *testing.T) {
 	}
 }
 
+// selectHTML is the <select> with id in body, from its id to its end.
+func selectHTML(t *testing.T, body, id string) string {
+	t.Helper()
+	i := strings.Index(body, `id="`+id+`"`)
+	if i < 0 {
+		t.Fatalf("no select %q in %s", id, body)
+	}
+	return body[i : i+strings.Index(body[i:], "</select>")]
+}
+
 func TestWebShare_Pane(t *testing.T) {
 	e := newWebEnv(t)
 	c := e.login(t)
@@ -63,6 +73,14 @@ func TestWebShare_Pane(t *testing.T) {
 	wantNot(t, w.Body.String(), "/s/", "<svg", "Revoke")
 	if tok := e.shareToken(t, n); tok != "" {
 		t.Fatalf("GET share shared the note: %q", tok)
+	}
+	// The view link defaults to never expiring, the edit link to 1 day (#157).
+	view, edit := selectHTML(t, w.Body.String(), "share-ttl"), selectHTML(t, w.Body.String(), "edit-ttl")
+	if !strings.Contains(view, `value="never" selected`) || strings.Count(view, "selected") != 1 {
+		t.Errorf("view link's expiry choice: %s", view)
+	}
+	if !strings.Contains(edit, `value="1d" selected`) || strings.Count(edit, "selected") != 1 {
+		t.Errorf("edit link's expiry choice: %s", edit)
 	}
 
 	// Sharing goes back to the pane, which now shows the link.

@@ -40,7 +40,7 @@ func dialogButton(t *testing.T, w fyne.Window, text string) *widget.Button {
 	if top == nil {
 		t.Fatal("no dialog is showing")
 	}
-	for _, o := range test.LaidOutObjects(top) {
+	for _, o := range shownObjects(top) {
 		if b, ok := o.(*widget.Button); ok && b.Text == text {
 			return b
 		}

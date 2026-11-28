@@ -195,7 +195,8 @@ the `"schema"` key is left out.
 ### API level and old clients
 
 Every response carries `X-Version` (the release, such as `v0.0.12`) and
-`X-Scribble-API` (the API level, an integer; 5 since pinned notes). The policy
+`X-Scribble-API` (the API level, an integer; 8 since share link expiry and
+edit links over the API, #157). The policy
 ([ADR 8](docs/adr/0008-api-level-and-minimum-client-level.md)):
 
 - **The API only grows.** Adding endpoints or fields raises the API level by
@@ -237,9 +238,11 @@ available".
 | GET | `/notes/:id/backlinks` | notes containing `[[Title]]` for this note |
 | POST | `/notes/:id/rename` | `{"title": "New"}`; rewrites `[[links]]` in other notes in one transaction |
 | POST | `/notes/:id/pin` | `{"pinned": true}` pins the note, `false` unpins it, and no body toggles; returns the note, with `"pinned": true` while pinned. Takes a new seq, so it reaches `/changes`, but keeps the revision, `updated_at` and history |
-| GET | `/notes/:id/share` | the note's live [share link](#web-app): `{"token": "…", "url": "https://…/s/<token>", "expires_at": "…"}` (`expires_at`, set in the web app, left out for never), and its [edit link](#web-app) as `edit_url` and `edit_expires_at` (#195); empty `token`, `url` and `edit_url` while the note has no such link or the web app is off. The API can't make or revoke an edit link yet |
-| POST | `/notes/:id/share` | shares the note with a view link that never expires, keeping a live link's token, and returns the links as for `GET`. **501** while the web app is off (`WEB_TOTP_SECRET` unset), since it serves the links |
+| GET | `/notes/:id/share` | the note's live [share link](#web-app): `{"token": "…", "url": "https://…/s/<token>", "expires_at": "…"}` (`expires_at` left out for never), and its [edit link](#web-app) as `edit_url` and `edit_expires_at` (#195); empty `token`, `url` and `edit_url` while the note has no such link, the link has expired, or the web app is off |
+| POST | `/notes/:id/share` | body (optional) `{"ttl": "1h"\|"1d"\|"7d"\|"30d"\|"never"}`; shares the note with a view link that expires after `ttl` (no body: never, #157, API level 8), keeping a live link's token, and returns both links as for `GET`. **400** for another `ttl`; **501** while the web app is off (`WEB_TOTP_SECRET` unset), since it serves the links |
 | DELETE | `/notes/:id/share` | 204; revokes the view link, which answers 404 at once; the edit link stays |
+| POST | `/notes/:id/share/edit` | as `POST /notes/:id/share`, for the [edit link](#web-app) (#157, API level 8) |
+| DELETE | `/notes/:id/share/edit` | 204; revokes the edit link; the view link stays |
 | GET | `/changes?since=N` | everything changed after seq N (deleted ones flagged) plus `latest_seq` to use next time, and `database_id`, which changes when the database is replaced (#167) |
 | GET | `/notes/:id/versions` | the note's kept versions, newest first, without bodies: `revision, title, reason, deleted, created_at, updated_at`. Works for deleted notes too |
 | GET | `/notes/:id/versions/:rev` | one version with its `body`. **404** if that revision wasn't kept |
@@ -384,12 +387,14 @@ limit stays. Never set it on a server with notes of your own.
   of the web app: with `WEB_TOTP_SECRET` unset they answer 404. Deleting a note
   revokes its link. (#83) A link can expire in 1 hour, 1 day, 7 days or 30
   days, or never (the default); the pane and the public page show when, and
-  an expired link answers 404 like a revoked one. (#145) The desktop app
+  an expired link answers 410. (#145) The desktop app
   has the same in its **Share** button and File → Share note…: Create
-  public link, Copy link, a QR code and Revoke link. Its links never
-  expire. (#142)
+  public link, Copy link, a QR code and Revoke link. (#142) Against a
+  server at API level 8 its dialog has a **View link** tab and an **Edit
+  link** tab, each with an expiry picker, and a tab's label is marked ●
+  while its link is live. (#157)
 - **Edit links:** the Share pane has a second section, **Edit link**, with
-  its own expiry, Copy link, QR code and Revoke. Anyone with an edit link
+  its own expiry (1 day by default; #157), Copy link, QR code and Revoke. Anyone with an edit link
   (`/e/<token>`) can, without logging in, read the note, edit it in the web
   editor (with its Markdown toolbar, Preview and Markdown help, but no Link
   to note; #197),
