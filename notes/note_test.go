@@ -240,6 +240,7 @@ func TestAutoLink(t *testing.T) {
 		"RFC 5322 punct":   {"# T\na!b@example.com", "# T\na!b@example.com"},
 		"non-ASCII ending": {"# T\nx@example.рф", "# T\nx@example.рф"},
 		"non-ASCII local":  {"# T\néric@example.com", "# T\néric@example.com"},
+		"underscore label": {"# T\nx@foo_bar.example.com", "# T\nx@foo_bar.example.com"},
 		// Quoted addresses are deliberately not protected at all.
 		"quoted local": {`# T` + "\n" + `"John Doe"@example.com`, `# T` + "\n" + `"[[John]] Doe"@[[example]].com`},
 	}
