@@ -29,3 +29,14 @@ Single-context layout (`GLOSSARY.md` at the repo root and `docs/adr/`). See `doc
 ### Release workflow
 
 Bump version and publish releases via the `bump-release` skill or `make bump-release`. See `.agents/skills/bump-release/SKILL.md`.
+
+## Code navigation and edits (Gortex)
+
+This repo is indexed by Gortex. When the `gortex` MCP tools are available, use them for source code instead of shell reads, `grep`, or hand-written file edits. The graph shows callers, tests and blast radius that text search misses.
+
+- **Find and read**: start a coding task with `explore` (`operation: "task"`, or `"localize"` when you only need to find code). Look up one symbol with `search`, read it with `read`, and follow references with `relations` or `trace`.
+- **Before an edit**: run `change(operation: "impact")`. For a signature change, also run `change(operation: "verify")`.
+- **Edit**: write with `edit` or `refactor`.
+- **After an edit**: run `change(operation: "detect")`, then `tests`, `guards` and `contract` on the changed symbols.
+- **Shell**: use it for git, `gh`, `go test`, `make` and other work that is not reading or editing source.
+- **No Gortex**: when the tools are not available, say so once and use your normal tools.
