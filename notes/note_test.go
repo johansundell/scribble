@@ -232,6 +232,22 @@ func TestAutoLink(t *testing.T) {
 			t.Errorf("%s: AutoLink(%q)\n got  %q\n want %q", name, tc.in, got, tc.want)
 		}
 	}
+	// Email addresses with punctuation or non-ASCII text (#14).
+	emailTitles := []string{"John", "École", "A", "Example", "Éric"}
+	emails := map[string]struct{ in, want string }{
+		"apostrophe":       {"# T\njohn.o'connor@example.com", "# T\njohn.o'connor@example.com"},
+		"non-ASCII domain": {"# T\nme@école.fr", "# T\nme@école.fr"},
+		"RFC 5322 punct":   {"# T\na!b@example.com", "# T\na!b@example.com"},
+		"non-ASCII ending": {"# T\nx@example.рф", "# T\nx@example.рф"},
+		"non-ASCII local":  {"# T\néric@example.com", "# T\néric@example.com"},
+		// Quoted addresses are deliberately not protected at all.
+		"quoted local": {`# T` + "\n" + `"John Doe"@example.com`, `# T` + "\n" + `"[[John]] Doe"@[[example]].com`},
+	}
+	for name, tc := range emails {
+		if got, _ := AutoLink(tc.in, emailTitles); got != tc.want {
+			t.Errorf("%s: AutoLink(%q)\n got  %q\n want %q", name, tc.in, got, tc.want)
+		}
+	}
 	if got, n := AutoLink("# T\nGo", nil); got != "# T\nGo" || n != 0 {
 		t.Errorf("no titles: got %q, %d", got, n)
 	}
