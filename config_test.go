@@ -317,7 +317,7 @@ func TestLoadSettings_Web(t *testing.T) {
 		env, want string
 	}{
 		{"PORT=:9999\n", defaultSetupHint},
-		{"WEB_SETUP_HINT=\" Ask Johan for the token. \"\n", "Ask Johan for the token."},
+		{"WEB_SETUP_HINT=\" Ask the admin for the token. \"\n", "Ask the admin for the token."},
 		{"WEB_SETUP_HINT=\n", ""},
 	} {
 		if got := load(tc.env); got.Web.SetupHint != tc.want {
@@ -330,6 +330,7 @@ func TestLoadSettings_Web(t *testing.T) {
 	if got := load("WEB_LOGIN_HINT=\n"); got.Web.LoginHint != "" {
 		t.Errorf("an empty WEB_LOGIN_HINT: LoginHint = %q, want none", got.Web.LoginHint)
 	}
+	// A public demo keeps the login hint (#220).
 	if got := load("PUBLIC_DEMO=true\n"); got.Web.LoginHint != defaultLoginHint {
 		t.Errorf("PUBLIC_DEMO=true: LoginHint = %q, want the default", got.Web.LoginHint)
 	}

@@ -17,8 +17,8 @@ func newSetupHintEnv(t *testing.T, hint string) *webEnv {
 }
 
 func TestSetupHintIsShownUnderTheHeading(t *testing.T) {
-	e := newSetupHintEnv(t, "Ask <b>Johan</b> for the token.")
-	want := `<p class="login-hint" id="setup-hint">Ask &lt;b&gt;Johan&lt;/b&gt; for the token.</p>`
+	e := newSetupHintEnv(t, "Ask <b>the admin</b> for the token.")
+	want := `<p class="login-hint" id="setup-hint">Ask &lt;b&gt;the admin&lt;/b&gt; for the token.</p>`
 
 	// Before the token is entered, and after.
 	for _, path := range []string{handlers.SetupPath, handlers.SetupPath + "?token=secret-token"} {

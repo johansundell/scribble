@@ -340,8 +340,8 @@ func newWebAuth(w types.WebSettings, authToken string) (*auth.Authenticator, err
 	})
 }
 
-// webHandlerOptions are the Handler's options for the web app w, with a
-// checking its logins.
+// webHandlerOptions are the Handler's options for the web app's settings
+// w and its authenticator a.
 func webHandlerOptions(w types.WebSettings, a *auth.Authenticator) []handlers.Option {
 	return []handlers.Option{
 		handlers.WithAuth(a),

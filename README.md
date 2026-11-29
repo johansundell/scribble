@@ -303,8 +303,8 @@ towards the per-address limit below.
 `WEB_LOGIN_HINT` is a line of plain text under the login code field, such
 as how to log in to a demo server (#168). `WEB_SETUP_HINT` is the same
 under the heading of `/totp-setup` (#220). Both are escaped, never read
-as HTML or Markdown. Unset, they show a built-in text; set but empty, they
-hide the line:
+as HTML or Markdown. Unset, they show a built-in text; set but empty (or only
+spaces), they hide the line:
 
 | Variable | Default text |
 |----------|--------------|

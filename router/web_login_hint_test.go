@@ -8,8 +8,8 @@ import (
 	"github.com/johansundell/scribble/handlers"
 )
 
-// newHintEnv is newWebEnv with WEB_LOGIN_HINT set to hint (#168).
-func newHintEnv(t *testing.T, hint string) *webEnv {
+// newLoginHintEnv is newWebEnv with WEB_LOGIN_HINT set to hint (#168).
+func newLoginHintEnv(t *testing.T, hint string) *webEnv {
 	t.Helper()
 	e := newWebEnv(t)
 	e.r = newWebRouter(t, e.store, e.auth, e.log, nil, handlers.WithLoginHint(hint))
@@ -17,7 +17,7 @@ func newHintEnv(t *testing.T, hint string) *webEnv {
 }
 
 func TestLoginHintIsShownUnderTheCodeField(t *testing.T) {
-	e := newHintEnv(t, "Demo: use the code on the welcome page. <b>Reset</b> nightly.")
+	e := newLoginHintEnv(t, "Demo: use the code on the welcome page. <b>Reset</b> nightly.")
 	want := `<p class="login-hint" id="login-hint">Demo: use the code on the welcome page. &lt;b&gt;Reset&lt;/b&gt; nightly.</p>`
 
 	w := e.do(get("/login"))
@@ -41,7 +41,7 @@ func TestLoginHintIsShownUnderTheCodeField(t *testing.T) {
 // An empty WEB_LOGIN_HINT hides the hint (#220); the default text comes
 // from loadSettings, so a Handler without the option shows none.
 func TestEmptyLoginHintHidesIt(t *testing.T) {
-	for _, e := range []*webEnv{newWebEnv(t), newHintEnv(t, "")} {
+	for _, e := range []*webEnv{newWebEnv(t), newLoginHintEnv(t, "")} {
 		if body := e.do(get("/login")).Body.String(); strings.Contains(body, "login-hint") || strings.Contains(body, "aria-describedby") {
 			t.Errorf("hint shown with an empty WEB_LOGIN_HINT:\n%s", body)
 		}
