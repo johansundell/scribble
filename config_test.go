@@ -265,7 +265,7 @@ func TestLoadSettings_Timeout(t *testing.T) {
 
 func TestLoadSettings_Web(t *testing.T) {
 	load := func(content string) types.AppSettings {
-		defer unsetEnv("WEB_PIN", "WEB_TOTP_SECRET", "SESSION_SECRET", "WEB_SESSION_TIMEOUT", "TRUSTED_PROXIES", "COOKIE_SECURE", "WEB_LOGIN_HINT", "PUBLIC_DEMO")()
+		defer unsetEnv("WEB_PIN", "WEB_TOTP_SECRET", "SESSION_SECRET", "WEB_SESSION_TIMEOUT", "TRUSTED_PROXIES", "COOKIE_SECURE", "WEB_LOGIN_HINT", "WEB_SETUP_HINT", "PUBLIC_DEMO")()
 		tmpEnv, err := os.CreateTemp("", ".env.*")
 		if err != nil {
 			t.Fatalf("Failed to create temp env file: %v", err)
@@ -310,6 +310,29 @@ func TestLoadSettings_Web(t *testing.T) {
 	}
 	if got := load("WEB_LOGIN_HINT=\"   \"\n"); got.Web.LoginHint != "" {
 		t.Errorf("a blank WEB_LOGIN_HINT: LoginHint = %q, want none", got.Web.LoginHint)
+	}
+	// Unset gives the default text, set gives that value and set but
+	// empty hides the hint (#220).
+	for _, tc := range []struct {
+		env, want string
+	}{
+		{"PORT=:9999\n", defaultSetupHint},
+		{"WEB_SETUP_HINT=\" Ask the admin for the token. \"\n", "Ask the admin for the token."},
+		{"WEB_SETUP_HINT=\n", ""},
+	} {
+		if got := load(tc.env); got.Web.SetupHint != tc.want {
+			t.Errorf("%q: SetupHint = %q, want %q", tc.env, got.Web.SetupHint, tc.want)
+		}
+	}
+	if got := load("PORT=:9999\n"); got.Web.LoginHint != defaultLoginHint {
+		t.Errorf("no WEB_LOGIN_HINT: LoginHint = %q, want the default %q", got.Web.LoginHint, defaultLoginHint)
+	}
+	if got := load("WEB_LOGIN_HINT=\n"); got.Web.LoginHint != "" {
+		t.Errorf("an empty WEB_LOGIN_HINT: LoginHint = %q, want none", got.Web.LoginHint)
+	}
+	// A public demo keeps the login hint (#220).
+	if got := load("PUBLIC_DEMO=true\n"); got.Web.LoginHint != defaultLoginHint {
+		t.Errorf("PUBLIC_DEMO=true: LoginHint = %q, want the default", got.Web.LoginHint)
 	}
 	if got := load("PUBLIC_DEMO=true\n"); !got.Web.PublicDemo {
 		t.Error("PUBLIC_DEMO=true: PublicDemo = false")

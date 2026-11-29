@@ -15,6 +15,13 @@ import (
 
 var settings types.AppSettings
 
+// The login and setup pages' hints when WEB_LOGIN_HINT and WEB_SETUP_HINT
+// are unset (#220).
+const (
+	defaultLoginHint = "Open your authenticator app and enter the 6-digit code for Scribble."
+	defaultSetupHint = "Keep the secret private: anyone who has it can log in."
+)
+
 func loadSettings(filenames ...string) {
 	// Load or reload .env file (Load preserves already set environment variables)
 	if len(filenames) > 0 {
@@ -98,7 +105,8 @@ func loadSettings(filenames ...string) {
 	settings.Web.TOTPSecret = strings.TrimSpace(os.Getenv("WEB_TOTP_SECRET"))
 	settings.Web.LegacyPIN = os.Getenv("WEB_PIN") != ""
 	settings.Web.SessionSecret = os.Getenv("SESSION_SECRET")
-	settings.Web.LoginHint = strings.TrimSpace(os.Getenv("WEB_LOGIN_HINT"))
+	settings.Web.LoginHint = hintEnv("WEB_LOGIN_HINT", defaultLoginHint)
+	settings.Web.SetupHint = hintEnv("WEB_SETUP_HINT", defaultSetupHint)
 	settings.Web.PublicDemo, _ = strconv.ParseBool(os.Getenv("PUBLIC_DEMO"))
 	settings.Web.SessionTimeout = 168 * time.Hour
 	if v := os.Getenv("WEB_SESSION_TIMEOUT"); v != "" {
@@ -114,6 +122,15 @@ func loadSettings(filenames ...string) {
 			settings.TrustedProxies = append(settings.TrustedProxies, p)
 		}
 	}
+}
+
+// hintEnv returns the environment variable key without surrounding spaces,
+// or def when it is unset. Set but empty gives "", which hides the hint.
+func hintEnv(key, def string) string {
+	if v, ok := os.LookupEnv(key); ok {
+		return strings.TrimSpace(v)
+	}
+	return def
 }
 
 // envOr returns the environment variable key, or def when it is unset or

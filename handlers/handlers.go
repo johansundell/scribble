@@ -21,6 +21,7 @@ type Handler struct {
 	auth             *auth.Authenticator // nil: the web app pages fail closed
 	replica          ReplicaReporter     // nil: no replica, so /healthz omits it
 	loginHint        string              // WEB_LOGIN_HINT, shown on the login screen
+	setupHint        string              // WEB_SETUP_HINT, shown on the setup page
 	publicDemo       bool                // PUBLIC_DEMO: the login screen shows the TOTP secret
 }
 
@@ -41,6 +42,12 @@ func WithAuth(a *auth.Authenticator) Option {
 // WithLoginHint shows hint, as plain text, under the code field (#168).
 func WithLoginHint(hint string) Option {
 	return func(h *Handler) { h.loginHint = hint }
+}
+
+// WithSetupHint shows hint, as plain text, under the setup page's heading
+// (#220).
+func WithSetupHint(hint string) Option {
+	return func(h *Handler) { h.setupHint = hint }
 }
 
 // WithPublicDemo shows the TOTP secret, as a QR code and as text, on the

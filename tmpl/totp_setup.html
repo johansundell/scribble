@@ -1,6 +1,9 @@
 {{define "content"}}
 <main class="login">
 	<h1>Set up authenticator</h1>
+	{{- with .Hint}}
+	<p class="login-hint" id="setup-hint">{{.}}</p>
+	{{- end}}
 	{{- with .Setup}}
 	<div class="totp-setup">
 		<ol>

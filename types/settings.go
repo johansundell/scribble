@@ -61,9 +61,10 @@ type WebSettings struct {
 	SessionSecret  string        `json:"sessionSecret"`  // SESSION_SECRET
 	SessionTimeout time.Duration `json:"sessionTimeout"` // WEB_SESSION_TIMEOUT
 	CookieSecure   bool          `json:"cookieSecure"`   // COOKIE_SECURE
-	// LoginHint is plain text shown under the code field (#168); "" shows
-	// nothing.
+	// LoginHint is plain text shown under the login code field (#168), and
+	// SetupHint under the setup page's heading (#220); "" shows nothing.
 	LoginHint string `json:"loginHint"` // WEB_LOGIN_HINT
+	SetupHint string `json:"setupHint"` // WEB_SETUP_HINT
 	// PublicDemo shows the TOTP secret on the login screen and turns off
 	// the lock of web login for everyone, for a public demo (#175).
 	PublicDemo bool `json:"publicDemo"` // PUBLIC_DEMO
