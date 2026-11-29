@@ -300,11 +300,21 @@ text with a Copy button. Test a code from the app there before logging in.
 `/totp-setup?token=<AUTH_TOKEN>` opens it directly. Wrong tokens count
 towards the per-address limit below.
 
-`WEB_LOGIN_HINT` optionally shows a line of plain text under the code
-field, such as how to log in to a demo server (#168):
+`WEB_LOGIN_HINT` is a line of plain text under the login code field, such
+as how to log in to a demo server (#168). `WEB_SETUP_HINT` is the same
+under the heading of `/totp-setup` (#220). Both are escaped, never read
+as HTML or Markdown. Unset, they show a built-in text; set but empty, they
+hide the line:
+
+| Variable | Default text |
+|----------|--------------|
+| `WEB_LOGIN_HINT` | Open your authenticator app and enter the 6-digit code for Scribble. |
+| `WEB_SETUP_HINT` | Keep the secret private: anyone who has it can log in. |
 
 ```sh
 WEB_LOGIN_HINT="Demo: set up an authenticator with the token demo. Notes are reset every night."
+# Empty: no hint on the setup page.
+WEB_SETUP_HINT=
 ```
 
 `PUBLIC_DEMO=true` is for a public demo only (#175). The login screen then

@@ -73,7 +73,8 @@ type webPage struct {
 	Version  string
 	LoggedIn bool
 	Alert    *auth.LoginAlert
-	// Login page only. Hint is WEB_LOGIN_HINT (#168).
+	// Login and setup pages only. Hint is WEB_LOGIN_HINT (#168) or
+	// WEB_SETUP_HINT (#220).
 	Error string
 	Next  string
 	Hint  string

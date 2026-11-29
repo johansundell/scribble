@@ -38,10 +38,12 @@ func TestLoginHintIsShownUnderTheCodeField(t *testing.T) {
 	}
 }
 
-func TestNoLoginHintByDefault(t *testing.T) {
+// An empty WEB_LOGIN_HINT hides the hint (#220); the default text comes
+// from loadSettings, so a Handler without the option shows none.
+func TestEmptyLoginHintHidesIt(t *testing.T) {
 	for _, e := range []*webEnv{newWebEnv(t), newHintEnv(t, "")} {
 		if body := e.do(get("/login")).Body.String(); strings.Contains(body, "login-hint") || strings.Contains(body, "aria-describedby") {
-			t.Errorf("hint shown without WEB_LOGIN_HINT:\n%s", body)
+			t.Errorf("hint shown with an empty WEB_LOGIN_HINT:\n%s", body)
 		}
 	}
 }

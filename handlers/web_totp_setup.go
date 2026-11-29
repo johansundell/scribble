@@ -97,6 +97,7 @@ func (h *Handler) renderSetup(c *gin.Context, status int, msg string, s *totpSet
 		Title:   "Set up authenticator",
 		Version: h.versionOfService,
 		Error:   msg,
+		Hint:    h.setupHint,
 		Setup:   s,
 	})
 }

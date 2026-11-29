@@ -152,7 +152,7 @@ func (p *program) run(startup chan<- error) error {
 	// Stopped before the store is closed (defers run in reverse).
 	syncer, stopReplica := startReplica(st)
 	defer stopReplica()
-	handlerOpts := []handlers.Option{handlers.WithAuth(webAuth), handlers.WithLoginHint(settings.Web.LoginHint), handlers.WithPublicDemo(settings.Web.PublicDemo)}
+	handlerOpts := webHandlerOptions(settings.Web, webAuth)
 	if syncer != nil {
 		handlerOpts = append(handlerOpts, handlers.WithReplica(syncer))
 	}
@@ -338,6 +338,17 @@ func newWebAuth(w types.WebSettings, authToken string) (*auth.Authenticator, err
 		NoLockout:    w.PublicDemo,
 		Logger:       appLogger(),
 	})
+}
+
+// webHandlerOptions are the Handler's options for the web app w, with a
+// checking its logins.
+func webHandlerOptions(w types.WebSettings, a *auth.Authenticator) []handlers.Option {
+	return []handlers.Option{
+		handlers.WithAuth(a),
+		handlers.WithLoginHint(w.LoginHint),
+		handlers.WithSetupHint(w.SetupHint),
+		handlers.WithPublicDemo(w.PublicDemo),
+	}
 }
 
 // newAPIOAuth sets up OAuth2 login for API clients (#184, ADR 14), with
