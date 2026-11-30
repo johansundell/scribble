@@ -681,9 +681,12 @@ func TestWebHeader_BrandAndTagline(t *testing.T) {
 			wantBody(t, w, tc.status,
 				`<header class="app-header">`,
 				`<div class="app-brand">`,
-				`<span class="app-logo" aria-hidden="true"></span>`,
-				`<span class="app-name">Scribble</span>`,
-				`<span class="app-tagline">a note is never alone</span>`,
+				// The logo and the name link to the start page (#227); the
+				// tagline stays outside the link.
+				`<a class="app-home" href="/" aria-label="Scribble – home">`+
+					`<span class="app-logo" aria-hidden="true"></span>`+
+					`<span class="app-name">Scribble</span></a>`+
+					`<span class="app-tagline">a note is never alone</span>`,
 			)
 			if tc.public {
 				wantNot(t, w.Body.String(), "data-theme-toggle", "Log out", "header-actions")
@@ -700,6 +703,7 @@ func TestWebHeader_BrandAndTagline(t *testing.T) {
 		`background: url("/assets/img/icon.svg")`,
 		".app-tagline",
 		"display: none",
+		".app-home:focus-visible",
 	} {
 		if !strings.Contains(css, needle) {
 			t.Errorf("app.css is missing %q", needle)

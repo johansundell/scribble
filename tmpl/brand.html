@@ -1,8 +1,7 @@
 {{/* brand is Scribble's logo, name and tagline, at the left of the header
 on every web page: the app's (app.html) and the share links' public pages
-(shared.html, share_gone.html; #213). */}}
+(shared.html, share_gone.html; #213). The logo and the name link to the start
+page (#227); the tagline stays outside the link. */}}
 {{define "brand"}}<div class="app-brand">
-			<span class="app-logo" aria-hidden="true"></span>
-			<span class="app-name">Scribble</span>
-			<span class="app-tagline">a note is never alone</span>
+			<a class="app-home" href="/" aria-label="Scribble – home"><span class="app-logo" aria-hidden="true"></span><span class="app-name">Scribble</span></a><span class="app-tagline">a note is never alone</span>
 		</div>{{end}}
