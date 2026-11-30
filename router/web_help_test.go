@@ -43,7 +43,10 @@ func TestWebHelp_Public(t *testing.T) {
 	}
 }
 
-var languageRow = regexp.MustCompile(`<tr><th scope="row">([^<]*)</th><td>(.*?)</td></tr>`)
+var (
+	languageRow = regexp.MustCompile(`<tr><th scope="row">([^<]*)</th><td>(.*?)</td></tr>`)
+	codeSpan    = regexp.MustCompile(`<code>([^<]*)</code>`)
+)
 
 // The code block languages come from Chroma's registry, sorted by name, with
 // their aliases (#229).
@@ -60,7 +63,7 @@ func TestWebHelp_Languages(t *testing.T) {
 	aliases := map[string]bool{}
 	for _, r := range rows {
 		names = append(names, html.UnescapeString(r[1]))
-		for _, a := range regexp.MustCompile(`<code>([^<]*)</code>`).FindAllStringSubmatch(r[2], -1) {
+		for _, a := range codeSpan.FindAllStringSubmatch(r[2], -1) {
 			aliases[html.UnescapeString(a[1])] = true
 		}
 	}

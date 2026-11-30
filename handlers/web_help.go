@@ -50,6 +50,12 @@ func codeLanguages() []codeLanguage {
 	return langs
 }
 
+// helpPage is the help page's data.
+type helpPage struct {
+	HTML      template.HTML
+	Languages []codeLanguage
+}
+
 // Help shows help.md, rendered as a note is, and the code block languages.
 // Its [[links]] go where a note's do; only helpMissingTitle is missing.
 func (h *Handler) Help(c *gin.Context) error {
@@ -63,10 +69,4 @@ func (h *Handler) Help(c *gin.Context) error {
 		return httperror.ReturnWithHTTPStatus(err, http.StatusInternalServerError)
 	}
 	return h.renderPublic(c, http.StatusOK, helpPage{HTML: out, Languages: codeLanguages()}, "tmpl/help.html")
-}
-
-// helpPage is the help page's data.
-type helpPage struct {
-	HTML      template.HTML
-	Languages []codeLanguage
 }

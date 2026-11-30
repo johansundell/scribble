@@ -1,6 +1,6 @@
 # Help
 
-A short guide to writing notes in Scribble. In the app, press `?` for the keyboard shortcuts.
+A short guide to writing notes in Scribble.
 
 ## Notes basics
 
@@ -110,7 +110,7 @@ HTML in a note is shown as text, never run.
 
 ## Keyboard shortcuts
 
-Press `?` in the app to see them all.
+Press `?` for keyboard shortcuts (in the app, outside a text field).
 
 ## Code blocks
 

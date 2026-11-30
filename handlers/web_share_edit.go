@@ -296,7 +296,7 @@ func (h *Handler) renderShared(c *gin.Context, status int, p sharedPage) error {
 	return h.renderPublic(c, status, p, "tmpl/shared.html", "tmpl/editor.html", "tmpl/md_help.html")
 }
 
-// renderPublic renders a share link page from files, the first of which is
+// renderPublic renders a public page (a share link's, or help) from files, the first of which is
 // the page, with data and publicHeaders. Every public page has the brand
 // header (#213), so brand.html is always parsed too.
 func (h *Handler) renderPublic(c *gin.Context, status int, data any, files ...string) error {
