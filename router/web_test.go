@@ -694,7 +694,8 @@ func TestWebHeader_BrandAndTagline(t *testing.T) {
 		})
 	}
 
-	// The stylesheet defines the logo background and hides the tagline on phones.
+	// The stylesheet defines the logo background, hides the tagline on phones
+	// and gives the home link a focus ring (#227).
 	css := e.do(get("/assets/css/app.css")).Body.String()
 	wantBody(t, httptest.NewRecorder(), http.StatusOK)
 	for _, needle := range []string{

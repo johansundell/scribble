@@ -126,7 +126,8 @@ body.web {
 }
 
 /* The logo and the name link to the start page (#227) but look the same as
-   plain text. */
+   plain text. The link is its own flex row, so it repeats .app-brand's
+   spacing between the logo and the name. */
 .app-home {
 	display: flex;
 	align-items: center;
@@ -135,11 +136,6 @@ body.web {
 	color: inherit;
 	text-decoration: none;
 	border-radius: 6px;
-}
-
-.app-home:focus-visible {
-	outline: 3px solid var(--accent);
-	outline-offset: 2px;
 }
 
 .app-logo {
@@ -460,6 +456,7 @@ body.web:has(.app-main) {
 	font-weight: 600;
 }
 
+.app-home:focus-visible,
 .note-list a:focus-visible,
 .backlinks a:focus-visible,
 .note-body a:focus-visible {
