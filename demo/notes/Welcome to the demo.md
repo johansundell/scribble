@@ -10,6 +10,9 @@ Things to try:
 - Click the #scribble project to list the notes in it.
 - Open [[Work log]] and look at its history: the reset edits it, so it has old versions to compare and restore.
 - Make a note of your own, and link to it from here with `[[` and its title.
+- Open [[Pancakes]]: "Linked from" at the bottom lists the notes that link to it.
+- Bring back the deleted note "Old todo" with `sn undelete`.
+- Run `sn autolink` on [[Ideas]]: the note titles in it turn into links.
 - Share a note: anyone with the link can read it, without logging in.
 
 This note is pinned, so it stays at the top of the list. See [[Using sn with the demo]] to try the command line client too.

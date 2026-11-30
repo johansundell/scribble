@@ -142,9 +142,9 @@ Run the first reset by hand:
 sudo /opt/scribble-demo/demo-reset.sh
 ```
 
-The script stops `scribble-demo`, removes its database, starts it, waits for `/healthz`, creates one note for each `notes/*.md` file, pins "Welcome to the demo", and edits "Work log" and "Shell snippets" so that they have a history.
+The script stops `scribble-demo`, removes its database, starts it, waits for `/healthz`, creates one note for each `notes/*.md` file, pins "Welcome to the demo", edits "Work log" and "Shell snippets" so that they have a history, and makes and deletes "Old todo" so that the deleted list has a note to undelete.
 
-**Check:** it ends with `demo reset: 6 notes loaded` (one per file). Open `https://demo1.sudde.net/`: the login screen shows the hint and the QR code, a code from the app logs in, and "Welcome to the demo" is at the top.
+**Check:** it ends with `demo reset: N notes loaded`, one per file in `demo/notes`. Open `https://demo1.sudde.net/`: the login screen shows the hint and the QR code, a code from the app logs in, and "Welcome to the demo" is at the top.
 
 > The VPS runs its own copies. If `scripts/demo-reset.sh` or `demo/notes` changes in the repo, repeat this step.
 
@@ -176,7 +176,7 @@ sudo systemctl enable --now scribble-demo-reset.timer
 
 `Persistent=true` runs a reset that was missed while the VPS was off as soon as it is on again.
 
-**Check:** `systemctl list-timers scribble-demo-reset` shows the next run at 04:00 Stockholm time (printed in the server's time zone). The next morning, `journalctl -u scribble-demo-reset -n 20` ends with `demo reset: 6 notes loaded`.
+**Check:** `systemctl list-timers scribble-demo-reset` shows the next run at 04:00 Stockholm time (printed in the server's time zone). The next morning, `journalctl -u scribble-demo-reset -n 20` ends with `demo reset: N notes loaded`, one per file in `demo/notes`.
 
 ## 7. Deploy both instances
 
