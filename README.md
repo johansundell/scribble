@@ -25,16 +25,16 @@ in with the 6-digit code the app shows. Anyone can read and change what is
 there, and **every note is reset every night** at 04:00 (Stockholm time), so
 don't put anything private in it.
 
-To try `sn` against it ([install it](#quick-start) first), put this in
-`~/.scribble`:
+To try `sn` against it ([install it](#quick-start) first), log in with a
+code from the same authenticator app:
 
-```
-url=https://demo1.sudde.net
-token=demo
+```sh
+sn login https://demo1.sudde.net
 ```
 
 Then `sn ls`, `sn show "Welcome to the demo"` or `sn history "Work log"`.
-For the desktop app, enter the same URL and token in **File > Settings…**.
+For the desktop app, open **File > Settings…** and enter the same URL and a
+code from the app.
 
 The sample notes are in [`demo/notes`](demo/notes), and the server's setup
 is in [`docs/demo.md`](docs/demo.md) (nginx beside the real site:
