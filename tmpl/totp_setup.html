@@ -32,9 +32,9 @@
 	<script src="/assets/js/copy.js" defer></script>
 	{{- else}}
 	<form method="post" action="/totp-setup" class="login-form">
-		<p class="login-hint">The setup page shows the authenticator secret. Enter the server's AUTH_TOKEN to see it.</p>
+		<p class="login-hint">The setup page shows the authenticator secret. Enter the server's SETUP_TOKEN to see it.</p>
 		<input type="password" name="token" id="token" class="code-field token-field" autocomplete="off"
-			aria-label="AUTH_TOKEN" required autofocus />
+			aria-label="SETUP_TOKEN" required autofocus />
 		{{- with .Error}}
 		<p class="login-error" role="alert">{{.}}</p>
 		{{- end}}

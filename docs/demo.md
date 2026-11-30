@@ -1,6 +1,6 @@
 # The public demo at demo1.sudde.net
 
-This guide sets up the public demo (#161) as a second instance on the VPS that already runs `notes.sudde.net` ([`install-vps.md`](install-vps.md), [`deploy-vps.md`](deploy-vps.md)). Anyone can open the web app with an authenticator app set up from the QR code on its login screen, or point `sn` or `scribble-gui` at it with a published token. Every night a timer replaces its database and loads the sample notes from [`demo/notes`](../demo/notes) again.
+This guide sets up the public demo (#161) as a second instance on the VPS that already runs `notes.sudde.net` ([`install-vps.md`](install-vps.md), [`deploy-vps.md`](deploy-vps.md)). Anyone can open the web app with an authenticator app set up from the QR code on its login screen, and log in to it from `sn` (`sn login`) or `scribble-gui` (**File > Settings…**) with a code from the same app. Every night a timer replaces its database and loads the sample notes from [`demo/notes`](../demo/notes) again.
 
 The result:
 
@@ -10,7 +10,7 @@ The result:
 - A timer that runs [`scripts/demo-reset.sh`](../scripts/demo-reset.sh) at 04:00 Europe/Stockholm.
 - `deploy.sh` updating both instances on every release.
 
-The public token, the TOTP secret and the session secret are only in the demo's `.env`. Nothing about the demo is built into the binaries, so a real server that misses a setting never runs with them.
+The TOTP secret and the session secret are only in the demo's `.env`. Nothing about the demo is built into the binaries, so a real server that misses a setting never runs with them.
 
 You need a DNS `A` record for `demo1.sudde.net` that points to the VPS, and `sudo`. Do the steps in order. Each one ends with a check.
 
@@ -34,7 +34,13 @@ sudo install -o root -g root -m 0755 scribble-server sn /opt/scribble-demo/
 rm scribble-server sn $NAME.tar.gz $NAME.sha512
 ```
 
-**Check:** `sha512sum -c` printed `OK`, and `ls -l /opt/scribble-demo` shows `scribble-server` and `sn`.
+The reset script logs in with `sn login`, with a code it makes from the TOTP secret. It needs `oathtool` for that:
+
+```bash
+sudo apt install oathtool
+```
+
+**Check:** `sha512sum -c` printed `OK`, `ls -l /opt/scribble-demo` shows `scribble-server` and `sn`, and `oathtool --version` prints a version.
 
 > Use a copy, not a link to `/opt/scribble/scribble-server`. The server reads the `.env` beside its binary, and a link would make the demo read the real server's `.env`.
 
@@ -55,7 +61,6 @@ sudo nano /opt/scribble-demo/.env
 
 ```sh
 PORT=127.0.0.1:8083
-AUTH_TOKEN=demo
 WEB_TOTP_SECRET=<the output of: head -c 20 /dev/urandom | base32>
 SESSION_SECRET=<the value from openssl>
 WEB_LOGIN_HINT="Demo: scan the QR code with an authenticator app. Notes are reset every night."
@@ -63,8 +68,8 @@ PUBLIC_DEMO=true
 TRUSTED_PROXIES=127.0.0.1
 ```
 
-- `AUTH_TOKEN=demo` is the token that the README tells people to put in their clients. It also opens the web app's **Set up authenticator** page, so the TOTP secret is public in effect, like the token.
-- `PUBLIC_DEMO=true` (#175) shows the TOTP secret on the login screen: a QR code, a link that opens the authenticator app on a phone, and the secret as text. Visitors need no token for the web app. Never set it on the real server.
+- There is no `SETUP_TOKEN`. `PUBLIC_DEMO=true` (#175) shows the TOTP secret on the login screen: a QR code, a link that opens the authenticator app on a phone, and the secret as text. So visitors don't need the **Set up authenticator** page, and the server's random setup token for each start is enough. Never set `PUBLIC_DEMO` on the real server.
+- Visitors log in to the web app, `sn` and `scribble-gui` with codes from the same secret. The API takes no static token (#223).
 - A code logs in only once (#172), and every visitor's app makes the same codes, so two visitors who log in within the same 30 seconds may need to wait for the next code.
 - The session secret stays on the VPS. It is not in the repo, because anyone who knows it can make a login cookie.
 - `TRUSTED_PROXIES=127.0.0.1` gives each visitor their own limit of 5 wrong codes in 15 minutes. With `PUBLIC_DEMO=true`, wrong codes never lock web login for everyone, so one visitor can't lock out the rest.
@@ -112,10 +117,10 @@ Follow [`demo-nginx.md`](demo-nginx.md). It adds the site `demo1.sudde.net` besi
 
 ```bash
 curl -s -H 'Accept: application/json' https://demo1.sudde.net/healthz
-curl -s -H 'Authorization: Bearer demo' https://demo1.sudde.net/notes
+curl -s -o /dev/null -w '%{http_code}\n' https://demo1.sudde.net/notes
 ```
 
-The first prints the same JSON as in step 3. The second prints `[]`. `https://notes.sudde.net/healthz` still answers with the real server's JSON.
+The first prints the same JSON as in step 3. The second prints `401`: the notes need a login. `https://notes.sudde.net/healthz` still answers with the real server's JSON.
 
 ## 5. Install the reset script and the sample notes
 
@@ -142,7 +147,7 @@ Run the first reset by hand:
 sudo /opt/scribble-demo/demo-reset.sh
 ```
 
-The script stops `scribble-demo`, removes its database, starts it, waits for `/healthz`, creates one note for each `notes/*.md` file, pins "Welcome to the demo", edits "Work log" and "Shell snippets" so that they have a history, and makes and deletes "Old todo" so that the deleted list has a note to undelete.
+The script stops `scribble-demo`, removes its database, starts it and waits for `/healthz`. Then it logs in with `sn login`: it reads `WEB_TOTP_SECRET` from the environment or from `/opt/scribble-demo/.env`, makes a code with `oathtool`, and keeps the login in a throwaway home folder. If a visitor used the same code first, it tries again 30 seconds later, up to 3 times. Then it creates one note for each `notes/*.md` file, pins "Welcome to the demo", edits "Work log" and "Shell snippets" so that they have a history, and makes and deletes "Old todo" so that the deleted list has a note to undelete.
 
 **Check:** it ends with `demo reset: N notes loaded`, one per file in `demo/notes`. Open `https://demo1.sudde.net/`: the login screen shows the hint and the QR code, a code from the app logs in, and "Welcome to the demo" is at the top.
 
@@ -204,7 +209,9 @@ It prints `deployed <tag> to scribble-server`, then `deployed <tag> to scribble-
 ## Troubleshooting
 
 - **The demo won't start: `address already in use`.** Another service is on port 8083. Pick a free port and change it in `.env`, in the nginx site, in `deploy.sh` (`DEMO_HEALTH_URL`) and in the reset's environment (`HEALTH_URL` and `SCRIBBLE_URL`, see the top of `demo-reset.sh`).
-- **`sn: the server rejected SCRIBBLE_TOKEN` in the reset.** `AUTH_TOKEN` in `/opt/scribble-demo/.env` is not `demo`.
+- **`no WEB_TOTP_SECRET in the environment or in /opt/scribble-demo/.env` in the reset.** Add `WEB_TOTP_SECRET` to the demo's `.env` (step 2).
+- **`oathtool is not installed (apt install oathtool)` in the reset.** Run `sudo apt install oathtool` (step 1).
+- **`sn login to http://127.0.0.1:8083 failed` in the reset.** The 3 tries all failed. Visitors may have used each code first: run the reset again. Otherwise check that the demo runs (`systemctl status scribble-demo`) and that the VPS clock is right (`timedatectl`), because codes depend on the time.
 - **`no sample notes in /opt/scribble-demo/notes`.** Repeat step 5.
 - **`sn: a note titled "…" already exists` in the reset.** Two files in `demo/notes` have the same title (the first line), or the database was not removed. Check that `SQLITE_PATH` is not set in the demo's `.env`: the script removes `scribble-server.db` beside the binary.
 - **Visitors are locked out of the web app.** `PUBLIC_DEMO=true` is missing from `.env`: without it, 20 wrong codes in 24 hours lock web login until a restart. Add it, then `sudo systemctl restart scribble-demo`.

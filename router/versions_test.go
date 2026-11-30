@@ -12,8 +12,8 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/johansundell/scribble/notes"
 	"github.com/johansundell/scribble/router"
+	"github.com/johansundell/scribble/router/routertest"
 	"github.com/johansundell/scribble/store"
-	"github.com/johansundell/scribble/types"
 )
 
 // TestNoteHistoryAPI drives the history endpoints (#55) over HTTP against a
@@ -27,11 +27,11 @@ func TestNoteHistoryAPI(t *testing.T) {
 	defer s.Close()
 	sink := &recordingSink{}
 	r, err := router.NewRouter(router.Config{
-		Handler:  mustNewHandler(t, s, false, fstest.MapFS{}, "test", "dev"),
-		LogSink:  sink,
-		Settings: types.AppSettings{AuthToken: "tok"},
-		Assets:   fstest.MapFS{},
-		Version:  "dev",
+		Handler: mustNewHandler(t, s, false, fstest.MapFS{}, "test", "dev"),
+		LogSink: sink,
+		Tokens:  routertest.Token("tok"),
+		Assets:  fstest.MapFS{},
+		Version: "dev",
 	})
 	if err != nil {
 		t.Fatal(err)

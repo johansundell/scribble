@@ -15,6 +15,7 @@ import (
 	"github.com/johansundell/scribble/handlers"
 	"github.com/johansundell/scribble/notes"
 	"github.com/johansundell/scribble/router"
+	"github.com/johansundell/scribble/router/routertest"
 	"github.com/johansundell/scribble/store"
 	"github.com/johansundell/scribble/types"
 )
@@ -30,7 +31,7 @@ func newClient(t *testing.T) *client.Client {
 }
 
 // newServerURL starts a real scribble server on a temp SQLite file, with
-// token as its AUTH_TOKEN, and returns its address.
+// token as the one access token it takes, and returns its address.
 func newServerURL(t *testing.T, token string) string {
 	t.Helper()
 	gin.SetMode(gin.TestMode)
@@ -44,7 +45,7 @@ func newServerURL(t *testing.T, token string) string {
 		t.Fatal(err)
 	}
 	r, err := router.NewRouter(router.Config{
-		Handler: h, LogSink: discardSink{}, Settings: types.AppSettings{AuthToken: token},
+		Handler: h, LogSink: discardSink{}, Tokens: routertest.Token(token),
 		Assets: fstest.MapFS{}, Version: "dev",
 	})
 	if err != nil {

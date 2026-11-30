@@ -18,7 +18,7 @@ import (
 	"github.com/johansundell/scribble/handlers"
 	"github.com/johansundell/scribble/images"
 	"github.com/johansundell/scribble/router"
-	"github.com/johansundell/scribble/types"
+	"github.com/johansundell/scribble/router/routertest"
 )
 
 // pngOf is a w×1 PNG; different widths make different images.
@@ -163,10 +163,10 @@ func TestWebImages_OffWithoutWebApp(t *testing.T) {
 	}
 	h := mustNewHandler(t, e.store, false, os.DirFS(".."), "test", "dev")
 	r, err := router.NewRouter(router.Config{
-		Handler:  h,
-		LogSink:  &recordingSink{},
-		Settings: types.AppSettings{AuthToken: "secret-token"},
-		Assets:   os.DirFS(".."),
+		Handler: h,
+		LogSink: &recordingSink{},
+		Tokens:  routertest.Token("secret-token"),
+		Assets:  os.DirFS(".."),
 	})
 	if err != nil {
 		t.Fatal(err)

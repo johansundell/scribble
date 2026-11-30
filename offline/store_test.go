@@ -21,6 +21,7 @@ import (
 	"github.com/johansundell/scribble/notes"
 	"github.com/johansundell/scribble/offline"
 	"github.com/johansundell/scribble/router"
+	"github.com/johansundell/scribble/router/routertest"
 	"github.com/johansundell/scribble/store"
 	"github.com/johansundell/scribble/types"
 )
@@ -90,7 +91,7 @@ func newResettableServer(t *testing.T) (*client.Client, *network, func()) {
 			t.Fatal(err)
 		}
 		r, err := router.NewRouter(router.Config{
-			Handler: h, LogSink: discardSink{}, Settings: types.AppSettings{AuthToken: "tok"},
+			Handler: h, LogSink: discardSink{}, Tokens: routertest.Token("tok"),
 			Assets: fstest.MapFS{}, Version: "dev",
 		})
 		if err != nil {

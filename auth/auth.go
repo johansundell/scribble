@@ -60,7 +60,7 @@ var (
 type Config struct {
 	// TOTPKey is the decoded WEB_TOTP_SECRET; at least MinSecretBytes.
 	TOTPKey []byte
-	// SetupToken (AUTH_TOKEN) opens the setup page, which shows the TOTP
+	// SetupToken (SETUP_TOKEN, once AUTH_TOKEN) opens the setup page, which shows the TOTP
 	// secret; "" keeps it closed.
 	SetupToken string
 	// Secret signs session cookies; at least 32 bytes.

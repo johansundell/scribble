@@ -1,6 +1,6 @@
 # 14. OAuth2 API authentication with TOTP password grant
 
-- **Status:** Accepted (supersedes static `AUTH_TOKEN` in [ADR 5](0005-web-pin-login-and-shared-api-token.md))
+- **Status:** Accepted (supersedes static `AUTH_TOKEN` in [ADR 5](0005-web-pin-login-and-shared-api-token.md)); its deprecation of `AUTH_TOKEN` is replaced by its removal in [ADR 17](0017-no-static-api-token.md)
 - **Tickets:** #184
 
 ## Context

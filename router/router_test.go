@@ -17,6 +17,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/johansundell/scribble/handlers"
 	"github.com/johansundell/scribble/router"
+	"github.com/johansundell/scribble/router/routertest"
 	"github.com/johansundell/scribble/store"
 	"github.com/johansundell/scribble/types"
 )
@@ -24,9 +25,8 @@ import (
 func TestAuthCheck(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 
-	settings := types.AppSettings{
-		AuthToken: "secret-token",
-	}
+	settings := types.AppSettings{}
+	tokens := routertest.Token("secret-token")
 
 	tmpFile := filepath.Join(t.TempDir(), "test_router_auth.db")
 
@@ -42,6 +42,7 @@ func TestAuthCheck(t *testing.T) {
 		Handler:  h,
 		LogSink:  &recordingSink{},
 		Settings: settings,
+		Tokens:   tokens,
 		Assets:   fstest.MapFS{},
 		Version:  "dev",
 	})
@@ -68,10 +69,10 @@ func TestAuthCheck(t *testing.T) {
 			wantStatus: http.StatusUnauthorized,
 		},
 		{
-			name:       "Valid Auth Header",
+			name:       "Token Without Bearer",
 			authHeader: "secret-token",
 			body:       `{"test":"data"}`,
-			wantStatus: http.StatusOK,
+			wantStatus: http.StatusUnauthorized,
 		},
 		{
 			name:       "Valid Bearer Auth Header",
@@ -81,7 +82,7 @@ func TestAuthCheck(t *testing.T) {
 		},
 		{
 			name:       "Valid Auth With Invalid JSON",
-			authHeader: "secret-token",
+			authHeader: "Bearer secret-token",
 			body:       `{invalid`,
 			wantStatus: http.StatusBadRequest,
 		},
@@ -107,10 +108,9 @@ func TestAuthCheck(t *testing.T) {
 func TestStartupAuthValidation(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 
-	// AuthToken is empty, but default routes contain protected routes (Pong, GetLogs)
-	settings := types.AppSettings{
-		AuthToken: "",
-	}
+	// No token validator and no OAuth, but default routes contain protected
+	// routes (Pong, GetLogs): there is no static API token (#223).
+	settings := types.AppSettings{}
 
 	mockStore := nopStore{}
 	h := mustNewHandler(t, mockStore, false, fstest.MapFS{}, "test", "dev")
@@ -121,10 +121,10 @@ func TestStartupAuthValidation(t *testing.T) {
 		Settings: settings,
 	})
 	if err == nil {
-		t.Fatalf("Expected NewRouter to fail when protected routes exist without AuthToken, got nil")
+		t.Fatalf("Expected NewRouter to fail when protected routes exist without OAuth, got nil")
 	}
-	if !strings.Contains(err.Error(), "AUTH_TOKEN or OAuth must be configured") {
-		t.Fatalf("Expected AUTH_TOKEN error, got: %v", err)
+	if !strings.Contains(err.Error(), "OAuth login must be configured") {
+		t.Fatalf("Expected OAuth error, got: %v", err)
 	}
 }
 
@@ -132,7 +132,7 @@ func TestAuthMiddleware_FailClosed(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 
 	// Standalone AuthMiddleware with empty token must return 500 and not panic
-	mw := router.AuthMiddleware("", nil, nil)
+	mw := router.AuthMiddleware(nil, nil)
 	handler := mw(func(c *gin.Context) error {
 		return nil
 	})
@@ -305,9 +305,8 @@ func TestNewRouter_RequiresHandler(t *testing.T) {
 func TestStartupLogSinkValidation(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 
-	settings := types.AppSettings{
-		AuthToken: "secret-token",
-	}
+	settings := types.AppSettings{}
+	tokens := routertest.Token("secret-token")
 
 	h := mustNewHandler(t, nil, false, fstest.MapFS{}, "test", "dev")
 
@@ -315,6 +314,7 @@ func TestStartupLogSinkValidation(t *testing.T) {
 		Handler:  h,
 		LogSink:  nil,
 		Settings: settings,
+		Tokens:   tokens,
 	})
 	if err == nil {
 		t.Fatalf("Expected NewRouter to fail when logged routes exist without a log sink, got nil")
@@ -332,11 +332,11 @@ func TestNewRouter_EmbeddedModeNilAssetsReturnsError(t *testing.T) {
 	h := mustNewHandler(t, mockStore, false, fstest.MapFS{}, "test", "dev")
 
 	_, err := router.NewRouter(router.Config{
-		Handler:  h,
-		LogSink:  &recordingSink{},
-		Assets:   nil,
-		Settings: types.AppSettings{AuthToken: "secret-token", UseFileSystem: false},
-		Version:  "v1.0.0",
+		Handler: h,
+		LogSink: &recordingSink{},
+		Assets:  nil,
+		Tokens:  routertest.Token("secret-token"), Settings: types.AppSettings{UseFileSystem: false},
+		Version: "v1.0.0",
 	})
 	if err == nil {
 		t.Fatalf("Expected NewRouter to fail when Assets is nil in embedded mode, got nil")
@@ -354,11 +354,11 @@ func TestNewRouter_FileSystemModeNilAssetsSucceeds(t *testing.T) {
 	h := mustNewHandler(t, mockStore, false, fstest.MapFS{}, "test", "dev")
 
 	r, err := router.NewRouter(router.Config{
-		Handler:  h,
-		LogSink:  &recordingSink{},
-		Assets:   nil,
-		Settings: types.AppSettings{AuthToken: "secret-token", UseFileSystem: true},
-		Version:  "v1.0.0",
+		Handler: h,
+		LogSink: &recordingSink{},
+		Assets:  nil,
+		Tokens:  routertest.Token("secret-token"), Settings: types.AppSettings{UseFileSystem: true},
+		Version: "v1.0.0",
 	})
 	if err != nil {
 		t.Fatalf("Expected NewRouter to succeed in filesystem mode without embedded assets, got: %v", err)
@@ -375,10 +375,10 @@ func TestNewRouter_Healthz(t *testing.T) {
 
 	h := mustNewHandler(t, nopStore{}, false, fstest.MapFS{}, "test", "v1.2.3")
 	r, err := router.NewRouter(router.Config{
-		Handler:  h,
-		LogSink:  &recordingSink{},
-		Settings: types.AppSettings{AuthToken: "secret-token", UseFileSystem: true},
-		Version:  "v1.2.3",
+		Handler: h,
+		LogSink: &recordingSink{},
+		Tokens:  routertest.Token("secret-token"), Settings: types.AppSettings{UseFileSystem: true},
+		Version: "v1.2.3",
 	})
 	if err != nil {
 		t.Fatalf("NewRouter: %v", err)
@@ -430,9 +430,8 @@ func (tl *testLogger) Errorf(format string, v ...interface{}) {
 func TestNewRouter_InjectedLogger(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 
-	settings := types.AppSettings{
-		AuthToken: "secret-token",
-	}
+	settings := types.AppSettings{}
+	tokens := routertest.Token("secret-token")
 
 	tmpFile := filepath.Join(t.TempDir(), "test_router_logger.db")
 	s, err := store.NewSQLite(tmpFile)
@@ -449,6 +448,7 @@ func TestNewRouter_InjectedLogger(t *testing.T) {
 		Handler:  h,
 		LogSink:  sink,
 		Settings: settings,
+		Tokens:   tokens,
 		Assets:   fstest.MapFS{},
 		Version:  "dev",
 		Logger:   tl,
@@ -461,7 +461,7 @@ func TestNewRouter_InjectedLogger(t *testing.T) {
 	w := httptest.NewRecorder()
 	req, _ := http.NewRequest("POST", "/pong", bytes.NewBufferString(`{"test":"data"}`))
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Authorization", "secret-token")
+	req.Header.Set("Authorization", "Bearer secret-token")
 	r.ServeHTTP(w, req)
 
 	if w.Code != http.StatusOK {
@@ -492,7 +492,7 @@ func TestAuthMiddleware_InjectedLoggerOnEmptyToken(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 
 	tl := &testLogger{}
-	mw := router.AuthMiddleware("", nil, tl)
+	mw := router.AuthMiddleware(nil, tl)
 	handler := mw(func(c *gin.Context) error { return nil })
 
 	w := httptest.NewRecorder()
@@ -506,7 +506,7 @@ func TestAuthMiddleware_InjectedLoggerOnEmptyToken(t *testing.T) {
 
 	if len(tl.entries) == 0 {
 		t.Errorf("Expected injected logger to log warning on empty token")
-	} else if tl.entries[0].level != "WARN" || !strings.Contains(tl.entries[0].message, "AUTH_TOKEN is not set") {
+	} else if tl.entries[0].level != "WARN" || !strings.Contains(tl.entries[0].message, "OAuth login is off") {
 		t.Errorf("Expected warning message, got %v", tl.entries[0])
 	}
 }
@@ -515,7 +515,7 @@ func TestAuthMiddleware_Logs401OnMissingHeader(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 
 	tl := &testLogger{}
-	mw := router.AuthMiddleware("secret-token", nil, tl)
+	mw := router.AuthMiddleware(routertest.Token("secret-token"), tl)
 	handler := mw(func(c *gin.Context) error { return nil })
 
 	w := httptest.NewRecorder()
@@ -546,7 +546,7 @@ func TestAuthMiddleware_Logs401OnInvalidToken(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 
 	tl := &testLogger{}
-	mw := router.AuthMiddleware("secret-token", nil, tl)
+	mw := router.AuthMiddleware(routertest.Token("secret-token"), tl)
 	handler := mw(func(c *gin.Context) error { return nil })
 
 	w := httptest.NewRecorder()
@@ -696,11 +696,11 @@ func TestNewRouter_Debug(t *testing.T) {
 		t.Helper()
 		tl := &testLogger{}
 		r, err := router.NewRouter(router.Config{
-			Handler:  mustNewHandler(t, nopStore{}, false, fstest.MapFS{}, "test", "dev"),
-			LogSink:  &recordingSink{},
-			Settings: types.AppSettings{AuthToken: "secret-token", Debug: debug},
-			Assets:   fstest.MapFS{},
-			Logger:   tl,
+			Handler: mustNewHandler(t, nopStore{}, false, fstest.MapFS{}, "test", "dev"),
+			LogSink: &recordingSink{},
+			Tokens:  routertest.Token("secret-token"), Settings: types.AppSettings{Debug: debug},
+			Assets: fstest.MapFS{},
+			Logger: tl,
 		})
 		if err != nil {
 			t.Fatalf("NewRouter failed: %v", err)

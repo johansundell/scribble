@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -82,8 +83,44 @@ func TestLoadSettings_Precedence(t *testing.T) {
 	}
 }
 
-func TestLoadSettings_NoDefaultAuthToken(t *testing.T) {
-	defer unsetEnv("AUTH_TOKEN", "PORT")()
+// SETUP_TOKEN opens /totp-setup; AUTH_TOKEN is its deprecated old name
+// (#223). SETUP_TOKEN wins when both are set.
+func TestSetupToken(t *testing.T) {
+	tests := []struct {
+		name, setup, legacy, want, warning string
+	}{
+		{"neither", "", "", "", ""},
+		{"SETUP_TOKEN", "new", "", "new", ""},
+		{"AUTH_TOKEN", "", "old", "old", "AUTH_TOKEN is deprecated"},
+		{"both", "new", "old", "new", "SETUP_TOKEN wins"},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			got, warning := setupToken(tc.setup, tc.legacy)
+			if got != tc.want {
+				t.Errorf("token = %q, want %q", got, tc.want)
+			}
+			if tc.warning == "" && warning != "" || !strings.Contains(warning, tc.warning) {
+				t.Errorf("warning = %q, want one with %q", warning, tc.warning)
+			}
+		})
+	}
+}
+
+func TestLoadSettings_SetupTokenFromEnv(t *testing.T) {
+	defer loadSettings() // after the environment is restored
+	defer unsetEnv("AUTH_TOKEN", "SETUP_TOKEN")()
+	os.Setenv("SETUP_TOKEN", "new")
+	os.Setenv("AUTH_TOKEN", "old")
+
+	loadSettings(filepath.Join(t.TempDir(), "none.env"))
+	if settings.SetupToken != "new" || settings.SetupTokenWarning == "" {
+		t.Errorf("SetupToken = %q, warning %q; want new and a warning", settings.SetupToken, settings.SetupTokenWarning)
+	}
+}
+
+func TestLoadSettings_NoDefaultSetupToken(t *testing.T) {
+	defer unsetEnv("AUTH_TOKEN", "SETUP_TOKEN", "PORT")()
 
 	tmpEnv, err := os.CreateTemp("", ".env.*")
 	if err != nil {
@@ -99,8 +136,8 @@ func TestLoadSettings_NoDefaultAuthToken(t *testing.T) {
 
 	loadSettings(tmpEnv.Name())
 
-	if settings.AuthToken != "" {
-		t.Errorf("expected empty settings.AuthToken, got %q", settings.AuthToken)
+	if settings.SetupToken != "" {
+		t.Errorf("expected empty settings.SetupToken, got %q", settings.SetupToken)
 	}
 
 	// Restore original settings

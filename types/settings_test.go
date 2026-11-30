@@ -122,7 +122,7 @@ func TestAppSettingsValidate_Web(t *testing.T) {
 	const secret = "0123456789abcdef0123456789abcdef"
 	const totp = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"
 	valid := func() AppSettings {
-		return AppSettings{Port: ":8080", Timeout: 10 * time.Second, Storage: StorageSQLite, AuthToken: "token",
+		return AppSettings{Port: ":8080", Timeout: 10 * time.Second, Storage: StorageSQLite, SetupToken: "token",
 			Web: WebSettings{TOTPSecret: totp, SessionSecret: secret, SessionTimeout: 168 * time.Hour}}
 	}
 	tests := []struct {
@@ -137,7 +137,7 @@ func TestAppSettingsValidate_Web(t *testing.T) {
 		{"80 bits", func(s *AppSettings) { s.Web.TOTPSecret = totp[:16] }, "WEB_TOTP_SECRET"},
 		{"missing secret", func(s *AppSettings) { s.Web.SessionSecret = "" }, "SESSION_SECRET"},
 		{"short secret", func(s *AppSettings) { s.Web.SessionSecret = secret[:31] }, "SESSION_SECRET"},
-		{"secret equals token", func(s *AppSettings) { s.AuthToken = secret }, "SESSION_SECRET"},
+		{"secret equals token", func(s *AppSettings) { s.SetupToken = secret }, "SESSION_SECRET"},
 		{"no timeout", func(s *AppSettings) { s.Web.SessionTimeout = 0 }, "WEB_SESSION_TIMEOUT"},
 	}
 	for _, tc := range tests {

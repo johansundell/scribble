@@ -13,7 +13,7 @@ import (
 )
 
 // SetupPath is the authenticator setup page (#172, ADR 13). It shows the
-// TOTP secret, as a QR code and as text, to whoever gives AUTH_TOKEN.
+// TOTP secret, as a QR code and as text, to whoever gives SETUP_TOKEN.
 const SetupPath = "/totp-setup"
 
 // qrSize is the QR code's width and height in pixels.
@@ -39,7 +39,7 @@ type totpSetup struct {
 	CodeOK bool
 }
 
-// TOTPSetup shows the setup page: a form for AUTH_TOKEN, or with the right
+// TOTPSetup shows the setup page: a form for SETUP_TOKEN, or with the right
 // token (posted, or as ?token=) the secret, its QR code and a form to test
 // a code. Testing a code doesn't use it up, so it can log in after.
 func (h *Handler) TOTPSetup(c *gin.Context) error {

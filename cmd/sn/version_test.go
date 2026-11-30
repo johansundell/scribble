@@ -19,8 +19,8 @@ import (
 	"github.com/johansundell/scribble/handlers"
 	"github.com/johansundell/scribble/oauth"
 	"github.com/johansundell/scribble/router"
+	"github.com/johansundell/scribble/router/routertest"
 	"github.com/johansundell/scribble/store"
-	"github.com/johansundell/scribble/types"
 )
 
 // serveVersion starts a scribble server at version, refusing clients below
@@ -38,7 +38,7 @@ func serveVersion(t *testing.T, version string, minClient int) string {
 		t.Fatal(err)
 	}
 	r, err := router.NewRouter(router.Config{
-		Handler: h, LogSink: discardSink{}, Settings: types.AppSettings{AuthToken: "tok"},
+		Handler: h, LogSink: discardSink{}, Tokens: routertest.Token("tok"),
 		Assets: fstest.MapFS{}, Version: version, APILevel: 2, MinClientAPI: minClient,
 	})
 	if err != nil {
@@ -110,7 +110,7 @@ func TestCmdVersion(t *testing.T) {
 			want := "client " + tc.client + " (API level 8)\n" +
 				"server " + tc.server + " (API level 2, schema 10)\n" +
 				"url: " + srvURL + "\n" +
-				"token: static (never expires)\n" +
+				"token: access token (no refresh token, so not renewed)\n" +
 				"config: none (environment / defaults)\n" +
 				tc.extra
 			if out.String() != want {
@@ -163,7 +163,7 @@ func TestCmdVersionWithoutServerCustomToken(t *testing.T) {
 		t.Error("want an error when the server cannot be reached")
 	}
 	// The token itself is never printed (#193).
-	if want := "client v0.0.9 (API level 8)\nurl: http://127.0.0.1:1\ntoken: static (never expires)\nconfig: none (environment / defaults)\n"; out.String() != want {
+	if want := "client v0.0.9 (API level 8)\nurl: http://127.0.0.1:1\ntoken: access token (no refresh token, so not renewed)\nconfig: none (environment / defaults)\n"; out.String() != want {
 		t.Errorf("printed %q, want %q", out.String(), want)
 	}
 }
@@ -214,7 +214,7 @@ func TestTokenStatus(t *testing.T) {
 		want   string
 	}{
 		{"not logged in", client.Tokens{}, false, "token: (not logged in)\n"},
-		{"static", client.Tokens{Access: "secret"}, false, "token: static (never expires)\n"},
+		{"static", client.Tokens{Access: "secret"}, false, "token: access token (no refresh token, so not renewed)\n"},
 		{"oauth", login, false,
 			"access token expires: 2026-11-13 09:30:00 UTC (in 23 hours)\n" +
 				"refresh token expires: 2027-11-11 11:00:00 UTC (in 364 days)\n"},

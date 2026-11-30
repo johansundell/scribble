@@ -15,6 +15,7 @@ import (
 	"github.com/johansundell/scribble/client"
 	"github.com/johansundell/scribble/handlers"
 	"github.com/johansundell/scribble/router"
+	"github.com/johansundell/scribble/router/routertest"
 	"github.com/johansundell/scribble/store"
 	"github.com/johansundell/scribble/types"
 )
@@ -58,7 +59,7 @@ func startClient(t *testing.T, a *auth.Authenticator) *client.Client {
 		t.Fatal(err)
 	}
 	r, err := router.NewRouter(router.Config{
-		Handler: h, Auth: a, LogSink: discardSink{}, Settings: types.AppSettings{AuthToken: "tok"},
+		Handler: h, Auth: a, LogSink: discardSink{}, Tokens: routertest.Token("tok"),
 		Assets: fstest.MapFS{}, Version: "dev",
 	})
 	if err != nil {

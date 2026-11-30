@@ -19,8 +19,8 @@ import (
 var stdin io.Reader = os.Stdin
 
 // The variables sn login saves (#184, ADR 14). SCRIBBLE_TOKEN holds the
-// access token, so a saved login reads like a static token, plus the
-// refresh token that renews it and when each expires.
+// access token, plus the refresh token that renews it and when each
+// expires.
 const (
 	keyURL           = "SCRIBBLE_URL"
 	keyToken         = "SCRIBBLE_TOKEN"
@@ -184,7 +184,7 @@ func keysIn(path string, names []string) ([]string, error) {
 	return keys, sc.Err()
 }
 
-// cmdLogout removes the saved login, and any static token, from the file
+// cmdLogout removes the saved login, and any other token, from the file
 // sn read its settings from, keeping the URL. The tokens are not revoked
 // on the server; they expire.
 func cmdLogout(cfg config, out io.Writer) error {

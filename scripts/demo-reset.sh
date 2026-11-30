@@ -4,6 +4,9 @@
 # notes, deleted notes and history all go, and the restart also clears a web
 # login lockout. A systemd timer runs it every night; see docs/demo.md.
 #
+# sn logs in like a visitor (#223): with a code that oathtool makes from the
+# demo's WEB_TOTP_SECRET, read from its .env unless it is in the environment.
+#
 # Usage: demo-reset.sh
 #
 # The defaults match docs/demo.md. Each can be changed in the environment.
@@ -15,7 +18,23 @@ HEALTH_URL="${HEALTH_URL:-http://127.0.0.1:8083/healthz}"
 NOTES="${NOTES:-$DIR/notes}"
 SN="${SN:-$DIR/sn}"
 export SCRIBBLE_URL="${SCRIBBLE_URL:-http://127.0.0.1:8083}"
-export SCRIBBLE_TOKEN="${SCRIBBLE_TOKEN:-demo}"
+if [[ -z "${WEB_TOTP_SECRET:-}" && -r "$DIR/.env" ]]; then
+	WEB_TOTP_SECRET=$(sed -n 's/^WEB_TOTP_SECRET=//p' "$DIR/.env" | tail -n 1)
+fi
+# Base32 as in .env, which may quote it and space it out.
+SECRET=$(printf '%s' "${WEB_TOTP_SECRET:-}" | tr -d "\"' ")
+if [[ -z "$SECRET" ]]; then
+	echo "no WEB_TOTP_SECRET in the environment or in $DIR/.env" >&2
+	exit 1
+fi
+command -v oathtool >/dev/null || { echo "oathtool is not installed (apt install oathtool)" >&2; exit 1; }
+
+# sn keeps its login in a throwaway home, not root's ~/.scribble, and a
+# SCRIBBLE_TOKEN from the environment would be used instead of it.
+unset SCRIBBLE_TOKEN SCRIBBLE_REFRESH_TOKEN XDG_CONFIG_HOME
+HOME=$(mktemp -d)
+export HOME
+trap 'rm -rf "$HOME"' EXIT
 
 # The database is SQLITE_PATH's default: scribble-server.db beside the binary.
 DB="$DIR/scribble-server.db"
@@ -39,6 +58,19 @@ until curl -fsS --max-time 5 -o /dev/null -H 'Accept: application/json' "$HEALTH
 		exit 1
 	fi
 	sleep 1
+done
+
+# The restart forgot the used codes (#172), so the current one is free,
+# unless a visitor logs in with it first; then wait for the next one.
+for try in 1 2 3; do
+	if oathtool --totp -b "$SECRET" | "$SN" login "$SCRIBBLE_URL" >/dev/null; then
+		break
+	fi
+	if ((try == 3)); then
+		echo "sn login to $SCRIBBLE_URL failed" >&2
+		exit 1
+	fi
+	sleep 30
 done
 
 # Each file is "# Title", then the text. sn new adds the title line itself.

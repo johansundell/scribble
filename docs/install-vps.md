@@ -7,7 +7,7 @@ The result:
 - `scribble-server` in `/opt/scribble`, running as the systemd service `scribble-server`, with its settings in `/opt/scribble/.env` and its notes in `/opt/scribble/scribble-server.db`.
 - The server listening on `127.0.0.1:8082` only, so plain HTTP never leaves the machine.
 - nginx in front, serving HTTPS at your domain (`notes.example.com` below).
-- The web app at `https://notes.example.com/`, if you want it.
+- The web app at `https://notes.example.com/`, with login codes from an authenticator app. The CLI and the desktop app log in with the same codes.
 
 You need a VPS running Debian or Ubuntu, a domain name with a DNS `A` record that points to it, and `sudo`.
 
@@ -40,9 +40,9 @@ rm scribble-server $NAME.tar.gz $NAME.sha512
 The server reads `.env` from the folder its binary is in. Create the secrets first:
 
 ```bash
-openssl rand -base64 33   # AUTH_TOKEN: the CLI and the desktop app use this
-openssl rand -base64 33   # SESSION_SECRET: only if you want the web app
-head -c 20 /dev/urandom | base32   # WEB_TOTP_SECRET: only if you want the web app
+openssl rand -base64 33   # SETUP_TOKEN: opens the authenticator setup page
+openssl rand -base64 33   # SESSION_SECRET: signs the web app's login cookie
+head -c 20 /dev/urandom | base32   # WEB_TOTP_SECRET: makes the login codes
 ```
 
 Then create `/opt/scribble/.env` and paste the values in:
@@ -54,20 +54,21 @@ sudo nano /opt/scribble/.env
 
 ```sh
 PORT=127.0.0.1:8082
-AUTH_TOKEN=<the first value>
+SETUP_TOKEN=<the first value>
 
 # nginx runs on this host: believe its X-Forwarded-For, and nobody else's.
 TRUSTED_PROXIES=127.0.0.1
 
-# The web app at /. Leave WEB_TOTP_SECRET out to keep it off.
+# Login codes for the web app, the CLI and the desktop app. Required.
 WEB_TOTP_SECRET=<the third value>
 SESSION_SECRET=<the second value>
 ```
 
 - `.env` holds the token and the secrets, so only root may read it (`0600`).
-- Without `AUTH_TOKEN`, the server makes up a new token at every start and writes it to the log. Always set it.
+- `SETUP_TOKEN` only opens the web app's **Set up authenticator** page (`/totp-setup`). It is not an API login. Without it, the server makes up a new token at every start and writes it to the log. Older guides call it `AUTH_TOKEN`; that name still works, with a warning in the log.
+- The server does not start without `WEB_TOTP_SECRET` and `SESSION_SECRET` (#223).
 - `TRUSTED_PROXIES=127.0.0.1` is needed behind nginx: without it, every visitor gets nginx's address, and the web app's limit of 5 wrong codes per address applies to everyone at once.
-- `WEB_TOTP_SECRET` must be base32 of at least 16 bytes (the command above makes 20). `SESSION_SECRET` must be at least 32 characters and not the same as `AUTH_TOKEN`. If either is wrong, the server won't start, and says why in the log.
+- `WEB_TOTP_SECRET` must be base32 of at least 16 bytes (the command above makes 20). `SESSION_SECRET` must be at least 32 characters and not the same as `SETUP_TOKEN`. If either is wrong, the server won't start, and says why in the log.
 
 All settings are listed in [`service-template.md`](service-template.md#configuration). The web app is described in the [README](../README.md#web-app).
 
@@ -90,7 +91,7 @@ systemctl status scribble-server --no-pager
 curl -s -H 'Accept: application/json' http://127.0.0.1:8082/healthz
 ```
 
-The service is `active (running)`, and `curl` prints JSON with `"dbStatus":"OK"`. If the web app is on, `journalctl -u scribble-server -n 20` shows `web app is on at /`. If the service doesn't start, that log tells you why, for example a wrong `WEB_TOTP_SECRET`.
+The service is `active (running)`, and `curl` prints JSON with `"dbStatus":"OK"`. `journalctl -u scribble-server -n 20` shows `web app is on at /`. If the service doesn't start, that log tells you why, for example a wrong `WEB_TOTP_SECRET`.
 
 ## 4. Put nginx in front
 
@@ -121,15 +122,16 @@ The config passes `Host` and `X-Forwarded-For` to scribble. The web app needs bo
 
 ```bash
 curl -s -H 'Accept: application/json' https://notes.example.com/healthz
-curl -s -H "Authorization: Bearer <AUTH_TOKEN>" https://notes.example.com/notes
+curl -s -o /dev/null -w '%{http_code}\n' https://notes.example.com/notes
 ```
 
-The first prints the same JSON as in step 3. The second prints `[]` (no notes yet).
+The first prints the same JSON as in step 3. The second prints `401`: the notes need a login.
 
 ## 5. Try the clients
 
-- **CLI and desktop app:** set `SCRIBBLE_URL=https://notes.example.com` and `SCRIBBLE_TOKEN=<AUTH_TOKEN>` (see the [README](../README.md#quick-start)).
-- **Web app:** open `https://notes.example.com/` in a browser or on your phone. Choose **Set up authenticator**, enter `AUTH_TOKEN`, and scan the QR code with Google Authenticator or another authenticator app. Test a code on that page, then log in with a code from the app.
+- **Web app:** open `https://notes.example.com/` in a browser or on your phone. Choose **Set up authenticator**, enter `SETUP_TOKEN`, and scan the QR code with Google Authenticator or another authenticator app. Test a code on that page, then log in with a code from the app.
+- **CLI:** run `sn login https://notes.example.com` and enter a code from the app (see the [README](../README.md#quick-start)).
+- **Desktop app:** open **File > Settings…**, enter `https://notes.example.com` and a code from the app.
 
 **Check:** `sn new "Hello" "first note"` works, and the web app shows the page with "Log out" after the code.
 

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"testing"
 	"time"
 
@@ -51,7 +52,7 @@ func TestNewWebAuth(t *testing.T) {
 		t.Errorf("the configured secret's code doesn't log in: %v", err)
 	}
 	if err := a.Setup("127.0.0.1", "token"); err != nil {
-		t.Errorf("AUTH_TOKEN doesn't open the setup page: %v", err)
+		t.Errorf("SETUP_TOKEN doesn't open the setup page: %v", err)
 	}
 }
 
@@ -74,27 +75,27 @@ func TestNewWebAuth_PublicDemoNeverLocks(t *testing.T) {
 	}
 }
 
-func TestEnsureAuthToken(t *testing.T) {
-	orig := settings.AuthToken
-	defer func() { settings.AuthToken = orig }()
+func TestEnsureSetupToken(t *testing.T) {
+	orig := settings.SetupToken
+	defer func() { settings.SetupToken = orig }()
 
-	settings.AuthToken = ""
-	ensureAuthToken()
-	first := settings.AuthToken
+	settings.SetupToken = ""
+	ensureSetupToken()
+	first := settings.SetupToken
 	if first == "" {
 		t.Fatal("expected a generated token, got empty string")
 	}
 
-	settings.AuthToken = ""
-	ensureAuthToken()
-	if settings.AuthToken == first {
+	settings.SetupToken = ""
+	ensureSetupToken()
+	if settings.SetupToken == first {
 		t.Errorf("expected a new random token on each call, got %q twice", first)
 	}
 
-	settings.AuthToken = "configured"
-	ensureAuthToken()
-	if settings.AuthToken != "configured" {
-		t.Errorf("expected configured token to be kept, got %q", settings.AuthToken)
+	settings.SetupToken = "configured"
+	ensureSetupToken()
+	if settings.SetupToken != "configured" {
+		t.Errorf("expected configured token to be kept, got %q", settings.SetupToken)
 	}
 }
 
@@ -171,12 +172,14 @@ func TestStart_FileMakerPingUsesFMSTimeout(t *testing.T) {
 	newFileMakerStore = func(context.Context, types.FileMakerSettings) (store.Store, error) { return ds, nil }
 	defer func() { newFileMakerStore = orig }()
 
+	// The store is pinged first; then startup stops, since FileMaker cannot
+	// keep OAuth tokens and the API has no other login (#223).
 	p := newProgram()
 	start := time.Now()
-	if err := p.startWorker(); err != nil {
-		t.Fatalf("expected startup to succeed, got %v", err)
+	if err := p.startWorker(); err == nil || !strings.Contains(err.Error(), "STORAGE=sqlite") {
+		p.Stop(nil)
+		t.Fatalf("expected startup to fail asking for STORAGE=sqlite, got %v", err)
 	}
-	p.Stop(nil)
 
 	if got := ds.pingDeadline.Sub(start); got < 6*time.Second || got > 8*time.Second {
 		t.Errorf("expected the startup ping deadline to follow FMS_TIMEOUT (7s), got %v", got)

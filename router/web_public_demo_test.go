@@ -15,7 +15,7 @@ import (
 )
 
 // A public demo (PUBLIC_DEMO=true, #175) shows the authenticator secret on
-// the login screen, so visitors need no AUTH_TOKEN to set up an app.
+// the login screen, so visitors need no SETUP_TOKEN to set up an app.
 
 // newPublicDemoEnv is newWebEnv with PUBLIC_DEMO set to on.
 func newPublicDemoEnv(t *testing.T, on bool) *webEnv {

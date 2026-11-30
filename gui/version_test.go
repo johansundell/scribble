@@ -18,8 +18,8 @@ import (
 	"github.com/johansundell/scribble/gui"
 	"github.com/johansundell/scribble/handlers"
 	"github.com/johansundell/scribble/router"
+	"github.com/johansundell/scribble/router/routertest"
 	"github.com/johansundell/scribble/store"
-	"github.com/johansundell/scribble/types"
 )
 
 // newServerAt is newServer at a given version, refusing clients below API
@@ -37,7 +37,7 @@ func newServerAt(t *testing.T, version string) *client.Client {
 		t.Fatal(err)
 	}
 	r, err := router.NewRouter(router.Config{
-		Handler: h, LogSink: discardSink{}, Settings: types.AppSettings{AuthToken: "tok"},
+		Handler: h, LogSink: discardSink{}, Tokens: routertest.Token("tok"),
 		Assets: fstest.MapFS{}, Version: version, APILevel: 2, MinClientAPI: 2,
 	})
 	if err != nil {

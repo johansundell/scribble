@@ -21,7 +21,7 @@ Every response carries an `X-Version` header with the build version, and an `X-S
 
 ### Protected Endpoints
 
-These endpoints require an `Authorization` header with an OAuth2 access token from `POST /oauth/token` (see [API login](../README.md#api-login), [ADR 14](adr/0014-oauth2-api-authentication.md)) or the configured `AUTH_TOKEN`, which is deprecated (e.g., `Authorization: Bearer <token>` or `Authorization: <token>`). A missing or wrong token gets **401**.
+These endpoints require `Authorization: Bearer <token>` with an OAuth2 access token from `POST /oauth/token` (see [API login](../README.md#api-login), [ADR 14](adr/0014-oauth2-api-authentication.md)). A missing or wrong token gets **401**. Since v4.0.0 the static `AUTH_TOKEN` is no API login, and the bare `Authorization: <token>` form (without `Bearer `) is gone (#223, [ADR 17](adr/0017-no-static-api-token.md)).
 
 - **POST /pong**
   - Echo endpoint. Accepts a JSON **object** and returns `{"message": <input>}`. Anything else (invalid JSON, an array, an empty body) gets **400**.
@@ -49,9 +49,11 @@ Entries are written in the background (see Features), so logging never slows a r
 
 `/ping` is public, so anyone who can reach the service can add rows to the log table. Put the service behind a firewall or proxy, or turn `UseLogger` off for public routes in `router/routes.go`, if that matters for your deployment.
 
-### Authentication token
+### Setup token
 
-If `AUTH_TOKEN` is not set, the service generates a random token when it starts and logs it as a warning (`AUTH_TOKEN is not set; using temporary token for this run: ...`). The token changes on every restart and appears in the service log, so set `AUTH_TOKEN` for any real deployment.
+`SETUP_TOKEN` opens the web app's authenticator setup page, `/totp-setup`. It is not an API login. If it is not set, the service generates a random token when it starts and logs it as a warning (`SETUP_TOKEN is not set; using temporary token for /totp-setup this run: ...`). The token changes on every restart and appears in the service log, so set `SETUP_TOKEN` for any real deployment.
+
+`AUTH_TOKEN` is the deprecated old name. If only `AUTH_TOKEN` is set, the service uses it for `/totp-setup` and logs a deprecation warning. If both are set, `SETUP_TOKEN` wins and the service logs a warning.
 
 ## Service Management
 
@@ -76,7 +78,7 @@ The application can be installed as a system service.
 - **Web Server**: Built with [Gin](https://github.com/gin-gonic/gin) for high performance.
 - **Service Management**: Can be installed and managed as a system service (Windows Service, Systemd, etc.) using [kardianos/service](https://github.com/kardianos/service).
 - **Database Support**: Request logs in SQLite or FileMaker (see [FileMaker storage](#filemaker-storage)).
-- **Authentication**: Simple token-based authentication for protected routes.
+- **Authentication**: OAuth2 access tokens, issued for authenticator codes, for protected routes.
 - **Docker Ready**: Includes `Dockerfile` and `docker-compose.yml` for easy containerization.
 - **Asset Management**: Supports embedding assets or serving from the file system.
 - **Logging**: Request logging to database. Entries are written in the background in batches, so a slow database never slows down requests; `GET /logs` can be up to about a second behind, and pending entries are written when the service stops.
@@ -118,6 +120,8 @@ go build ./... && go test ./...
 The first command rewrites the module path in `go.mod`, the imports and the docs; the second renames the service everywhere else (`main.go`'s `nameOfService`, the `Makefile`, `Dockerfile`, `docker-compose.yml`, `.gitignore` and the READMEs). `.agents/skills` is left alone, because the skill describes the template. Then start a fresh history if you like (`rm -rf .git && git init`), and set the version in the `Makefile`.
 
 ### Running Locally
+
+The server needs `WEB_TOTP_SECRET` and `SESSION_SECRET` to start (see [Configuration](#configuration)); put them in `.env` or the environment first.
 
 You can run the service directly using Go:
 
@@ -175,17 +179,18 @@ The application is configured via environment variables. You can set these in a 
 | `PORT` | string | `:8080` | The port the server listens on. |
 | `USE_FILE_SYSTEM` | bool | `false` | If true, serves assets and templates from the `assets` and `tmpl` folders next to the binary (edit them without rebuilding). If false, uses the embedded copies. Doesn't work with `go run .` (see [Running Locally](#running-locally)). |
 | `TIMEOUT` | int | `15` | Request timeout in seconds. |
-| `STORAGE` | string | `sqlite` | Storage backend for request logs: `sqlite` or `filemaker` (`mysql` was removed in v2.7.0). |
+| `STORAGE` | string | `sqlite` | Storage backend: `sqlite` or `filemaker` (`mysql` was removed in v2.7.0). Since v4.0.0 the server needs `sqlite`, because the API's OAuth tokens are kept in SQLite: with `filemaker` it refuses to start (#223). |
 | `SQLITE_PATH` | string | `<binary dir>/<nameOfService>.db` | Path to SQLite database file (`STORAGE=sqlite`). Set it when using `go run .`, whose binary dir is temporary. |
 | `BACKUP_DIR` | string | `backups` beside the database | Where `scribble-server backup` stores its `scribble_<timestamp>.db.gz` archives. The `-dir` flag overrides it. |
 | `RETENTION_DAYS` | int | `7` | After each backup, `scribble-server backup` deletes archives older than this many days. The newest archive is always kept, however old. The `-retention-days` flag overrides it. |
-| `AUTH_TOKEN` | string | random per start | Opens `/totp-setup`, and is a static token for the protected endpoints, deprecated beside the OAuth2 login with authenticator codes (ADR 14). When unset, a temporary token is generated and logged (see [Authentication token](#authentication-token)). |
-| `WEB_TOTP_SECRET` | string | - | The base32 secret authenticator apps make the web app's 6-digit login codes from (TOTP, RFC 6238; [ADR 13](adr/0013-web-totp-authenticator-login.md)): at least 16 bytes (26 characters); case, spaces and `=` padding are ignored. Generate it with `head -c 20 /dev/urandom \| base32`. `/totp-setup` shows it as a QR code to whoever enters `AUTH_TOKEN`. **Unset means the web app is off**: its paths answer 404 and `/` redirects to `/healthz`. With `STORAGE=sqlite` the codes also log in API clients at `/oauth/token` ([ADR 14](adr/0014-oauth2-api-authentication.md)); the other JSON endpoints never accept a code. Replaces `WEB_PIN` (#172), which is ignored. |
-| `SESSION_SECRET` | string | - | The key that signs the web app's session cookie: at least 32 characters, and not equal to `AUTH_TOKEN`. Required when `WEB_TOTP_SECRET` is set. Generate it with `openssl rand -base64 33`. Changing it ends every session. |
+| `SETUP_TOKEN` | string | random per start | Opens `/totp-setup`. It is not an API login. When unset, a temporary token is generated and logged (see [Setup token](#setup-token)). |
+| `AUTH_TOKEN` | string | - | Deprecated old name of `SETUP_TOKEN`, used for `/totp-setup` when `SETUP_TOKEN` is unset. Since v4.0.0 it is no API login ([ADR 17](adr/0017-no-static-api-token.md)). |
+| `WEB_TOTP_SECRET` | string | - | The base32 secret authenticator apps make the web app's 6-digit login codes from (TOTP, RFC 6238; [ADR 13](adr/0013-web-totp-authenticator-login.md)): at least 16 bytes (26 characters); case, spaces and `=` padding are ignored. Generate it with `head -c 20 /dev/urandom \| base32`. `/totp-setup` shows it as a QR code to whoever enters `SETUP_TOKEN`. **Required since v4.0.0**: the codes also log in API clients at `/oauth/token` ([ADR 14](adr/0014-oauth2-api-authentication.md)), so without it the server refuses to start ([ADR 17](adr/0017-no-static-api-token.md)). The other JSON endpoints never accept a code. Replaces `WEB_PIN` (#172), which is ignored. |
+| `SESSION_SECRET` | string | - | The key that signs the web app's session cookie: at least 32 characters, and not equal to `SETUP_TOKEN`. Required, like `WEB_TOTP_SECRET`. Generate it with `openssl rand -base64 33`. Changing it ends every session. |
 | `WEB_SESSION_TIMEOUT` | duration | `168h` | How long a web login lasts (7 days). The expiry is fixed at login and never extended. |
 | `WEB_LOGIN_HINT` | string | `Open your authenticator app and enter the 6-digit code for Scribble.` | Plain text shown under the login code field, such as how to log in to a demo server (#168). Set but empty hides it (#220). |
 | `WEB_SETUP_HINT` | string | `Keep the secret private: anyone who has it can log in.` | Plain text shown under the heading of `/totp-setup` (#220). Set but empty hides it. |
-| `PUBLIC_DEMO` | bool | `false` | Only for a public demo (#175): the login screen shows the authenticator secret, as a QR code, a link and text, so visitors need no `AUTH_TOKEN`, and wrong codes never lock web login for everyone or raise the Login Alert. The per-address limit stays. |
+| `PUBLIC_DEMO` | bool | `false` | Only for a public demo (#175): the login screen shows the authenticator secret, as a QR code, a link and text, so visitors need no `SETUP_TOKEN`, and wrong codes never lock web login for everyone or raise the Login Alert. The per-address limit stays. |
 | `TRUSTED_PROXIES` | string | none | Comma-separated IPs or CIDRs whose `X-Forwarded-For` is believed, for example `127.0.0.1` for nginx on the same host. With none, the client address is the TCP peer. It keys the web app's per-address limit on wrong codes. |
 | `COOKIE_SECURE` | bool | `true` | Marks the session cookie `Secure` (HTTPS only). Set `false` only for local testing over plain HTTP. |
 | `FMS_HOST` | string | - | FileMaker Server URL; must start with `https://` (required when `STORAGE=filemaker`, as are `FMS_DATABASE`, `FMS_USERNAME` and `FMS_PASSWORD`). |
@@ -205,6 +210,8 @@ The application is configured via environment variables. You can set these in a 
 | `NOTES_REPLICA_INTERVAL` | duration | `30s` | How often the sync runs. It also runs about 2 seconds after any note write. |
 
 ## FileMaker storage
+
+**Since v4.0.0 the server does not start with `STORAGE=filemaker`.** The API logs in with OAuth tokens, which are kept in SQLite, so startup fails with an error that asks for `WEB_TOTP_SECRET` and `STORAGE=sqlite` (#223, [ADR 17](adr/0017-no-static-api-token.md)). To keep the notes in FileMaker, use `STORAGE=sqlite` with the [FileMaker replica of the notes](#filemaker-replica-of-the-notes). The rest of this section describes how FileMaker storage works.
 
 With `STORAGE=filemaker`, request logs are written to a FileMaker table through the FileMaker OData API. A FileMaker developer sets up the table once, and at startup the service checks that it can read the table and every field. A missing table or field, a wrong password or an unreachable server stops startup with FileMaker's error.
 

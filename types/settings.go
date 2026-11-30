@@ -84,7 +84,8 @@ type AppSettings struct {
 	UseFileSystem       bool              `json:"useFileSystem"`
 	Timeout             time.Duration     `json:"timeout"` // TIMEOUT, in whole seconds
 	Storage             string            `json:"storage"`
-	AuthToken           string            `json:"authToken"`
+	SetupToken          string            `json:"setupToken"` // SETUP_TOKEN, or AUTH_TOKEN, its old name: opens /totp-setup only (#223)
+	SetupTokenWarning   string            `json:"-"`          // logged at startup when AUTH_TOKEN is used
 	SqlitePath          string            `json:"sqlitePath"`
 	BackupDir           string            `json:"backupDir"`
 	BackupRetentionDays int               `json:"backupRetentionDays"`
@@ -178,8 +179,8 @@ func (s AppSettings) validateWeb() error {
 	if len(w.SessionSecret) < minSessionSecret {
 		return fmt.Errorf("SESSION_SECRET must be at least %d characters; generate one with: openssl rand -base64 33", minSessionSecret)
 	}
-	if w.SessionSecret == s.AuthToken {
-		return fmt.Errorf("SESSION_SECRET must not be the same as AUTH_TOKEN")
+	if w.SessionSecret == s.SetupToken {
+		return fmt.Errorf("SESSION_SECRET must not be the same as SETUP_TOKEN")
 	}
 	if w.SessionTimeout <= 0 {
 		return fmt.Errorf("WEB_SESSION_TIMEOUT must be a positive duration such as 168h")

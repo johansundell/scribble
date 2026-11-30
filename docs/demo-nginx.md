@@ -102,23 +102,23 @@ The rest is the same: the `Host` and `X-Forwarded-For` headers that the web app 
 
 ```bash
 curl -s -H 'Accept: application/json' https://demo1.sudde.net/healthz
-curl -s -o /dev/null -w '%{http_code}\n' -H 'Authorization: Bearer demo' https://demo1.sudde.net/notes
-curl -s -o /dev/null -w '%{http_code}\n' -H 'Authorization: Bearer demo' https://notes.sudde.net/notes
+curl -sL https://demo1.sudde.net/ | grep -c 'Demo: scan the QR code'
+curl -sL https://notes.sudde.net/ | grep -c 'Demo: scan the QR code'
 ```
 
 - The first prints JSON with `"dbStatus":"OK"`.
-- The second prints `200`: the demo takes the token `demo`.
-- The third prints `401`: the real server does not. If it prints `200`, both names reach the same server; see the troubleshooting section.
+- The second prints `1` or more: the demo's login screen shows the demo hint (`WEB_LOGIN_HINT`).
+- The third prints `0`: the real server's login screen does not. If it prints more, both names reach the same server; see the troubleshooting section.
 
-Both servers report `"name":"scribble-server"` in `/healthz`, so use the token to tell them apart, not the name.
+Both servers report `"name":"scribble-server"` in `/healthz`, and both answer `401` on `/notes` without a login, so use the login screen to tell them apart.
 
-Then open `https://demo1.sudde.net/` in a browser. The login screen shows the demo hint, and a code from an authenticator set up with the token `demo` logs in. `https://notes.sudde.net/` still shows the real server's login screen, without the hint.
+Then open `https://demo1.sudde.net/` in a browser. The login screen shows the demo hint and the QR code, and a code from an authenticator set up from that QR code logs in. `https://notes.sudde.net/` still shows the real server's login screen, without the hint.
 
 ## 5. Keep unknown names away from the real site
 
 When a request has a name that no site has, nginx sends it to the port's `default_server`, or else to the first site it loaded. That is usually the real site. So a visitor who uses the VPS address, or a name that is not set up, gets the real server's login screen.
 
-This is not a leak, because the login codes and the token still protect the notes. But it is better to close it. If step 1 showed no `default_server` for port 443, add a site that drops such requests:
+This is not a leak, because the login codes still protect the notes. But it is better to close it. If step 1 showed no `default_server` for port 443, add a site that drops such requests:
 
 ```bash
 sudo tee /etc/nginx/sites-available/000-default >/dev/null <<'EOF'
@@ -145,7 +145,7 @@ sudo nginx -t && sudo systemctl reload nginx
 - **`cannot load certificate "/etc/letsencrypt/live/demo1.sudde.net/fullchain.pem"`.** The full site was installed before the certificate existed. Go back to step 2.
 - **certbot: `Invalid response from http://demo1.sudde.net/.well-known/acme-challenge/…`.** DNS doesn't point to the VPS yet, or the port 80 part of step 2 is not enabled. Check `dig +short demo1.sudde.net` and `ls -l /etc/nginx/sites-enabled/`.
 - **`502 Bad Gateway` on the demo.** nginx works, but nothing answers on `127.0.0.1:8083`. Check `systemctl status scribble-demo` and `PORT` in `/opt/scribble-demo/.env`. Between 04:00 and a few seconds after, the nightly reset restarts the demo, so a short 502 then is normal.
-- **The demo shows the real server's notes, or the real site takes the token `demo`.** Both names reach the same upstream. Check that the demo's file has `proxy_pass http://scribble_demo;`, and that `upstream scribble_demo` has port `8083`.
+- **The demo shows the real server's notes, or the real site shows the demo hint.** Both names reach the same upstream. Check that the demo's file has `proxy_pass http://scribble_demo;`, and that `upstream scribble_demo` has port `8083`.
 - **The browser warns about the certificate on the demo.** nginx sent another site's certificate, usually because the demo's site is not enabled. Run `sudo nginx -T | grep -A3 'server_name demo1'`.
 - **The web login answers `403` (`cross-origin request refused`).** The server compares the form's `Origin` with the `Host` it gets. Check that the site has `proxy_set_header Host $host;`.
 - **Errors for the demo only.** Look in `/var/log/nginx/demo1.sudde.net.error.log`. The real site logs to its own files.
