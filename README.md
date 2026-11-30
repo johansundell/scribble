@@ -371,7 +371,11 @@ limit stays. Never set it on a server with notes of your own.
   paste come from GitHub's `markdown-toolbar-element` and `paste-markdown`
   (MIT), vendored in `assets/js/vendor/`. **Markdown help** under the
   editor's buttons opens a short table of the syntax, with `[[links]]` and
-  `#project` tags in the logged-in editor. (#197)
+  `#project` tags in the logged-in editor. (#197) The same table shows in
+  the note pane while no note is open. **`/help`** (no login needed) is the
+  full guide, with each example rendered, and lists every language a code
+  block can be highlighted in, read from the built-in Chroma. Both link to
+  it. (#229)
 - **Keyboard shortcuts** follow the desktop menu bar where browsers allow (on
   macOS, Ctrl is Cmd). Single keys work only when the focus isn't in a text
   field, so typing `n` or `/` into a note just types it. New, leaving the

@@ -893,6 +893,51 @@ body.web:has(.app-main) {
 	text-align: left;
 }
 
+/* The empty note pane (#229): how to start, the same Markdown help open,
+   and the link to /help. */
+.home-help {
+	max-width: 48rem;
+}
+
+.home-help .md-help h2 {
+	margin: 1.5rem 0 0.5rem;
+	font-size: 1.125rem;
+}
+
+/* The links to /help (#229), at least 44 px tall so they are easy to tap
+   on a phone. */
+.help-link {
+	display: inline-flex;
+	align-items: center;
+	min-height: 44px;
+}
+
+/* The help page's code block languages (#229). */
+.code-languages summary {
+	display: flex;
+	align-items: center;
+	width: fit-content;
+	min-height: 44px;
+	font-weight: 600;
+	cursor: pointer;
+}
+
+.code-languages table {
+	border-collapse: collapse;
+}
+
+.code-languages th,
+.code-languages td {
+	padding: 0.25rem 0.75rem;
+	border: 1px solid var(--border);
+	text-align: left;
+	vertical-align: top;
+}
+
+.code-languages th[scope="row"] {
+	font-weight: 600;
+}
+
 /* The share pane's view link and edit link (#195), a section each. */
 .share-link {
 	display: flex;

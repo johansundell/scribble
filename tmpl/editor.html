@@ -69,30 +69,14 @@ after its start tag, so one is always written there to keep the note's own. */}}
 				{{- end}}
 			</div>
 			{{/* Markdown help (#197): closed until asked for, and it works
-			without JavaScript. [[Links]] and #project tags need the login, so
-			an edit link's editor leaves them out. */}}
+			without JavaScript. The table is md_help.html's (#229). */}}
 			<details class="md-help">
 				<summary>Markdown help</summary>
-				<table>
-					<thead><tr><th scope="col">Type</th><th scope="col">To get</th></tr></thead>
-					<tbody>
-						<tr><td><code># Heading</code></td><td>a heading (the first line is the title)</td></tr>
-						<tr><td><code>**bold**</code></td><td><strong>bold</strong></td></tr>
-						<tr><td><code>_italic_</code></td><td><em>italic</em></td></tr>
-						<tr><td><code>&gt; quote</code></td><td>a quote</td></tr>
-						<tr><td><code>- item</code></td><td>a bulleted list</td></tr>
-						<tr><td><code>1. item</code></td><td>a numbered list</td></tr>
-						<tr><td><code>- [ ] task</code></td><td>a task list (<code>- [x]</code> when done)</td></tr>
-						<tr><td><code>[text](https://…)</code></td><td>a link</td></tr>
-						<tr><td><code>![description](image URL)</code></td><td>an image; or use the Image button, or drop or paste a PNG, JPEG, GIF or WebP file</td></tr>
-						<tr><td><code>`code`</code></td><td><code>code</code></td></tr>
-						<tr><td><code>```</code> on the lines before and after</td><td>a code block</td></tr>
-						{{- if not .EditLink}}
-						<tr><td><code>[[Note title]]</code></td><td>a link to another note</td></tr>
-						<tr><td><code>#project</code></td><td>a project tag, on any line but the title</td></tr>
-						{{- end}}
-					</tbody>
-				</table>
+				{{- template "md-help" .EditLink}}
+				{{/* Phones reach /help from here: the empty pane, with its
+				link, is hidden behind the list there. A new tab keeps the
+				editor's text. */}}
+				<p><a class="help-link" href="/help" target="_blank" rel="noopener">All languages &amp; more →</a></p>
 			</details>
 			{{- with .Draft}}
 			<label for="draft-text" class="draft-label">Your text, not saved. Copy what you need.</label>

@@ -231,7 +231,18 @@ a note, the list otherwise. */}}
 		</aside>
 		{{- end}}
 		{{- else}}
-		<p class="muted">Select a note.</p>
+		{{/* No note open (#229): how to start, and the Markdown help. */}}
+		<div class="home-help">
+			<p class="muted">Select a note or press <kbd>n</kbd> to create one.</p>
+			{{- if and (not .Notes) (not .Filtered)}}
+			<p>Create your first note — the first line is its title.</p>
+			{{- end}}
+			<div class="md-help">
+				<h2>Markdown help</h2>
+				{{- template "md-help" false}}
+			</div>
+			<p><a class="help-link" href="/help">Full help →</a></p>
+		</div>
 		{{- end}}
 	</section>
 </main>

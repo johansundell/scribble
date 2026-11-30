@@ -22,6 +22,7 @@ func TestWebShareEdit_Toolbar(t *testing.T) {
 		"data-md-bar", "<markdown-toolbar", `data-tab="preview"`, "data-code-block",
 		`data-preview="/e/`+tok+`/preview"`,
 		"<summary>Markdown help</summary>", "**bold**", "- [ ] task", "[text](https://",
+		`<a class="help-link" href="/help" target="_blank" rel="noopener">All languages &amp; more →</a>`,
 	)
 	// Nothing that needs a session, and no help for what only works there.
 	wantNot(t, body, "data-note-link", "Link to note", "[[Note title]]", "#project")
@@ -35,7 +36,7 @@ func TestWebEdit_MarkdownHelp(t *testing.T) {
 		w := e.do(get(path, c))
 		wantBody(t, w, http.StatusOK,
 			"<summary>Markdown help</summary>", "**bold**", "[[Note title]]", "#project",
-			"data-note-link",
+			"data-note-link", `<a class="help-link" href="/help" target="_blank" rel="noopener">All languages &amp; more →</a>`,
 		)
 		// The app's own editor previews at /preview.
 		wantBody(t, w, http.StatusOK, `data-preview="/preview"`)
