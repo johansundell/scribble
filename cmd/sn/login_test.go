@@ -120,10 +120,10 @@ func TestLoginSavesTokens(t *testing.T) {
 	}
 }
 
-// An empty answer keeps the URL in the file, a static token there is
-// replaced, and the file's other lines stay. A file another tool made
+// An empty answer keeps the URL in the file, a token there without a
+// refresh token is replaced, and the file's other lines stay. A file another tool made
 // readable to others is made private.
-func TestLoginKeepsURLAndReplacesStaticToken(t *testing.T) {
+func TestLoginKeepsURLAndReplacesOldToken(t *testing.T) {
 	clearEnv(t)
 	srvURL := newOAuthServerURL(t, oauth.Config{})
 	path := dotfile(t)
@@ -238,7 +238,7 @@ func TestRefreshedTokensAreSaved(t *testing.T) {
 	}
 }
 
-// SCRIBBLE_TOKEN in the environment is a static token: the refresh token
+// SCRIBBLE_TOKEN in the environment is used as it is: the refresh token
 // in the file is not used with it.
 func TestEnvTokenIgnoresSavedRefreshToken(t *testing.T) {
 	cfg, err := resolveConfig(envOf(map[string]string{"SCRIBBLE_TOKEN": "static"}), []string{

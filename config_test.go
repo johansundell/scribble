@@ -119,7 +119,7 @@ func TestLoadSettings_SetupTokenFromEnv(t *testing.T) {
 	}
 }
 
-func TestLoadSettings_NoDefaultAuthToken(t *testing.T) {
+func TestLoadSettings_NoDefaultSetupToken(t *testing.T) {
 	defer unsetEnv("AUTH_TOKEN", "SETUP_TOKEN", "PORT")()
 
 	tmpEnv, err := os.CreateTemp("", ".env.*")
