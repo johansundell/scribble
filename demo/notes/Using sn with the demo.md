@@ -2,14 +2,13 @@
 
 `sn` is the command line client. #scribble
 
-Download it from the [releases page](https://github.com/johansundell/scribble/releases), then point it at the demo in `~/.scribble`:
+Download it from the [releases page](https://github.com/johansundell/scribble/releases), then log in to the demo with a code from the authenticator app you set up for the web app:
 
-```ini
-url=https://demo1.sudde.net
-token=demo
+```bash
+sn login https://demo1.sudde.net
 ```
 
-Then try:
+`sn` saves the login in `~/.scribble` and renews it by itself. Then try:
 
 ```bash
 sn ls
@@ -19,6 +18,6 @@ sn history "Work log"
 sn diff "Work log"
 ```
 
-For the desktop app (`scribble-gui`), enter the same URL and token in **File > Settings…**. It keeps a copy of the notes. After the nightly reset it notices that the demo was replaced, loads the fresh notes, and sends edits it had not sent yet as new notes.
+For the desktop app (`scribble-gui`), open **File > Settings…** and enter the same URL and a code from the app. It keeps a copy of the notes. After the nightly reset it notices that the demo was replaced, loads the fresh notes, and sends edits it had not sent yet as new notes.
 
 Back to [[Welcome to the demo]].
