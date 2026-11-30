@@ -1,11 +1,11 @@
-# Kanelbullar
+# Kanelbullar på söndag
 
 Swedish cinnamon buns, about 30. #home
 
 **Dough:**
 
 - 75 g butter
-- 2,5 dl milk
+- 2.5 dl milk
 - 25 g fresh yeast
 - ½ dl sugar
 - a pinch of salt

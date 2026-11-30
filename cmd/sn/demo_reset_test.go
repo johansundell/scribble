@@ -92,14 +92,14 @@ func TestDemoReset(t *testing.T) {
 		t.Fatalf("%d notes on the server, want one per file in demo/notes (%d)", len(list), len(files))
 	}
 	titles := map[string]bool{}
+	var allTitles []string // for notes.AutoLink
 	for _, n := range list {
 		titles[strings.ToLower(n.Title)] = true
+		allTitles = append(allTitles, n.Title)
 	}
 	var pinned, code, links int
 	projects := map[string]bool{}
-	var titleList []string
 	for _, n := range list {
-		titleList = append(titleList, n.Title)
 		if n.Pinned {
 			pinned++
 		}
@@ -126,7 +126,7 @@ func TestDemoReset(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, n := notes.AutoLink(ideas.Body, titleList); n < 3 {
+	if _, n := notes.AutoLink(ideas.Body, allTitles); n < 3 {
 		t.Errorf("sn autolink Ideas would link %d mention(s), want at least 3", n)
 	}
 
