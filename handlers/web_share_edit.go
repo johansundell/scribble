@@ -293,7 +293,7 @@ func (h *Handler) renderShareGone(c *gin.Context, err error) error {
 
 // renderShared renders a share link's public page with p.
 func (h *Handler) renderShared(c *gin.Context, status int, p sharedPage) error {
-	return h.renderPublic(c, status, p, "tmpl/shared.html", "tmpl/editor.html")
+	return h.renderPublic(c, status, p, "tmpl/shared.html", "tmpl/editor.html", "tmpl/md_help.html")
 }
 
 // renderPublic renders a share link page from files, the first of which is

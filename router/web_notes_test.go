@@ -46,13 +46,13 @@ func TestWebNotes_List(t *testing.T) {
 	c := e.login(t)
 
 	w := e.do(get("/", c))
-	wantBody(t, w, http.StatusOK, "Select a note", "No notes yet")
+	wantBody(t, w, http.StatusOK, "Select a note or press", "No notes yet")
 
 	older := e.note(t, "# Older note\ntext")
 	newer := e.note(t, "# Newer note\ntext")
 	w = e.do(get("/", c))
 	body := w.Body.String()
-	wantBody(t, w, http.StatusOK, "Select a note", "Older note", "Newer note", noteLink(older), noteLink(newer))
+	wantBody(t, w, http.StatusOK, "Select a note or press", "Older note", "Newer note", noteLink(older), noteLink(newer))
 	if strings.Index(body, "Newer note") > strings.Index(body, "Older note") {
 		t.Error("the list is not newest first")
 	}

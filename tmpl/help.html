@@ -1,0 +1,39 @@
+{{/* The help page (#229): help.md, rendered as a note is, and then the code
+block languages Chroma knows. Public, like a share link's page: it shows no
+notes. */}}<!DOCTYPE html>
+<html lang="en">
+
+<head>
+	<meta charset="UTF-8" />
+	<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+	<meta name="color-scheme" content="light dark" />
+	<link rel="stylesheet" href="/assets/css/app.css" />
+	<link rel="icon" type="image/svg+xml" href="/assets/img/icon.svg" />
+	<link rel="icon" type="image/png" sizes="64x64" href="/assets/img/favicon.png" />
+	<title>Help – Scribble</title>
+	{{/* The code blocks' Copy buttons (#160). */}}
+	<script src="/assets/js/copy.js" defer></script>
+</head>
+
+<body class="web">
+	<header class="app-header">
+		{{template "brand"}}
+	</header>
+	<main class="shared help">
+		<article class="note-body">{{.HTML}}</article>
+		<details class="code-languages" open>
+			<summary>Code block languages ({{len .Languages}})</summary>
+			<table>
+				<thead><tr><th scope="col">Language</th><th scope="col">Type after <code>```</code></th></tr></thead>
+				<tbody>
+					{{- range .Languages}}
+					<tr><th scope="row">{{.Name}}</th><td>{{range $i, $a := .Aliases}}{{if $i}}, {{end}}<code>{{$a}}</code>{{end}}</td></tr>
+					{{- end}}
+				</tbody>
+			</table>
+		</details>
+	</main>
+	<footer class="app-footer"><span class="footer-item"><a class="footer-link" href="{{repoURL}}" target="_blank" rel="noopener">Scribble</a> · © Johan Sundell</span></footer>
+</body>
+
+</html>

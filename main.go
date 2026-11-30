@@ -15,7 +15,7 @@ const (
 
 var Version = "dev"
 
-//go:embed tmpl/*.html
+//go:embed tmpl/*.html tmpl/*.md
 var embeddedTemplates embed.FS
 
 //go:embed assets/*

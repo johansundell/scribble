@@ -94,6 +94,8 @@ func GetRoutes(handler *handlers.Handler) Routes {
 		Route{Name: "AppRestore", Method: "POST", Pattern: handlers.NotePrefix + ":id/history", HandlerFunc: handler.AppRestore, Web: true, UseSession: true},
 		Route{Name: "AppExport", Method: "GET", Pattern: handlers.ExportPath, HandlerFunc: handler.ExportNotes, Web: true, UseSession: true},
 		Route{Name: "AppImport", Method: "POST", Pattern: handlers.ImportPath, HandlerFunc: handler.AppImport, Web: true, UseSession: true},
+		// The help page (#229): no session, it shows no notes.
+		Route{Name: "Help", Method: "GET", Pattern: handlers.HelpPath, HandlerFunc: handler.Help, Web: true},
 		// A shared note's public page (#83): no session, the token is the key.
 		Route{Name: "Shared", Method: "GET", Pattern: handlers.SharedPath(":token"), HandlerFunc: handler.Shared, Web: true},
 		// A note's edit link (#195, ADR 15): no session either. Its save needs

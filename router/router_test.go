@@ -203,6 +203,8 @@ func TestGetRoutes(t *testing.T) {
 		"AppImport":     {method: "POST", pattern: "/import-notes", web: true, useSession: true},
 		// A share link's public page: web, but no session.
 		"Shared": {method: "GET", pattern: "/s/:token", web: true},
+		// The help page (#229): public, like a share link.
+		"Help": {method: "GET", pattern: "/help", web: true},
 		// An edit link's pages (#195): no session either, and the save takes
 		// its token, not a cookie, so it needs no same-origin check.
 		"EditShared":            {method: "GET", pattern: "/e/:token", web: true},
