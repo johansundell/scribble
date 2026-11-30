@@ -92,16 +92,19 @@ func TestDemoReset(t *testing.T) {
 		t.Fatalf("%d notes on the server, want one per file in demo/notes (%d)", len(list), len(files))
 	}
 	titles := map[string]bool{}
+	var allTitles []string // for notes.AutoLink
 	for _, n := range list {
 		titles[strings.ToLower(n.Title)] = true
+		allTitles = append(allTitles, n.Title)
 	}
-	var pinned, projects, code, links int
+	var pinned, code, links int
+	projects := map[string]bool{}
 	for _, n := range list {
 		if n.Pinned {
 			pinned++
 		}
-		if len(notes.Projects(n.Body)) > 0 {
-			projects++
+		for _, p := range notes.Projects(n.Body) {
+			projects[strings.ToLower(p)] = true
 		}
 		if strings.Contains(n.Body, "\n```") {
 			code++
@@ -113,9 +116,27 @@ func TestDemoReset(t *testing.T) {
 			}
 		}
 	}
-	if pinned != 1 || projects == 0 || code == 0 || links == 0 {
-		t.Errorf("pinned %d (want 1), with #projects %d, with code blocks %d, [[links]] %d; want some of each",
-			pinned, projects, code, links)
+	if pinned != 1 || len(projects) < 3 || code == 0 || links == 0 {
+		t.Errorf("pinned %d (want 1), #projects %d (want at least 3), with code blocks %d, [[links]] %d; want some of each",
+			pinned, len(projects), code, links)
+	}
+
+	// "Ideas" names other notes in plain text, for sn autolink to link.
+	ideas, err := c.ByTitle(ctx, "Ideas")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, n := notes.AutoLink(ideas.Body, allTitles); n < 3 {
+		t.Errorf("sn autolink Ideas would link %d mention(s), want at least 3", n)
+	}
+
+	// The reset leaves one note in the deleted list, to undelete.
+	deleted, err := c.Deleted(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(deleted) != 1 || deleted[0].Title != "Old todo" {
+		t.Errorf("deleted notes: %+v, want just \"Old todo\"", deleted)
 	}
 
 	// The reset gave some notes a history.

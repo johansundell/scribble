@@ -4,7 +4,7 @@ Notes are plain Markdown. The first line is the title.
 
 ## Text
 
-Some **bold**, some *italic*, some `inline code` and a [link to the project](https://github.com/johansundell/scribble).
+Some **bold**, some *italic*, some ~~struck out~~, some `inline code` and a [link to the project](https://github.com/johansundell/scribble).
 
 > A quote stands out from the text around it.
 
@@ -23,6 +23,13 @@ Some **bold**, some *italic*, some `inline code` and a [link to the project](htt
 - [x] Open the demo
 - [ ] Write a note of your own
 - [ ] Look at a note's history
+
+## Tables
+
+| Day     | Coffee |
+|---------|--------|
+| Monday  | 3      |
+| Tuesday | 2      |
 
 ## Code
 

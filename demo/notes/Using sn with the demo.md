@@ -16,6 +16,10 @@ sn show "Welcome to the demo"
 sn new "From the terminal" "Written with sn"
 sn history "Work log"
 sn diff "Work log"
+sn backlinks "Pancakes"
+sn deleted
+sn undelete "Old todo"
+sn autolink Ideas
 ```
 
 For the desktop app (`scribble-gui`), open **File > Settings…** and enter the same URL and a code from the app. It keeps a copy of the notes. After the nightly reset it notices that the demo was replaced, loads the fresh notes, and sends edits it had not sent yet as new notes.

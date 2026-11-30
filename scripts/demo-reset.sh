@@ -57,4 +57,9 @@ done
 "$SN" append "Work log" "**Wednesday:** wrote the sample notes for the demo. Next: the nightly reset, see [[Welcome to the demo]]."
 "$SN" append "Shell snippets" "$(printf 'Which process holds a port:\n\n```bash\nss -ltnp '"'"'sport = :8083'"'"'\n```')"
 
+# A deleted note, so the deleted list has something to undelete. It is not a
+# file in demo/notes, so the count below leaves it out.
+"$SN" new "Old todo" "$(printf -- '- [x] Set up the demo server\n- [x] Write the nightly reset\n\nAll done, so this can go. #work')"
+"$SN" rm "Old todo"
+
 echo "demo reset: ${#files[@]} notes loaded"
