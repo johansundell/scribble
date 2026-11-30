@@ -43,12 +43,12 @@ func ServerURL() string {
 // Client talks to one scribble server.
 type Client struct {
 	BaseURL string // e.g. http://localhost:8080
-	// Token is sent as the bearer token: an OAuth2 access token, or the
-	// server's AUTH_TOKEN (deprecated, ADR 14). Set it before the first
-	// request; after that use SetTokens.
+	// Token is sent as the bearer token: an OAuth2 access token (#223:
+	// the server takes no other). Set it before the first request; after
+	// that use SetTokens.
 	Token string
 	// RefreshToken renews Token when it expires or is refused; "" when
-	// Token is AUTH_TOKEN. Expiry is when Token expires and RefreshExpiry
+	// Token is not to be renewed. Expiry is when Token expires and RefreshExpiry
 	// when RefreshToken does; zero when unknown.
 	RefreshToken  string
 	Expiry        time.Time

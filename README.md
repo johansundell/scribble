@@ -68,14 +68,19 @@ is in [`docs/demo.md`](docs/demo.md) (nginx beside the real site:
 ## Quick start
 
 ```sh
-# server
-AUTH_TOKEN=change-me PORT=:8080 SQLITE_PATH=./scribble.db go run .
+# server: it needs an authenticator secret, because the API logs in with
+# its codes (keep the two secrets in .env to reuse them)
+export WEB_TOTP_SECRET=$(head -c 20 /dev/urandom | base32)
+export SESSION_SECRET=$(openssl rand -base64 33)
+SETUP_TOKEN=change-me PORT=:8080 SQLITE_PATH=./scribble.db go run .
 #   (or: make build && ./scribble-server, or: make docker-run)
+# then open http://localhost:8080/totp-setup, enter change-me, and add the
+# secret to your authenticator app
 
 # CLI: install the latest sn on Linux or macOS (needs no Go; sudo if
 # /usr/local/bin isn't writable), or build it here with make build-cli
 curl -fsSL https://raw.githubusercontent.com/johansundell/scribble/master/scripts/install-sn.sh | sh
-sn login               # server URL and a code from your authenticator app
+sn login http://localhost:8080   # asks for a code from your authenticator app
 sn new "Ideas" "first thought"
 git log --oneline -5 | sn append "Work log"
 sn edit Ideas
@@ -168,19 +173,21 @@ GOOS=windows CGO_ENABLED=1 CC=x86_64-w64-mingw32-gcc \
   go build -ldflags "-H=windowsgui" -o scribble-gui.exe ./cmd/scribble-gui
 ```
 
-See `docs/service-template.md` for all server settings (`AUTH_TOKEN`, `PORT`,
-`SQLITE_PATH`, ...), installing as a system service, and Docker.
-`docs/install-vps.md` installs the server on a new VPS behind nginx, with
-the token, the web app and `TRUSTED_PROXIES` set up.
+See `docs/service-template.md` for all server settings (`WEB_TOTP_SECRET`,
+`SETUP_TOKEN`, `PORT`, `SQLITE_PATH`, ...), installing as a system service,
+and Docker. `docs/install-vps.md` installs the server on a new VPS behind
+nginx, with the web app, the authenticator login and `TRUSTED_PROXIES` set
+up.
 `docs/deploy-vps.md` then sets up automatic deploys: each published
 release is installed by `scripts/deploy.sh`, which rolls back if `/healthz`
 does not answer.
 
 ## API
 
-All note endpoints need `Authorization: Bearer <token>`: an OAuth2 access
-token (see [API login](#api-login)), or the deprecated static `AUTH_TOKEN`,
-which still works beside it. They are
+All note endpoints need `Authorization: Bearer <token>` with an OAuth2
+access token (see [API login](#api-login)). Since v4.0.0 the static
+`AUTH_TOKEN` is no longer accepted (see
+[Upgrading to v4.0.0](#upgrading-to-v400)). They are
 deliberately **not** request-logged (the template's request log stores full
 bodies, which would copy every note into it). Errors are plain-text status
 text, like the rest of the service.
@@ -261,23 +268,24 @@ The web app adds these, which are 404 while it is off (#201, see
 | POST | `/app/images` | the web app's upload, with its session: `multipart/form-data` with the image as `file`; returns `{"url": "/images/<sha256>.<ext>"}`. **415** if it isn't PNG, JPEG, GIF or WebP, **413** over 10 MB, each with `{"error": "…"}` |
 | POST | `/e/<token>/images` | the same through an edit link, with no session; **404** once the link is revoked or expired |
 
-Notes need `STORAGE=sqlite` (the default). With `filemaker`, request logs
-still work but the notes endpoints answer **501**, and the service logs a
-warning at startup. With `filemaker`, `FMS_CREATE_LOG_TABLE=true` lets
-startup create the log table when it is missing
-([ADR 12](docs/adr/0012-service-may-create-the-filemaker-log-table.md)).
+The server needs `STORAGE=sqlite` (the default). Since v4.0.0 it refuses
+to start with `STORAGE=filemaker`, because API login keeps its OAuth tokens
+in SQLite ([ADR 17](docs/adr/0017-no-static-api-token.md)). To keep the
+notes in FileMaker too, use the [FileMaker replica](#filemaker-replica),
+which runs with `STORAGE=sqlite`.
 
 ## Web app
 
 The server can also serve a web app at its root, `/`, for a browser or a
 phone. It logs in with a 6-digit code from an authenticator app (TOTP,
-RFC 6238: Google Authenticator, Aegis, 1Password and others) instead of the
-token ([ADR 13](docs/adr/0013-web-totp-authenticator-login.md)). Its note
+RFC 6238: Google Authenticator, Aegis, 1Password and others)
+([ADR 13](docs/adr/0013-web-totp-authenticator-login.md)). Its note
 pages are at `/note/<id>`, apart from the JSON API at `/notes/<id>`. With the
 web app off, `/` redirects to `/healthz`.
 
-It is off until `WEB_TOTP_SECRET` is set. To turn it on, add to the server's
-`.env`:
+It is off until `WEB_TOTP_SECRET` is set. Since v4.0.0 the server does not
+start without it, because the API logs in with the same codes. Add to the
+server's `.env`:
 
 ```sh
 WEB_TOTP_SECRET=<the output of: head -c 20 /dev/urandom | base32>
@@ -287,18 +295,21 @@ TRUSTED_PROXIES=127.0.0.1   # behind nginx on the same host
 
 The server refuses to start if `WEB_TOTP_SECRET` isn't base32 of at least
 16 bytes (26 characters), or if `SESSION_SECRET` is missing, shorter than 32
-characters or the same as `AUTH_TOKEN`. `WEB_PIN`, which this replaced, is
-ignored: with only `WEB_PIN` set the web app is off, and the log says so.
+characters or the same as `SETUP_TOKEN`. `WEB_PIN`, which this replaced, is
+ignored.
 See `docs/service-template.md` for `WEB_SESSION_TIMEOUT` and
 `COOKIE_SECURE`. For a whole new server, follow
 [`docs/install-vps.md`](docs/install-vps.md).
 
 To add the server to an authenticator app, open **Set up authenticator**
-under the login form (`/totp-setup`) and enter `AUTH_TOKEN`. The page shows
+under the login form (`/totp-setup`) and enter `SETUP_TOKEN`. The page shows
 a QR code to scan, a link that opens the app on a phone, and the secret as
 text with a Copy button. Test a code from the app there before logging in.
-`/totp-setup?token=<AUTH_TOKEN>` opens it directly. Wrong tokens count
-towards the per-address limit below.
+`/totp-setup?token=<SETUP_TOKEN>` opens it directly. Wrong tokens count
+towards the per-address limit below. `SETUP_TOKEN` opens this page and
+nothing else. If it is not set, the server makes a random one at each start
+and logs it. `AUTH_TOKEN` is its deprecated old name: the server uses it when
+`SETUP_TOKEN` is not set, and logs a warning.
 
 `WEB_LOGIN_HINT` is a line of plain text under the login code field, such
 as how to log in to a demo server (#168). `WEB_SETUP_HINT` is the same
@@ -312,7 +323,7 @@ spaces), they hide the line:
 | `WEB_SETUP_HINT` | Keep the secret private: anyone who has it can log in. |
 
 ```sh
-WEB_LOGIN_HINT="Demo: set up an authenticator with the token demo. Notes are reset every night."
+WEB_LOGIN_HINT="Demo: scan the QR code with your authenticator app. Notes are reset every night."
 # Empty: no hint on the setup page.
 WEB_SETUP_HINT=
 ```
@@ -326,7 +337,7 @@ limit stays. Never set it on a server with notes of your own.
 - **Codes also log in the apps.** The CLI and the desktop app trade a code
   for OAuth2 tokens (see [API login](#api-login)); the note endpoints never
   accept a code itself. Whoever has the authenticator can read and change
-  every note, like the token.
+  every note.
 - **Codes** change every 30 seconds. The server also takes the code before
   and after the current one, for a phone whose clock is a little off. A code
   logs in once: the same code, or an older one, is refused after a login.
@@ -580,10 +591,11 @@ To browse and edit the notes inside FileMaker, add the layouts, scripts and priv
 
 ## API login
 
-With the web app on and `STORAGE=sqlite`, API clients log in with a code
-from the same authenticator app instead of the static `AUTH_TOKEN`
+API clients log in with a code from the same authenticator app
 ([ADR 14](docs/adr/0014-oauth2-api-authentication.md), #184): `sn login`
-on the command line, File > Settings… in the desktop app. They use OAuth2's
+on the command line, File > Settings… in the desktop app. This is the only
+API login since v4.0.0 ([ADR 17](docs/adr/0017-no-static-api-token.md),
+#223). They use OAuth2's
 Resource Owner Password Credentials Grant at `POST /oauth/token`
 (form-encoded, as RFC 6749 has it):
 
@@ -610,11 +622,31 @@ curl -s https://notes.example.com/oauth/token \
   kept in the `oauth_tokens` table, so a restart or deploy logs nobody out;
   restoring an older backup forgets the tokens issued since.
 - **Never request-logged**, like the web app: the log would copy codes and
-  tokens. API level 7 added the endpoint; it is a **404** while the web app
-  is off or `STORAGE` is not `sqlite`, and then only `AUTH_TOKEN` opens the
-  API.
-- **`AUTH_TOKEN` is deprecated** for the API, but still accepted, and still
-  opens `/totp-setup`.
+  tokens. API level 7 added the endpoint.
+- **Scripts and CI** can set `SCRIBBLE_TOKEN` to an access token from
+  `sn login`. `sn` and the desktop app send it as it is and don't renew it,
+  so it stops working after 24 hours.
+
+### Upgrading to v4.0.0
+
+v4.0.0 removes the static API token (#223,
+[ADR 17](docs/adr/0017-no-static-api-token.md)). What breaks:
+
+- `Authorization: Bearer <AUTH_TOKEN>` gets **401** on every API route.
+  Only OAuth2 access tokens work, and only as `Authorization: Bearer
+  <token>`; the bare `Authorization: <token>` form is gone.
+- The server refuses to start without `WEB_TOTP_SECRET` (and
+  `SESSION_SECRET`), or with `STORAGE=filemaker`.
+
+What to do:
+
+1. On the server, set `WEB_TOTP_SECRET` and `SESSION_SECRET` (see
+   [Web app](#web-app)) and keep `STORAGE=sqlite`.
+2. Rename `AUTH_TOKEN` to `SETUP_TOKEN`. It now only opens `/totp-setup`.
+   The old name still works, with a warning in the log.
+3. Log in every client again with a code from the authenticator app:
+   `sn login` on the command line, File > Settings… in the desktop app.
+   A client that still sends `AUTH_TOKEN` as `SCRIBBLE_TOKEN` gets 401.
 
 ## Layout
 

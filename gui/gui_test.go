@@ -24,6 +24,7 @@ import (
 	"github.com/johansundell/scribble/notes"
 	"github.com/johansundell/scribble/offline"
 	"github.com/johansundell/scribble/router"
+	"github.com/johansundell/scribble/router/routertest"
 	"github.com/johansundell/scribble/store"
 	"github.com/johansundell/scribble/types"
 	"golang.design/x/hotkey"
@@ -103,7 +104,7 @@ func startServer(t *testing.T, a *auth.Authenticator, apiLevel int) *client.Clie
 		t.Fatal(err)
 	}
 	r, err := router.NewRouter(router.Config{
-		Handler: h, Auth: a, LogSink: discardSink{}, Settings: types.AppSettings{AuthToken: "tok"},
+		Handler: h, Auth: a, LogSink: discardSink{}, Tokens: routertest.Token("tok"),
 		Assets: fstest.MapFS{}, Version: "dev", APILevel: apiLevel,
 	})
 	if err != nil {

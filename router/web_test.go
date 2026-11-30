@@ -17,6 +17,7 @@ import (
 	"github.com/johansundell/scribble/auth"
 	"github.com/johansundell/scribble/handlers"
 	"github.com/johansundell/scribble/router"
+	"github.com/johansundell/scribble/router/routertest"
 	"github.com/johansundell/scribble/store"
 	"github.com/johansundell/scribble/types"
 )
@@ -87,13 +88,13 @@ func newWebRouter(t *testing.T, s store.Store, a *auth.Authenticator, l router.L
 		t.Fatalf("NewHandler: %v", err)
 	}
 	r, err := router.NewRouter(router.Config{
-		Handler:  h,
-		Auth:     a,
-		LogSink:  &recordingSink{},
-		Settings: types.AppSettings{AuthToken: "secret-token", TrustedProxies: trustedProxies},
-		Assets:   repo,
-		Version:  "v9.8.7",
-		Logger:   l,
+		Handler: h,
+		Auth:    a,
+		LogSink: &recordingSink{},
+		Tokens:  routertest.Token("secret-token"), Settings: types.AppSettings{TrustedProxies: trustedProxies},
+		Assets:  repo,
+		Version: "v9.8.7",
+		Logger:  l,
 	})
 	if err != nil {
 		t.Fatalf("NewRouter: %v", err)
@@ -177,10 +178,10 @@ func TestWeb_OffWithoutTOTPSecret(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	h := mustNewHandler(t, nopStore{}, false, os.DirFS(".."), "test", "dev")
 	r, err := router.NewRouter(router.Config{
-		Handler:  h,
-		LogSink:  &recordingSink{},
-		Settings: types.AppSettings{AuthToken: "secret-token"},
-		Assets:   os.DirFS(".."),
+		Handler: h,
+		LogSink: &recordingSink{},
+		Tokens:  routertest.Token("secret-token"),
+		Assets:  os.DirFS(".."),
 	})
 	if err != nil {
 		t.Fatalf("NewRouter: %v", err)
@@ -477,10 +478,10 @@ func TestWeb_TrustedProxies(t *testing.T) {
 func TestNewRouter_InvalidTrustedProxies(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	_, err := router.NewRouter(router.Config{
-		Handler:  mustNewHandler(t, nopStore{}, false, os.DirFS(".."), "test", "dev"),
-		LogSink:  &recordingSink{},
-		Settings: types.AppSettings{AuthToken: "secret-token", TrustedProxies: []string{"not-an-ip"}},
-		Assets:   os.DirFS(".."),
+		Handler: mustNewHandler(t, nopStore{}, false, os.DirFS(".."), "test", "dev"),
+		LogSink: &recordingSink{},
+		Tokens:  routertest.Token("secret-token"), Settings: types.AppSettings{TrustedProxies: []string{"not-an-ip"}},
+		Assets: os.DirFS(".."),
 	})
 	if err == nil || !strings.Contains(err.Error(), "TRUSTED_PROXIES") {
 		t.Errorf("err = %v, want one naming TRUSTED_PROXIES", err)
@@ -533,7 +534,7 @@ func TestWeb_NotRequestLogged(t *testing.T) {
 	}
 	r, err := router.NewRouter(router.Config{
 		Handler: h, Auth: a, LogSink: sink, Assets: os.DirFS(".."),
-		Settings: types.AppSettings{AuthToken: "secret-token"},
+		Tokens: routertest.Token("secret-token"),
 	})
 	if err != nil {
 		t.Fatal(err)

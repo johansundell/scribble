@@ -33,7 +33,13 @@ func useTestSettings(t *testing.T, port string) {
 		Timeout:    15 * time.Second,
 		Storage:    types.StorageSQLite,
 		SqlitePath: filepath.Join(t.TempDir(), "test_stop.db"),
-		AuthToken:  "test-token",
+		SetupToken: "test-token",
+		// The API needs OAuth login (#223), which needs the web app on.
+		Web: types.WebSettings{
+			TOTPSecret:     "gezd gnbv gy3t qojq gezd gnbv gy3t qojq",
+			SessionSecret:  "0123456789abcdef0123456789abcdef",
+			SessionTimeout: time.Hour,
+		},
 	}
 	t.Cleanup(func() { settings = originalSettings })
 }

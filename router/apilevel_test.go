@@ -10,7 +10,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/johansundell/scribble/router"
-	"github.com/johansundell/scribble/types"
+	"github.com/johansundell/scribble/router/routertest"
 )
 
 // newLevelRouter is a router whose API level and minimum client level are
@@ -22,7 +22,7 @@ func newLevelRouter(t *testing.T, level, minClient int, l router.Logger) http.Ha
 	r, err := router.NewRouter(router.Config{
 		Handler:      h,
 		LogSink:      &recordingSink{},
-		Settings:     types.AppSettings{AuthToken: "tok"},
+		Tokens:       routertest.Token("tok"),
 		Assets:       fstest.MapFS{},
 		Version:      "v1.2.3",
 		Logger:       l,

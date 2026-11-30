@@ -2,6 +2,7 @@ package main
 
 import (
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -10,7 +11,8 @@ import (
 )
 
 // OAuth login (#184) is on only with the web app's authenticator code and
-// a SQLite database to keep the tokens in.
+// a SQLite database to keep the tokens in. It is the only API login
+// (#223), so without it the server must not start.
 func TestNewAPIOAuth(t *testing.T) {
 	original := settings
 	defer func() { settings = original }()
@@ -26,14 +28,14 @@ func TestNewAPIOAuth(t *testing.T) {
 	defer sqlite.Close()
 
 	settings.Storage = types.StorageSQLite
-	if o, err := newAPIOAuth(nil, sqlite); err != nil || o != nil {
-		t.Errorf("web app off: %v, %v; want nil", o, err)
+	if o, err := newAPIOAuth(nil, sqlite); err == nil || !strings.Contains(err.Error(), "WEB_TOTP_SECRET") {
+		t.Errorf("web app off: %v, %v; want an error naming WEB_TOTP_SECRET", o, err)
 	}
 	if o, err := newAPIOAuth(webAuth, sqlite); err != nil || o == nil {
 		t.Errorf("sqlite: %v, %v; want a server", o, err)
 	}
 	settings.Storage = types.StorageFileMaker
-	if o, err := newAPIOAuth(webAuth, &deadlineStore{}); err != nil || o != nil {
-		t.Errorf("filemaker: %v, %v; want nil", o, err)
+	if o, err := newAPIOAuth(webAuth, &deadlineStore{}); err == nil || !strings.Contains(err.Error(), "STORAGE=sqlite") {
+		t.Errorf("filemaker: %v, %v; want an error naming STORAGE=sqlite", o, err)
 	}
 }

@@ -3,7 +3,6 @@ package router
 import (
 	"bytes"
 	"context"
-	"crypto/subtle"
 	"errors"
 	"fmt"
 	"io"
@@ -78,8 +77,12 @@ type Config struct {
 	Auth *auth.Authenticator
 	// OAuth turns on OAuth2 login for API clients (#184, ADR 14): its
 	// token endpoint at oauth.TokenPath, and its access tokens on the
-	// routes that need a token. nil leaves only AUTH_TOKEN.
-	OAuth    *oauth.Server
+	// routes that need a token.
+	OAuth *oauth.Server
+	// Tokens checks the access tokens on the routes that need one; nil
+	// uses OAuth. With neither, NewRouter refuses those routes: there is no
+	// static API token (#223, ADR 17). Tests set a stub here.
+	Tokens   TokenValidator
 	Settings types.AppSettings
 	Assets   fs.FS
 	Version  string
@@ -141,6 +144,10 @@ func NewRouter(cfg Config) (*gin.Engine, error) {
 	l := logging.OrStd(cfg.Logger)
 	debug := cfg.Settings.Debug
 	checkClient := ClientCheck(minClient, l, nil)
+	tokens := cfg.Tokens
+	if tokens == nil && cfg.OAuth != nil {
+		tokens = cfg.OAuth
+	}
 	if debug {
 		router.Use(AccessLog(l))
 	}
@@ -155,8 +162,8 @@ func NewRouter(cfg Config) (*gin.Engine, error) {
 		if route.WebOff && cfg.Auth != nil {
 			continue // the web app is on and has the path
 		}
-		if route.UseAuth && cfg.Settings.AuthToken == "" && cfg.OAuth == nil {
-			return nil, fmt.Errorf("AUTH_TOKEN or OAuth must be configured for route %q", route.Name)
+		if route.UseAuth && tokens == nil {
+			return nil, fmt.Errorf("OAuth login must be configured for route %q", route.Name)
 		}
 		if route.UseLogger && cfg.LogSink == nil {
 			return nil, fmt.Errorf("log sink must be configured for logged route %q", route.Name)
@@ -199,7 +206,7 @@ func NewRouter(cfg Config) (*gin.Engine, error) {
 		// Apply Auth Middleware second (outermost), so it executes first and rejects
 		// unauthenticated requests before the logger reads or stores the body.
 		if route.UseAuth {
-			fn = AuthMiddleware(cfg.Settings.AuthToken, tokenValidator(cfg.OAuth), l)(fn)
+			fn = AuthMiddleware(tokens, l)(fn)
 		}
 
 		router.Handle(route.Method, route.Pattern, WrapHandler(fn))
@@ -243,26 +250,17 @@ type TokenValidator interface {
 	ValidAccessToken(ctx context.Context, access string) bool
 }
 
-// tokenValidator is o as a TokenValidator, or nil when o is nil.
-func tokenValidator(o *oauth.Server) TokenValidator {
-	if o == nil {
-		return nil
-	}
-	return o
-}
-
 // AuthMiddleware returns a middleware that checks the Authorization header
-// for an OAuth2 access token that tokens accepts, or the static authToken
-// (AUTH_TOKEN, deprecated by ADR 14). An empty authToken is never accepted,
-// and a nil tokens accepts no access token; with neither, every request is
-// refused with 500.
-func AuthMiddleware(authToken string, tokens TokenValidator, l Logger) func(HandlerFuncWithError) HandlerFuncWithError {
+// for "Bearer <token>" with an OAuth2 access token that tokens accepts.
+// There is no static API token (#223, ADR 17). With a nil tokens, every
+// request is refused with 500.
+func AuthMiddleware(tokens TokenValidator, l Logger) func(HandlerFuncWithError) HandlerFuncWithError {
 	l = logging.OrStd(l)
 	return func(inner HandlerFuncWithError) HandlerFuncWithError {
 		return func(c *gin.Context) error {
 
-			if authToken == "" && tokens == nil {
-				l.Warningf("AUTH_TOKEN is not set and OAuth is off")
+			if tokens == nil {
+				l.Warningf("OAuth login is off, so no token is accepted")
 				return httperror.ReturnWithHTTPStatus(
 					errors.New("authentication is not configured"),
 					http.StatusInternalServerError,
@@ -278,17 +276,8 @@ func AuthMiddleware(authToken string, tokens TokenValidator, l Logger) func(Hand
 				)
 			}
 
-			// Support both "Bearer <token>" and plain "<token>" formats
-			var token string
-			if strings.HasPrefix(authHeader, "Bearer ") && len(authHeader) > 7 {
-				token = authHeader[7:]
-			} else {
-				token = authHeader
-			}
-
-			// Use constant time comparison to prevent timing attacks
-			static := authToken != "" && subtle.ConstantTimeCompare([]byte(token), []byte(authToken)) == 1
-			if !static && (tokens == nil || !tokens.ValidAccessToken(c.Request.Context(), token)) {
+			token, ok := strings.CutPrefix(authHeader, "Bearer ")
+			if !ok || token == "" || !tokens.ValidAccessToken(c.Request.Context(), token) {
 				l.Warningf("unauthorized request: %s %s from %s: invalid authorization token", c.Request.Method, c.Request.URL.Path, c.ClientIP())
 				return httperror.ReturnWithHTTPStatus(
 					fmt.Errorf("invalid authorization token"),

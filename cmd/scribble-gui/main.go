@@ -1,8 +1,8 @@
 // Command scribble-gui is the desktop client for a scribble server.
 //
 //	SCRIBBLE_URL          server address (default https://notes.sudde.net)
-//	SCRIBBLE_TOKEN        the access token of the saved login, or a static
-//	                      token: the server's AUTH_TOKEN (deprecated)
+//	SCRIBBLE_TOKEN        the access token of the saved login; set in the
+//	                      environment, it is used as it is and not renewed
 //	SCRIBBLE_HOTKEY       global new-note shortcut (default Ctrl+Alt+N; "none" to disable)
 //	SCRIBBLE_SHOW_HOTKEY  global shortcut that only shows the window (default Ctrl+Alt+S; "none" to disable)
 //

@@ -17,8 +17,8 @@ import (
 // config is the server and token sn uses, and the file they were read
 // from ("" when none was). After sn login (#184), Token is an OAuth2 access
 // token that expires at Expiry and Refresh, which expires at RefreshExpiry
-// (#193), renews; with a static token (AUTH_TOKEN) Refresh is "" and both
-// expiries zero.
+// (#193), renews; with SCRIBBLE_TOKEN from the environment, an access token
+// that is not renewed, Refresh is "" and both expiries zero.
 type config struct {
 	URL, Token, Source string
 	Refresh            string
@@ -71,8 +71,8 @@ func resolveConfig(getenv func(string) string, files []string) (config, error) {
 		cfg.URL = v
 	}
 	if v := getenv("SCRIBBLE_TOKEN"); v != "" {
-		// A token from the environment is static: the saved login's
-		// refresh token doesn't belong to it.
+		// A token from the environment is used as it is: the saved
+		// login's refresh token doesn't belong to it.
 		cfg.Token, cfg.Refresh, cfg.Expiry, cfg.RefreshExpiry = v, "", time.Time{}, time.Time{}
 	}
 	if cfg.URL == "" {

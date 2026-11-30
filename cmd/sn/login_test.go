@@ -22,8 +22,8 @@ import (
 
 var loginKey = []byte("abcdefghij0123456789")
 
-// newOAuthServerURL starts a server with OAuth2 login (#184) and no
-// AUTH_TOKEN, and returns its address.
+// newOAuthServerURL starts a server with OAuth2 login (#184) and returns
+// its address.
 func newOAuthServerURL(t *testing.T, cfg oauth.Config) string {
 	t.Helper()
 	gin.SetMode(gin.TestMode)

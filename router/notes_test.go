@@ -13,8 +13,8 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/johansundell/scribble/notes"
 	"github.com/johansundell/scribble/router"
+	"github.com/johansundell/scribble/router/routertest"
 	"github.com/johansundell/scribble/store"
-	"github.com/johansundell/scribble/types"
 )
 
 // TestNotesAPI drives the whole notes API over HTTP against a real SQLite file.
@@ -27,11 +27,11 @@ func TestNotesAPI(t *testing.T) {
 	defer s.Close()
 	h := mustNewHandler(t, s, false, fstest.MapFS{}, "test", "dev")
 	r, err := router.NewRouter(router.Config{
-		Handler:  h,
-		LogSink:  &recordingSink{},
-		Settings: types.AppSettings{AuthToken: "tok"},
-		Assets:   fstest.MapFS{},
-		Version:  "dev",
+		Handler: h,
+		LogSink: &recordingSink{},
+		Tokens:  routertest.Token("tok"),
+		Assets:  fstest.MapFS{},
+		Version: "dev",
 	})
 	if err != nil {
 		t.Fatal(err)

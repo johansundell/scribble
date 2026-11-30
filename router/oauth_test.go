@@ -15,19 +15,19 @@ import (
 	"github.com/johansundell/scribble/auth"
 	"github.com/johansundell/scribble/oauth"
 	"github.com/johansundell/scribble/router"
+	"github.com/johansundell/scribble/router/routertest"
 	"github.com/johansundell/scribble/store"
-	"github.com/johansundell/scribble/types"
 )
 
-// newOAuthRouter is the API with OAuth2 login on (#184) and authToken as
-// AUTH_TOKEN ("" for none).
-func newOAuthRouter(t *testing.T, authToken string) *gin.Engine {
+// newOAuthRouter is the API with OAuth2 login on (#184) and setupToken as
+// SETUP_TOKEN ("" for none).
+func newOAuthRouter(t *testing.T, setupToken string) *gin.Engine {
 	t.Helper()
-	r, _ := newOAuthRouterWithSink(t, authToken)
+	r, _ := newOAuthRouterWithSink(t, setupToken)
 	return r
 }
 
-func newOAuthRouterWithSink(t *testing.T, authToken string) (*gin.Engine, *recordingSink) {
+func newOAuthRouterWithSink(t *testing.T, setupToken string) (*gin.Engine, *recordingSink) {
 	t.Helper()
 	gin.SetMode(gin.TestMode)
 	s, err := store.NewSQLite(filepath.Join(t.TempDir(), "oauth.db"))
@@ -35,7 +35,7 @@ func newOAuthRouterWithSink(t *testing.T, authToken string) (*gin.Engine, *recor
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { s.Close() })
-	a, err := auth.New(auth.Config{TOTPKey: webKey, Secret: []byte(strings.Repeat("k", 32)), SessionTTL: time.Hour})
+	a, err := auth.New(auth.Config{TOTPKey: webKey, SetupToken: setupToken, Secret: []byte(strings.Repeat("k", 32)), SessionTTL: time.Hour})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -45,11 +45,10 @@ func newOAuthRouterWithSink(t *testing.T, authToken string) (*gin.Engine, *recor
 	}
 	sink := &recordingSink{}
 	r, err := router.NewRouter(router.Config{
-		Handler:  mustNewHandler(t, s, false, fstest.MapFS{}, "test", "dev"),
-		LogSink:  sink,
-		OAuth:    o,
-		Settings: types.AppSettings{AuthToken: authToken},
-		Assets:   fstest.MapFS{},
+		Handler: mustNewHandler(t, s, false, fstest.MapFS{}, "test", "dev"),
+		LogSink: sink,
+		OAuth:   o,
+		Assets:  fstest.MapFS{},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -104,11 +103,12 @@ func TestOAuthTokenOpensTheAPI(t *testing.T) {
 	}
 }
 
-// AUTH_TOKEN still works beside OAuth, until it is removed (ADR 14).
-func TestOAuthBesideAuthToken(t *testing.T) {
+// The static token (SETUP_TOKEN, once AUTH_TOKEN) opens only the setup
+// page; it is no API login (#223).
+func TestSetupTokenIsNoAPILogin(t *testing.T) {
 	r := newOAuthRouter(t, "static")
-	if got := getNotes(r, "static"); got != http.StatusOK {
-		t.Fatalf("AUTH_TOKEN: %d", got)
+	if got := getNotes(r, "static"); got != http.StatusUnauthorized {
+		t.Fatalf("setup token: %d, want 401", got)
 	}
 	access, _ := oauthLogin(t, r)
 	if got := getNotes(r, access); got != http.StatusOK {
@@ -116,13 +116,26 @@ func TestOAuthBesideAuthToken(t *testing.T) {
 	}
 }
 
+// Only "Bearer <token>" is read; a bare token is refused (#223).
+func TestAccessTokenNeedsBearer(t *testing.T) {
+	r := newOAuthRouter(t, "")
+	access, _ := oauthLogin(t, r)
+	req := httptest.NewRequest("GET", "/notes", nil)
+	req.Header.Set("Authorization", access)
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+	if w.Code != http.StatusUnauthorized {
+		t.Fatalf("bare access token: %d, want 401", w.Code)
+	}
+}
+
 func TestOAuthTokenEndpointOffWithoutOAuth(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	r, err := router.NewRouter(router.Config{
-		Handler:  mustNewHandler(t, nopStore{}, false, fstest.MapFS{}, "test", "dev"),
-		LogSink:  &recordingSink{},
-		Settings: types.AppSettings{AuthToken: "tok"},
-		Assets:   fstest.MapFS{},
+		Handler: mustNewHandler(t, nopStore{}, false, fstest.MapFS{}, "test", "dev"),
+		LogSink: &recordingSink{},
+		Tokens:  routertest.Token("tok"),
+		Assets:  fstest.MapFS{},
 	})
 	if err != nil {
 		t.Fatal(err)

@@ -69,11 +69,11 @@ func GetRoutes(handler *handlers.Handler) Routes {
 		Route{Name: "ExportNotes", Method: "GET", Pattern: "/export", HandlerFunc: handler.ExportNotes, UseAuth: true, CheckClient: true},
 		Route{Name: "ImportNotes", Method: "POST", Pattern: "/import", HandlerFunc: handler.ImportNotes, UseAuth: true, CheckClient: true},
 		// The web app (Web: registered only when WEB_TOTP_SECRET is set). It
-		// logs in with an authenticator code, not AUTH_TOKEN, and is never
+		// logs in with an authenticator code, not a static token, and is never
 		// request-logged: the log would copy codes, tokens and note bodies.
 		Route{Name: "LoginPage", Method: "GET", Pattern: handlers.LoginPath, HandlerFunc: handler.LoginPage, Web: true},
 		Route{Name: "Login", Method: "POST", Pattern: handlers.LoginPath, HandlerFunc: handler.Login, Web: true, AllowCrossOrigin: true},
-		// Authenticator setup (#172): AUTH_TOKEN shows the TOTP secret.
+		// Authenticator setup (#172): SETUP_TOKEN shows the TOTP secret.
 		Route{Name: "TOTPSetupPage", Method: "GET", Pattern: handlers.SetupPath, HandlerFunc: handler.TOTPSetup, Web: true},
 		Route{Name: "TOTPSetup", Method: "POST", Pattern: handlers.SetupPath, HandlerFunc: handler.TOTPSetup, Web: true},
 		Route{Name: "Logout", Method: "POST", Pattern: handlers.LogoutPath, HandlerFunc: handler.Logout, Web: true, AllowCrossOrigin: true},

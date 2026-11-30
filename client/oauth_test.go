@@ -23,8 +23,8 @@ import (
 
 var oauthKey = []byte("abcdefghij0123456789")
 
-// startOAuthServer starts a server with OAuth2 login on (#184) and no
-// AUTH_TOKEN, and returns its URL.
+// startOAuthServer starts a server with OAuth2 login on (#184) and returns
+// its URL.
 func startOAuthServer(t *testing.T, cfg oauth.Config) string {
 	t.Helper()
 	gin.SetMode(gin.TestMode)
@@ -104,7 +104,7 @@ func TestLoginWrongCode(t *testing.T) {
 }
 
 func TestLoginWithoutOAuthOnServer(t *testing.T) {
-	c := newClient(t) // AUTH_TOKEN only
+	c := newClient(t) // a stub token validator, no token endpoint
 	c.ClientID = client.ClientCLI
 	_, err := c.Login(context.Background(), "123456")
 	if err == nil || !strings.Contains(err.Error(), "WEB_TOTP_SECRET") {
@@ -207,8 +207,8 @@ func TestParallelRequestsRefreshOnce(t *testing.T) {
 	}
 }
 
-// A static AUTH_TOKEN client never tries to refresh.
-func TestStaticTokenNoRefresh(t *testing.T) {
+// A client with no refresh token never tries to refresh.
+func TestTokenWithoutRefreshNoRefresh(t *testing.T) {
 	c := newClient(t)
 	c.Token = "wrong"
 	_, err := c.List(context.Background(), "")

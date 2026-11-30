@@ -15,7 +15,7 @@ import (
 )
 
 // The authenticator setup page (#172, ADR 13) shows the TOTP secret, so it
-// needs AUTH_TOKEN.
+// needs SETUP_TOKEN.
 
 func postSetup(form url.Values) *http.Request {
 	req := postForm("/totp-setup", form)
@@ -27,7 +27,7 @@ func TestTOTPSetup_AsksForTheToken(t *testing.T) {
 	e := newWebEnv(t)
 	secret := auth.EncodeSecret(webKey)
 	w := e.do(get("/totp-setup"))
-	wantBody(t, w, http.StatusOK, `action="/totp-setup"`, `method="post"`, `name="token"`, "AUTH_TOKEN")
+	wantBody(t, w, http.StatusOK, `action="/totp-setup"`, `method="post"`, `name="token"`, "SETUP_TOKEN")
 	if strings.Contains(w.Body.String(), secret) || strings.Contains(w.Body.String(), "otpauth:") {
 		t.Errorf("the secret is shown without the token:\n%s", w.Body.String())
 	}

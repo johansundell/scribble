@@ -16,8 +16,8 @@ import (
 )
 
 // The variables a login is saved in (#184, ADR 14). SCRIBBLE_TOKEN holds
-// the access token, as it held AUTH_TOKEN before, with the refresh token
-// that renews it and when each expires beside it.
+// the access token, with the refresh token that renews it and when each
+// expires beside it.
 const (
 	envURL           = "SCRIBBLE_URL"
 	envToken         = "SCRIBBLE_TOKEN"
@@ -80,8 +80,8 @@ func saveVars(path string, vars map[string]string) error {
 
 // savedLogin is the login in the environment, which holds the .env file
 // once it is loaded. A SCRIBBLE_TOKEN set in the environment from the start
-// (overridden) is a static token, which the saved refresh token does not
-// belong to.
+// (overridden) is used as it is: the saved refresh token does not belong
+// to it.
 func savedLogin(overridden gui.Overridden) client.Tokens {
 	tok := client.Tokens{Access: os.Getenv(envToken)}
 	if !overridden.Token {

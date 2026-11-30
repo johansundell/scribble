@@ -51,7 +51,7 @@ func WithSetupHint(hint string) Option {
 }
 
 // WithPublicDemo shows the TOTP secret, as a QR code and as text, on the
-// login screen, so visitors of a public demo need no AUTH_TOKEN (#175).
+// login screen, so visitors of a public demo need no SETUP_TOKEN (#175).
 func WithPublicDemo(on bool) Option {
 	return func(h *Handler) { h.publicDemo = on }
 }

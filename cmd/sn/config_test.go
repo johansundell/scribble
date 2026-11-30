@@ -14,17 +14,18 @@ import (
 // test reads the ~/.scribble of whoever runs them. With SN_TEST_AS_SN=1 the
 // test binary is sn itself, so script tests can run it as their sn.
 func TestMain(m *testing.M) {
+	if os.Getenv("SN_TEST_AS_SN") == "1" {
+		// The script under test gives sn its home: the demo reset a
+		// throwaway one, which its sn login is saved in (#223).
+		main()
+		os.Exit(0)
+	}
 	home, err := os.MkdirTemp("", "sn-home-*")
 	if err != nil {
 		panic(err)
 	}
 	for _, k := range []string{"HOME", "USERPROFILE", "XDG_CONFIG_HOME", "AppData"} {
 		os.Setenv(k, home)
-	}
-	if os.Getenv("SN_TEST_AS_SN") == "1" {
-		main()
-		os.RemoveAll(home)
-		os.Exit(0)
 	}
 	code := m.Run()
 	os.RemoveAll(home)
@@ -163,7 +164,7 @@ func TestRunReadsTheDotfile(t *testing.T) {
 	if err := runWith(&out, []string{"version"}); err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"url: " + srvURL + "\n", "token: static (never expires)\n", "config: " + filepath.Join("~", ".scribble") + "\n"} {
+	for _, want := range []string{"url: " + srvURL + "\n", "token: access token (no refresh token, so not renewed)\n", "config: " + filepath.Join("~", ".scribble") + "\n"} {
 		if !strings.Contains(out.String(), want) {
 			t.Errorf("version printed\n%s\nwant it to contain %q", out.String(), want)
 		}

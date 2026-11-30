@@ -50,18 +50,24 @@ Logged in to https://notes.example.com; saved in ~/.scribble
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `SCRIBBLE_URL` | `https://notes.sudde.net` | address of the scribble server |
-| `SCRIBBLE_TOKEN` | none (required) | the access token `sn login` saved, or a static token: the server's `AUTH_TOKEN` (deprecated) |
+| `SCRIBBLE_TOKEN` | none (required) | the access token `sn login` saved |
 | `SCRIBBLE_REFRESH_TOKEN` | none | renews the access token; only read from the config file |
 | `SCRIBBLE_TOKEN_EXPIRY` | none | when the access token expires; only read from the config file |
 | `SCRIBBLE_REFRESH_EXPIRY` | none | when the refresh token expires (RFC 3339, UTC); only read from the config file |
 
-`SCRIBBLE_TOKEN` in the environment still works with a server's
-`AUTH_TOKEN`, but it is deprecated and wins over the saved login:
+For scripts and CI, `SCRIBBLE_TOKEN` in the environment can hold an access
+token from `sn login`. It wins over the saved login, and `sn` sends it as it
+is and does not renew it, so it stops working when it expires (after 24
+hours). Use `sn login` otherwise.
 
 ```sh
 export SCRIBBLE_URL=https://notes.example.com
-export SCRIBBLE_TOKEN=change-me
+export SCRIBBLE_TOKEN=<access token from sn login>
 ```
+
+Since v4.0.0 the server no longer accepts its `AUTH_TOKEN` (now
+`SETUP_TOKEN`) as an API login, so `SCRIBBLE_TOKEN=<AUTH_TOKEN>` gets
+`the server rejected SCRIBBLE_TOKEN` ([ADR 17](../../docs/adr/0017-no-static-api-token.md)).
 
 ### Config file
 
@@ -75,7 +81,8 @@ written `url`, `token`, `refresh_token`, `token_expiry` and
 ```sh
 # ~/.scribble
 url=https://notes.example.com
-token=change-me
+token=<access token>
+refresh_token=<refresh token>
 ```
 
 The file holds the token, so only you should be able to read it. `sn
@@ -459,8 +466,10 @@ or once the server has forgotten the tokens, run `sn login` again.
 
 A code logs in once, and wrong codes count towards the same limit as the
 web app's: after 5 wrong codes from one address it is refused for 15
-minutes. The server needs `WEB_TOTP_SECRET` and `STORAGE=sqlite`; without
-them `sn login` says the server has no authenticator code login.
+minutes. A server before v4.0.0 without `WEB_TOTP_SECRET` or
+`STORAGE=sqlite` has no such login, and `sn login` says the server has no
+authenticator code login; since v4.0.0 the server does not start without
+them.
 
 `sn logout` removes the tokens from the config file and keeps the address.
 It does not revoke them on the server, where they expire.
@@ -483,7 +492,7 @@ The login is shown as one of:
 | Login | Shown |
 | --- | --- |
 | none | `token: (not logged in)` |
-| a static token (`SCRIBBLE_TOKEN` in the environment, or `AUTH_TOKEN`) | `token: static (never expires)` |
+| `SCRIBBLE_TOKEN` in the environment, with no refresh token | `token: access token (no refresh token, so not renewed)` |
 | `sn login` | `access token expires: 2026-11-13 09:30:00 UTC (in 23 hours)`<br>`refresh token expires: 2027-11-12 09:30:00 UTC (in 364 days)` |
 | `sn login`, and renewing the expired access token fails, or the refresh token has expired | `access token: expired`<br>`refresh token: expired (run sn login to re-authenticate)` |
 

@@ -22,6 +22,19 @@ const (
 	defaultSetupHint = "Keep the secret private: anyone who has it can log in."
 )
 
+// setupToken picks the token that opens /totp-setup (#223): setup
+// (SETUP_TOKEN), or else legacy (AUTH_TOKEN, its deprecated old name).
+// warning is what to log about the choice, or "".
+func setupToken(setup, legacy string) (token, warning string) {
+	switch {
+	case setup != "" && legacy != "":
+		return setup, "SETUP_TOKEN and AUTH_TOKEN are both set; SETUP_TOKEN wins, remove AUTH_TOKEN"
+	case legacy != "":
+		return legacy, "AUTH_TOKEN is deprecated: rename it SETUP_TOKEN. It only opens /totp-setup; API clients log in with sn login"
+	}
+	return setup, ""
+}
+
 func loadSettings(filenames ...string) {
 	// Load or reload .env file (Load preserves already set environment variables)
 	if len(filenames) > 0 {
@@ -72,7 +85,7 @@ func loadSettings(filenames ...string) {
 	if v := os.Getenv("RETENTION_DAYS"); v != "" {
 		settings.BackupRetentionDays, _ = strconv.Atoi(v)
 	}
-	settings.AuthToken = os.Getenv("AUTH_TOKEN")
+	settings.SetupToken, settings.SetupTokenWarning = setupToken(os.Getenv("SETUP_TOKEN"), os.Getenv("AUTH_TOKEN"))
 
 	settings.FileMaker.Host = os.Getenv("FMS_HOST")
 	settings.FileMaker.Database = os.Getenv("FMS_DATABASE")

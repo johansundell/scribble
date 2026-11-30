@@ -1,8 +1,8 @@
 // Command sn is the command-line client for a scribble server.
 //
 //	SCRIBBLE_URL    server address (default https://notes.sudde.net)
-//	SCRIBBLE_TOKEN  the access token sn login saved, or a static token:
-//	                the server's AUTH_TOKEN (deprecated)
+//	SCRIBBLE_TOKEN  the access token sn login saved; set in the
+//	                environment, it is used as it is and not renewed
 //
 // Settings not in the environment are read from ~/.scribble, or failing
 // that from scribble/.env in the user's config folder (see config.go).
@@ -85,8 +85,8 @@ Examples:
 
 Environment:
   SCRIBBLE_URL    server address (default https://notes.sudde.net)
-  SCRIBBLE_TOKEN  a static token: the server's AUTH_TOKEN (deprecated;
-                  use sn login instead)
+  SCRIBBLE_TOKEN  an access token from sn login, used as it is and not
+                  renewed (for scripts and CI; use sn login otherwise)
 
   Settings not in the environment are read from ~/.scribble, or else from
   scribble/.env in your config folder, as KEY=VALUE lines (url=, token= also
@@ -270,15 +270,17 @@ func cmdVersion(ctx context.Context, c *client.Client, w io.Writer, source strin
 	return nil
 }
 
-// tokenStatus is what sn version says about tok at now: no token, a static
-// one, or when an OAuth2 login's access and refresh tokens expire (#193).
+// tokenStatus is what sn version says about tok at now: no token, an
+// access token with no refresh token (SCRIBBLE_TOKEN from the
+// environment), or when an OAuth2 login's access and refresh tokens expire
+// (#193).
 // failed is renewing an expired access token failing.
 func tokenStatus(tok client.Tokens, now time.Time, failed bool) string {
 	switch {
 	case tok.Access == "":
 		return "token: (not logged in)\n"
 	case tok.Refresh == "":
-		return "token: static (never expires)\n"
+		return "token: access token (no refresh token, so not renewed)\n"
 	case failed || expired(tok.RefreshExpiry, now):
 		return "access token: expired\nrefresh token: expired (run sn login to re-authenticate)\n"
 	}

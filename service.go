@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"crypto/rand"
+	"errors"
 	"fmt"
 	"net"
 	"net/http"
@@ -112,7 +113,10 @@ func (p *program) run(startup chan<- error) error {
 		startup <- err
 		return err
 	}
-	ensureAuthToken()
+	if settings.SetupTokenWarning != "" {
+		logWarning("%s", settings.SetupTokenWarning)
+	}
+	ensureSetupToken()
 
 	// Request logs are written in the background. The deferred Close runs after
 	// the HTTP server has shut down, drains the queue for up to 5 more seconds
@@ -124,7 +128,7 @@ func (p *program) run(startup chan<- error) error {
 		logQueue.Close(ctx)
 	}()
 
-	webAuth, err := newWebAuth(settings.Web, settings.AuthToken)
+	webAuth, err := newWebAuth(settings.Web, settings.SetupToken)
 	if err != nil {
 		logError("failed to set up web login: %v", err)
 		startup <- err
@@ -145,9 +149,7 @@ func (p *program) run(startup chan<- error) error {
 		startup <- err
 		return err
 	}
-	if apiOAuth != nil {
-		logInfo("API clients log in with an authenticator code at %s (sn login); AUTH_TOKEN for the API is deprecated", oauth.TokenPath)
-	}
+	logInfo("API clients log in with an authenticator code at %s (sn login)", oauth.TokenPath)
 
 	// Stopped before the store is closed (defers run in reverse).
 	syncer, stopReplica := startReplica(st)
@@ -162,10 +164,6 @@ func (p *program) run(startup chan<- error) error {
 		logError("failed to create handlers: %v", err)
 		startup <- err
 		return err
-	}
-
-	if settings.Storage != types.StorageSQLite {
-		logWarning("STORAGE=%s: the notes API needs STORAGE=sqlite and will answer 501", settings.Storage)
 	}
 
 	routerEngine, err := router.NewRouter(router.Config{
@@ -319,9 +317,10 @@ func (p *program) Stop(s service.Service) error {
 }
 
 // newWebAuth sets up the web app's authenticator code login, with
-// authToken (AUTH_TOKEN) opening its setup page and no Lockout on a public
-// demo, or returns nil when WEB_TOTP_SECRET is unset and the web app is off.
-func newWebAuth(w types.WebSettings, authToken string) (*auth.Authenticator, error) {
+// setupToken (SETUP_TOKEN) opening its setup page and no Lockout on a
+// public demo, or returns nil when WEB_TOTP_SECRET is unset and the web app
+// is off.
+func newWebAuth(w types.WebSettings, setupToken string) (*auth.Authenticator, error) {
 	if !w.Enabled() {
 		return nil, nil
 	}
@@ -331,7 +330,7 @@ func newWebAuth(w types.WebSettings, authToken string) (*auth.Authenticator, err
 	}
 	return auth.New(auth.Config{
 		TOTPKey:      key,
-		SetupToken:   authToken,
+		SetupToken:   setupToken,
 		Secret:       []byte(w.SessionSecret),
 		SessionTTL:   w.SessionTimeout,
 		SecureCookie: w.CookieSecure,
@@ -352,30 +351,31 @@ func webHandlerOptions(w types.WebSettings, a *auth.Authenticator) []handlers.Op
 }
 
 // newAPIOAuth sets up OAuth2 login for API clients (#184, ADR 14), with
-// webAuth checking the codes and the tokens kept in st. It returns nil,
-// leaving only AUTH_TOKEN, when the web app is off (no WEB_TOTP_SECRET to
-// check codes with) or st cannot keep tokens (only SQLite can).
+// webAuth checking the codes and the tokens kept in st. It is the only API
+// login (#223, ADR 17), so it fails when the web app is off (no
+// WEB_TOTP_SECRET to check codes with) or st cannot keep tokens (only
+// SQLite can).
 func newAPIOAuth(webAuth *auth.Authenticator, st store.Store) (*oauth.Server, error) {
 	if webAuth == nil {
-		return nil, nil
+		return nil, errors.New("the API needs OAuth login (sn login), which checks authenticator codes: set WEB_TOTP_SECRET (AUTH_TOKEN is no API login since v4.0.0)")
 	}
 	tokens, ok := st.(store.OAuthTokenStore)
 	if !ok {
-		logWarning("STORAGE=%s cannot keep OAuth tokens, so sn login is off; API clients need AUTH_TOKEN", settings.Storage)
-		return nil, nil
+		return nil, fmt.Errorf("the API needs OAuth login (sn login), which keeps its tokens in SQLite: set STORAGE=sqlite (STORAGE=%s cannot keep them)", settings.Storage)
 	}
 	return oauth.New(oauth.Config{Auth: webAuth, Tokens: tokens})
 }
 
-// ensureAuthToken generates a temporary random token when AUTH_TOKEN is not
-// configured, so protected routes stay locked down. The token is logged
-// because it is the only way to call those routes during this run.
-func ensureAuthToken() {
-	if settings.AuthToken != "" {
+// ensureSetupToken generates a temporary random token when SETUP_TOKEN
+// (or AUTH_TOKEN) is not configured, so /totp-setup stays locked down. The
+// token is logged because it is the only way to open that page during this
+// run.
+func ensureSetupToken() {
+	if settings.SetupToken != "" {
 		return
 	}
-	settings.AuthToken = rand.Text()
-	logWarning("AUTH_TOKEN is not set; using temporary token for this run: %s", settings.AuthToken)
+	settings.SetupToken = rand.Text()
+	logWarning("SETUP_TOKEN is not set; using temporary token for /totp-setup this run: %s", settings.SetupToken)
 }
 
 // serviceLogger adapts the kardianos/service logger, whose methods return an

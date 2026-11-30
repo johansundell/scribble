@@ -2,20 +2,81 @@ package main
 
 import (
 	"context"
+	"encoding/base32"
+	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
 	"testing"
+	"testing/fstest"
+	"time"
 
+	"github.com/gin-gonic/gin"
+	"github.com/johansundell/scribble/auth"
 	"github.com/johansundell/scribble/client"
+	"github.com/johansundell/scribble/handlers"
 	"github.com/johansundell/scribble/notes"
+	"github.com/johansundell/scribble/oauth"
+	"github.com/johansundell/scribble/router"
+	"github.com/johansundell/scribble/router/routertest"
+	"github.com/johansundell/scribble/store"
 )
 
+// demoCheckToken is the access token the test reads the demo's notes with.
+const demoCheckToken = "check"
+
+// anyTokens accepts an access token that one of its validators accepts.
+type anyTokens []router.TokenValidator
+
+func (a anyTokens) ValidAccessToken(ctx context.Context, access string) bool {
+	for _, v := range a {
+		if v.ValidAccessToken(ctx, access) {
+			return true
+		}
+	}
+	return false
+}
+
+// newDemoServerURL starts a server with OAuth2 login on loginKey, as the
+// demo has, that also takes demoCheckToken, and returns its address.
+func newDemoServerURL(t *testing.T) string {
+	t.Helper()
+	gin.SetMode(gin.TestMode)
+	s, err := store.NewSQLite(filepath.Join(t.TempDir(), "demo.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { s.Close() })
+	a, err := auth.New(auth.Config{TOTPKey: loginKey, Secret: []byte(strings.Repeat("k", 32)), SessionTTL: time.Hour})
+	if err != nil {
+		t.Fatal(err)
+	}
+	o, err := oauth.New(oauth.Config{Auth: a, Tokens: s})
+	if err != nil {
+		t.Fatal(err)
+	}
+	h, err := handlers.NewHandler(s, false, fstest.MapFS{}, "test", "dev")
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, err := router.NewRouter(router.Config{
+		Handler: h, OAuth: o, Tokens: anyTokens{o, routertest.Token(demoCheckToken)},
+		LogSink: discardSink{}, Assets: fstest.MapFS{}, Version: "dev",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := httptest.NewServer(r)
+	t.Cleanup(srv.Close)
+	return srv.URL
+}
+
 // The demo server's nightly reset (#161), against a real server, with a
-// systemctl that only writes down what it was asked to do and this test
-// binary as sn.
+// systemctl that only writes down what it was asked to do, an oathtool that
+// prints a code for the demo's secret, and this test binary as sn. sn logs
+// in with that code (#223).
 func TestDemoReset(t *testing.T) {
 	if runtime.GOOS != "linux" && runtime.GOOS != "darwin" {
 		t.Skip("the reset script runs on the Linux VPS")
@@ -36,16 +97,22 @@ func TestDemoReset(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	url := newServerURL(t, "demo")
+	url := newDemoServerURL(t)
 	dir := t.TempDir()
 	for _, f := range []string{"scribble-server.db", "scribble-server.db-wal", "scribble-server.db-shm"} {
 		writeFile(t, filepath.Join(dir, f), "visitors' notes")
 	}
+	// As in docs/demo.md: quoted, and spaced out the way some apps show it.
+	secret := base32.StdEncoding.EncodeToString(loginKey)
+	writeFile(t, filepath.Join(dir, ".env"), "PORT=127.0.0.1:8083\nWEB_TOTP_SECRET=\""+secret[:16]+" "+secret[16:]+"\"\n")
 	bin := t.TempDir()
 	calls := filepath.Join(t.TempDir(), "systemctl.log")
 	writeFile(t, filepath.Join(bin, "systemctl"), "#!/bin/sh\necho \"$*\" >> '"+calls+"'\n")
-	if err := os.Chmod(filepath.Join(bin, "systemctl"), 0o755); err != nil {
-		t.Fatal(err)
+	writeFile(t, filepath.Join(bin, "oathtool"), "#!/bin/sh\n[ \"$*\" = '--totp -b "+secret+"' ] || { echo \"oathtool $*\" >&2; exit 1; }\necho "+auth.Code(loginKey, time.Now())+"\n")
+	for _, f := range []string{"systemctl", "oathtool"} {
+		if err := os.Chmod(filepath.Join(bin, f), 0o755); err != nil {
+			t.Fatal(err)
+		}
 	}
 
 	cmd := exec.Command("bash", script)
@@ -56,7 +123,8 @@ func TestDemoReset(t *testing.T) {
 		"NOTES="+notesDir,
 		"SN="+sn,
 		"SCRIBBLE_URL="+url,
-		"SCRIBBLE_TOKEN=", // empty: the script's default, demo
+		"SCRIBBLE_TOKEN=stale", // the script must not use it
+		"WEB_TOTP_SECRET=",     // read from .env
 		"HEALTH_URL="+url+"/healthz",
 	)
 	out, err := cmd.CombinedOutput()
@@ -79,7 +147,7 @@ func TestDemoReset(t *testing.T) {
 
 	// Every sample note is on the server, and they show what scribble does.
 	ctx := context.Background()
-	c := client.New(url, "demo")
+	c := client.New(url, demoCheckToken)
 	list, err := c.List(ctx, "")
 	if err != nil {
 		t.Fatal(err)
