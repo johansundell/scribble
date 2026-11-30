@@ -904,6 +904,14 @@ body.web:has(.app-main) {
 	font-size: 1.125rem;
 }
 
+/* The links to /help (#229), at least 44 px tall so they are easy to tap
+   on a phone. */
+.help-link {
+	display: inline-flex;
+	align-items: center;
+	min-height: 44px;
+}
+
 /* The help page's code block languages (#229). */
 .code-languages summary {
 	display: flex;

@@ -88,7 +88,7 @@ func TestWebHelp_EmptyPane(t *testing.T) {
 	help := []string{
 		"Select a note or press <kbd>n</kbd> to create one.",
 		`<div class="md-help">`, "**bold**", "[[Note title]]", "#project",
-		`<a href="/help">Full help →</a>`,
+		`<a class="help-link" href="/help">Full help →</a>`,
 	}
 
 	wantBody(t, e.do(get("/", c)), http.StatusOK, append(help, first)...)
