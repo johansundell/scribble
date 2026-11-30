@@ -125,6 +125,21 @@ body.web {
 	min-width: 0;
 }
 
+/* The logo and the name link to the start page (#227) but look the same as
+   plain text. The link is its own flex row, so it repeats .app-brand's
+   spacing between the logo and the name. It is at least 44 px tall so it is
+   easy to tap on a phone. */
+.app-home {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+	flex-shrink: 0;
+	min-height: 44px;
+	color: inherit;
+	text-decoration: none;
+	border-radius: 6px;
+}
+
 .app-logo {
 	display: inline-block;
 	width: 28px;
@@ -443,6 +458,7 @@ body.web:has(.app-main) {
 	font-weight: 600;
 }
 
+.app-home:focus-visible,
 .note-list a:focus-visible,
 .backlinks a:focus-visible,
 .note-body a:focus-visible {
