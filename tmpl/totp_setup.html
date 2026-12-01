@@ -11,6 +11,7 @@
 			<li>Or type the secret into the app by hand.</li>
 			<li>Test a code from the app below, then log in with the next one.</li>
 		</ol>
+		{{template "authenticator-apps"}}
 		<img class="totp-qr" src="{{.QR}}" width="256" height="256" alt="QR code of the authenticator secret" />
 		<pre class="totp-secret" data-copy><code>{{.Secret}}</code></pre>
 		{{/* The test form keeps the token, so it needs no second entry. */}}

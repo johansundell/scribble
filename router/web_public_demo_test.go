@@ -87,3 +87,51 @@ func TestPublicDemo_OffByDefault(t *testing.T) {
 		wantBody(t, w, http.StatusOK, `href="/totp-setup"`)
 	}
 }
+
+// storeLinks are the official store pages of the authenticator apps that the
+// demo login and the setup page link to (#231).
+var storeLinks = []string{
+	"https://play.google.com/store/apps/details?id=com.google.android.apps.authenticator2",
+	"https://apps.apple.com/app/google-authenticator/id388497605",
+	"https://play.google.com/store/apps/details?id=com.azure.authenticator",
+	"https://apps.apple.com/app/microsoft-authenticator/id983156458",
+}
+
+// wantStoreBadges checks that body links to each store page in a new tab,
+// with a store badge, before the QR code.
+func wantStoreBadges(t *testing.T, page, body string) {
+	t.Helper()
+	qr := strings.Index(body, `class="totp-qr"`)
+	for _, u := range storeLinks {
+		m := regexp.MustCompile(`<a [^>]*href="` + regexp.QuoteMeta(html.EscapeString(u)) + `"[^>]*>\s*<img [^>]*src="/assets/img/badges/`).FindStringIndex(body)
+		if m == nil {
+			t.Errorf("%s: no store badge linking to %s:\n%s", page, u, body)
+			continue
+		}
+		if a := body[m[0]:m[1]]; !strings.Contains(a, `target="_blank"`) || !strings.Contains(a, `rel="noopener"`) {
+			t.Errorf("%s: the link to %s doesn't open in a new tab: %s", page, u, a)
+		}
+		if qr >= 0 && m[0] > qr {
+			t.Errorf("%s: the link to %s comes after the QR code", page, u)
+		}
+	}
+	for _, name := range []string{"Google Authenticator", "Microsoft Authenticator", "Need an authenticator app?"} {
+		if !strings.Contains(body, name) {
+			t.Errorf("%s: lacks %q", page, name)
+		}
+	}
+}
+
+func TestPublicDemo_LoginLinksToAuthenticatorApps(t *testing.T) {
+	wantStoreBadges(t, "/login", newPublicDemoEnv(t, true).do(get("/login")).Body.String())
+}
+
+func TestPublicDemo_OffShowsNoStoreBadges(t *testing.T) {
+	if body := newWebEnv(t).do(get("/login")).Body.String(); strings.Contains(body, `class="auth-apps"`) {
+		t.Errorf("the login screen shows store badges without PUBLIC_DEMO:\n%s", body)
+	}
+}
+
+func TestTOTPSetupLinksToAuthenticatorApps(t *testing.T) {
+	wantStoreBadges(t, "/totp-setup", newWebEnv(t).do(get("/totp-setup?token=secret-token")).Body.String())
+}

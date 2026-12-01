@@ -354,17 +354,36 @@ const RepoURL = "https://github.com/johansundell/scribble"
 
 // webFuncs are the functions web templates may call.
 var webFuncs = template.FuncMap{
-	"repoURL":         func() string { return RepoURL },
-	"notePath":        NotePath,
-	"editPath":        EditPath,
-	"renamePath":      RenamePath,
-	"deletePath":      DeletePath,
-	"sharePath":       SharePath,
-	"pinPath":         PinPath,
-	"historyPath":     HistoryPath,
-	"deleteQuestion":  deleteQuestion,
-	"restoreQuestion": restoreQuestion,
-	"timeTag":         timeTag,
+	"repoURL":           func() string { return RepoURL },
+	"notePath":          NotePath,
+	"editPath":          EditPath,
+	"renamePath":        RenamePath,
+	"deletePath":        DeletePath,
+	"sharePath":         SharePath,
+	"pinPath":           PinPath,
+	"historyPath":       HistoryPath,
+	"deleteQuestion":    deleteQuestion,
+	"restoreQuestion":   restoreQuestion,
+	"timeTag":           timeTag,
+	"authenticatorApps": func() []authenticatorApp { return authenticatorApps },
+}
+
+// authenticatorApp is an authenticator app and its store pages, which the
+// public demo's login screen and the setup page link to (#231). The URLs
+// have no locale, so each store picks the visitor's region.
+type authenticatorApp struct{ Name, Play, AppStore string }
+
+var authenticatorApps = []authenticatorApp{
+	{
+		Name:     "Google Authenticator",
+		Play:     "https://play.google.com/store/apps/details?id=com.google.android.apps.authenticator2",
+		AppStore: "https://apps.apple.com/app/google-authenticator/id388497605",
+	},
+	{
+		Name:     "Microsoft Authenticator",
+		Play:     "https://play.google.com/store/apps/details?id=com.azure.authenticator",
+		AppStore: "https://apps.apple.com/app/microsoft-authenticator/id983156458",
+	},
 }
 
 // timeTag shows t in UTC, in a <time> that note.js shows in the reader's
@@ -377,7 +396,7 @@ func timeTag(t time.Time) template.HTML {
 // renderWeb renders tmplFile inside the app layout. Web pages use
 // html/template, so note text and form values are escaped.
 func (h *Handler) renderWeb(c *gin.Context, status int, tmplFile string, data webPage) error {
-	tmpl, err := template.New(tmplFile).Funcs(webFuncs).ParseFS(h.templates, "tmpl/"+tmplFile, "tmpl/app.html", "tmpl/brand.html", "tmpl/editor.html", "tmpl/md_help.html")
+	tmpl, err := template.New(tmplFile).Funcs(webFuncs).ParseFS(h.templates, "tmpl/"+tmplFile, "tmpl/app.html", "tmpl/brand.html", "tmpl/authenticator_apps.html", "tmpl/editor.html", "tmpl/md_help.html")
 	if err != nil {
 		return httperror.ReturnWithHTTPStatus(err, http.StatusInternalServerError)
 	}

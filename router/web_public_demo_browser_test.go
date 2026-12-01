@@ -84,5 +84,46 @@ func TestPublicDemoBrowser(t *testing.T) {
 		if l.ScrollW > l.Client {
 			t.Errorf("the page scrolls sideways: %v > %v", l.ScrollW, l.Client)
 		}
+		checkStoreBadges(d, "/login")
 	})
+}
+
+// checkStoreBadges checks the authenticator apps' store badges (#231): each
+// image loads, each link is a tap target of at least 44 px, and the two
+// badges of an app stay side by side.
+func checkStoreBadges(d *webDriver, page string) {
+	d.t.Helper()
+	var rows []struct {
+		Name   string
+		Links  []struct{ W, H, Mid float64 }
+		Loaded bool
+	}
+	d.execInto(&rows, `return Array.from(document.querySelectorAll(".auth-app")).map(function (app) {
+		var links = Array.from(app.querySelectorAll(".store-badge"));
+		return {
+			Name: app.querySelector(".auth-app-name").textContent,
+			Loaded: links.every(function (a) { var img = a.querySelector("img"); return img.complete && img.naturalWidth > 0; }),
+			Links: links.map(function (a) { var r = a.getBoundingClientRect(); return {W: r.width, H: r.height, Mid: r.top + r.height / 2}; })
+		};
+	})`)
+	if len(rows) != 2 {
+		d.t.Fatalf("%s: %d authenticator apps, want 2", page, len(rows))
+	}
+	for _, r := range rows {
+		if !r.Loaded {
+			d.t.Errorf("%s: a store badge of %s doesn't load", page, r.Name)
+		}
+		if len(r.Links) != 2 {
+			d.t.Errorf("%s: %s has %d store badges, want 2", page, r.Name, len(r.Links))
+			continue
+		}
+		for _, l := range r.Links {
+			if l.H < 44 || l.W < 44 {
+				d.t.Errorf("%s: a store badge of %s is %v×%v px, under 44 px", page, r.Name, l.W, l.H)
+			}
+		}
+		if diff := r.Links[0].Mid - r.Links[1].Mid; diff > 1 || diff < -1 {
+			d.t.Errorf("%s: the store badges of %s aren't side by side: %+v", page, r.Name, r.Links)
+		}
+	}
 }

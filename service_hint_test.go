@@ -15,7 +15,10 @@ import (
 
 // With WEB_LOGIN_HINT and WEB_SETUP_HINT unset, the login and setup pages
 // show the built-in hints (#220).
-func TestLoginAndSetupPagesShowTheDefaultHints(t *testing.T) {
+// newWebHandler builds the web handler as service.go does, with the setup
+// token "token" and the built-in hints.
+func newWebHandler(t *testing.T) *handlers.Handler {
+	t.Helper()
 	gin.SetMode(gin.TestMode)
 	w := types.WebSettings{
 		TOTPSecret:     "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ",
@@ -32,6 +35,11 @@ func TestLoginAndSetupPagesShowTheDefaultHints(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewHandler: %v", err)
 	}
+	return h
+}
+
+func TestLoginAndSetupPagesShowTheDefaultHints(t *testing.T) {
+	h := newWebHandler(t)
 	for _, tc := range []struct {
 		page string
 		run  func(*gin.Context) error
@@ -48,6 +56,29 @@ func TestLoginAndSetupPagesShowTheDefaultHints(t *testing.T) {
 		}
 		if body := rec.Body.String(); !strings.Contains(body, html.EscapeString(tc.want)) {
 			t.Errorf("%s does not show the default hint %q:\n%s", tc.page, tc.want, body)
+		}
+	}
+}
+
+// The setup page's scan step links to the authenticator apps' store pages
+// (#231). router/web_public_demo_test.go checks the links in detail.
+func TestSetupPageLinksToAuthenticatorApps(t *testing.T) {
+	h := newWebHandler(t)
+	rec := httptest.NewRecorder()
+	c, _ := gin.CreateTestContext(rec)
+	c.Request = httptest.NewRequest(http.MethodGet, handlers.SetupPath+"?token=token", nil)
+	if err := h.TOTPSetup(c); err != nil {
+		t.Fatalf("%s: %v", handlers.SetupPath, err)
+	}
+	body := rec.Body.String()
+	for _, u := range []string{
+		"https://play.google.com/store/apps/details?id=com.google.android.apps.authenticator2",
+		"https://apps.apple.com/app/google-authenticator/id388497605",
+		"https://play.google.com/store/apps/details?id=com.azure.authenticator",
+		"https://apps.apple.com/app/microsoft-authenticator/id983156458",
+	} {
+		if !strings.Contains(body, `href="`+html.EscapeString(u)+`"`) {
+			t.Errorf("the setup page lacks a link to %s:\n%s", u, body)
 		}
 	}
 }
