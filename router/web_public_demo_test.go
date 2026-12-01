@@ -126,8 +126,8 @@ func TestPublicDemo_LoginLinksToAuthenticatorApps(t *testing.T) {
 	wantStoreBadges(t, "/login", newPublicDemoEnv(t, true).do(get("/login")).Body.String())
 }
 
-func TestLoginWithoutPublicDemoHasNoStoreBadges(t *testing.T) {
-	if body := newWebEnv(t).do(get("/login")).Body.String(); strings.Contains(body, "badges/") {
+func TestPublicDemo_OffShowsNoStoreBadges(t *testing.T) {
+	if body := newWebEnv(t).do(get("/login")).Body.String(); strings.Contains(body, `class="auth-apps"`) {
 		t.Errorf("the login screen shows store badges without PUBLIC_DEMO:\n%s", body)
 	}
 }

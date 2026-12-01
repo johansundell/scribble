@@ -374,8 +374,16 @@ var webFuncs = template.FuncMap{
 type authenticatorApp struct{ Name, Play, AppStore string }
 
 var authenticatorApps = []authenticatorApp{
-	{"Google Authenticator", "https://play.google.com/store/apps/details?id=com.google.android.apps.authenticator2", "https://apps.apple.com/app/google-authenticator/id388497605"},
-	{"Microsoft Authenticator", "https://play.google.com/store/apps/details?id=com.azure.authenticator", "https://apps.apple.com/app/microsoft-authenticator/id983156458"},
+	{
+		Name:     "Google Authenticator",
+		Play:     "https://play.google.com/store/apps/details?id=com.google.android.apps.authenticator2",
+		AppStore: "https://apps.apple.com/app/google-authenticator/id388497605",
+	},
+	{
+		Name:     "Microsoft Authenticator",
+		Play:     "https://play.google.com/store/apps/details?id=com.azure.authenticator",
+		AppStore: "https://apps.apple.com/app/microsoft-authenticator/id983156458",
+	},
 }
 
 // timeTag shows t in UTC, in a <time> that note.js shows in the reader's
