@@ -21,6 +21,7 @@
 	<section class="demo-setup totp-setup" aria-labelledby="demo-setup-title">
 		<h2 id="demo-setup-title">No authenticator yet?</h2>
 		<p>This is a public demo, so its secret is public too. Scan the QR code with Google Authenticator or another authenticator app, or on this phone <a href="{{.KeyURI}}">open it in the app</a>.</p>
+		{{template "authenticator-apps"}}
 		<img class="totp-qr" src="{{.QR}}" width="256" height="256" alt="QR code of the authenticator secret" />
 		<p>Or type the secret into the app by hand:</p>
 		<pre class="totp-secret" data-copy><code>{{.Secret}}</code></pre>

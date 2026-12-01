@@ -25,6 +25,7 @@ func TestTOTPSetupBrowser(t *testing.T) {
 	d.exec(`document.getElementById("token").value = "secret-token"; document.querySelector(".login-form").requestSubmit()`)
 	d.waitFor(`return document.querySelector(".totp-qr") !== null`)
 	d.wantText(".totp-secret", auth.EncodeSecret(webKey))
+	checkStoreBadges(d, "/totp-setup")
 
 	// The test form on the page that the token form opened.
 	d.exec(`document.getElementById("code").value = arguments[0]; document.querySelector(".login-form").requestSubmit()`, auth.Code(webKey, time.Now()))

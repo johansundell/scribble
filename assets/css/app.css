@@ -1418,6 +1418,54 @@ body.web:has(.app-main) {
 	color: var(--accent);
 }
 
+/* Store badges of the authenticator apps, before the QR code (#231). Each
+   badge is 40 px tall in a link at least 44 px tall, and a row's two badges
+   stay side by side on a phone. Google's PNG carries its own clear space,
+   so it is shown 60 px tall, with that space overlapping the link's
+   padding, to look as tall as Apple's. */
+.auth-apps {
+	margin: 0 0 1rem;
+	text-align: center;
+}
+
+.auth-apps-title {
+	margin: 0 0 0.25rem;
+	font-weight: 600;
+}
+
+.auth-app {
+	margin: 0.5rem 0 0;
+}
+
+.auth-app-name {
+	display: block;
+}
+
+.store-badges {
+	display: flex;
+	justify-content: center;
+	align-items: center;
+	gap: 0.75rem;
+}
+
+.store-badge {
+	display: inline-flex;
+	align-items: center;
+	min-height: 44px;
+	padding: 2px 0;
+}
+
+.store-badge img {
+	display: block;
+	width: auto;
+	height: 40px;
+}
+
+.store-badge-play img {
+	height: 60px;
+	margin: -10px 0;
+}
+
 .code-ok {
 	margin: 0;
 	color: var(--accent);

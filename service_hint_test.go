@@ -51,3 +51,39 @@ func TestLoginAndSetupPagesShowTheDefaultHints(t *testing.T) {
 		}
 	}
 }
+
+// The setup page's scan step links to the authenticator apps' store pages
+// (#231). router/web_public_demo_test.go checks the links in detail.
+func TestSetupPageLinksToAuthenticatorApps(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	w := types.WebSettings{
+		TOTPSecret:     "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ",
+		SessionSecret:  "0123456789abcdef0123456789abcdef",
+		SessionTimeout: time.Hour,
+	}
+	a, err := newWebAuth(w, "token")
+	if err != nil {
+		t.Fatalf("newWebAuth: %v", err)
+	}
+	h, err := handlers.NewHandler(nil, false, embeddedTemplates, nameOfService, "v1", webHandlerOptions(w, a)...)
+	if err != nil {
+		t.Fatalf("NewHandler: %v", err)
+	}
+	rec := httptest.NewRecorder()
+	c, _ := gin.CreateTestContext(rec)
+	c.Request = httptest.NewRequest(http.MethodGet, handlers.SetupPath+"?token=token", nil)
+	if err := h.TOTPSetup(c); err != nil {
+		t.Fatalf("%s: %v", handlers.SetupPath, err)
+	}
+	body := rec.Body.String()
+	for _, u := range []string{
+		"https://play.google.com/store/apps/details?id=com.google.android.apps.authenticator2",
+		"https://apps.apple.com/app/google-authenticator/id388497605",
+		"https://play.google.com/store/apps/details?id=com.azure.authenticator",
+		"https://apps.apple.com/app/microsoft-authenticator/id983156458",
+	} {
+		if !strings.Contains(body, `href="`+html.EscapeString(u)+`"`) {
+			t.Errorf("the setup page lacks a link to %s:\n%s", u, body)
+		}
+	}
+}
