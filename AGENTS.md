@@ -12,6 +12,16 @@ When working on a ticket or issue, always create a dedicated branch before makin
 - **Pull Requests**: Every issue must have its own dedicated branch and pull request (`gh pr create`).
 - **Merging**: Always ask the user for explicit confirmation before performing **any** merge—including merging `master` (or another branch) into a feature branch (`git merge` / `git rebase`) and merging a pull request (`gh pr merge`). Never run a git merge or PR merge automatically without asking first.
 
+## No backward compatibility (single client)
+
+Scribble has one user and one client setup, the owner's. The server, the `sn` CLI, the GUI and the web app are deployed together.
+
+- Don't add fallbacks, version checks, feature detection or compatibility shims for older servers, clients or API shapes.
+- When behaviour moves (for example, from the client to a server endpoint), change both sides in the same issue and delete the old path.
+- In a spec, decide a "what about older versions?" question as "not supported", without asking.
+
+This rule holds until Scribble has other users. Then it needs revisiting.
+
 ## Agent skills
 
 ### Issue tracker
