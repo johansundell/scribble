@@ -1,6 +1,6 @@
 # 12. The service may create the FileMaker log table, when told to
 
-- **Status:** Accepted (built in #113)
+- **Status:** Superseded by #244 (FileMaker request-log storage was removed; SQLite is the only store)
 - **Tickets:** #113
 
 ## Context

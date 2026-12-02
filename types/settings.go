@@ -8,29 +8,16 @@ import (
 	"github.com/johansundell/scribble/auth"
 )
 
-// Storage backends selectable with STORAGE.
-const (
-	StorageSQLite    = "sqlite"
-	StorageFileMaker = "filemaker"
-)
-
-// StorageBackends lists every valid STORAGE value. The service must have a
-// constructor for each (see openStore); a test checks that they match.
-var StorageBackends = []string{StorageSQLite, StorageFileMaker}
-
-// FileMakerSettings configures STORAGE=filemaker (FMS_* variables).
+// FileMakerSettings is the notes replica's connection to FileMaker Server
+// (FMS_* variables).
 type FileMakerSettings struct {
-	Host     string        `json:"host"`
-	Database string        `json:"database"`
-	Username string        `json:"username"`
-	Password string        `json:"password"`
-	Timeout  time.Duration `json:"timeout"`
-	LogTable string        `json:"logTable"`
-	// CreateLogTable lets startup create LogTable when it doesn't exist
-	// (FMS_CREATE_LOG_TABLE, #113).
-	CreateLogTable     bool   `json:"createLogTable"`
-	CAFile             string `json:"caFile"`
-	InsecureSkipVerify bool   `json:"insecureSkipVerify"`
+	Host               string        `json:"host"`
+	Database           string        `json:"database"`
+	Username           string        `json:"username"`
+	Password           string        `json:"password"`
+	Timeout            time.Duration `json:"timeout"`
+	CAFile             string        `json:"caFile"`
+	InsecureSkipVerify bool          `json:"insecureSkipVerify"`
 }
 
 // NOTES_REPLICA values: the FileMaker replica of the notes (#66).
@@ -82,8 +69,7 @@ type AppSettings struct {
 	Debug               bool              `json:"debug"`
 	Port                string            `json:"port"`
 	UseFileSystem       bool              `json:"useFileSystem"`
-	Timeout             time.Duration     `json:"timeout"` // TIMEOUT, in whole seconds
-	Storage             string            `json:"storage"`
+	Timeout             time.Duration     `json:"timeout"`    // TIMEOUT, in whole seconds
 	SetupToken          string            `json:"setupToken"` // SETUP_TOKEN, or AUTH_TOKEN, its old name: opens /totp-setup only (#223)
 	SetupTokenWarning   string            `json:"-"`          // logged at startup when AUTH_TOKEN is used
 	SqlitePath          string            `json:"sqlitePath"`
@@ -102,20 +88,6 @@ func (s AppSettings) Validate() error {
 	}
 	if s.Timeout <= 0 {
 		return fmt.Errorf("TIMEOUT must be > 0")
-	}
-	switch s.Storage {
-	case StorageSQLite:
-	case "mysql":
-		return fmt.Errorf("STORAGE=mysql was removed in v2.7.0; use sqlite")
-	case StorageFileMaker:
-		if err := s.FileMaker.validateConnection("STORAGE=filemaker"); err != nil {
-			return err
-		}
-		if s.FileMaker.LogTable == "" {
-			return fmt.Errorf("FMS_LOG_TABLE must not be empty")
-		}
-	default:
-		return fmt.Errorf("STORAGE must be one of %s, got %q", strings.Join(StorageBackends, ", "), s.Storage)
 	}
 	if err := s.validateReplica(); err != nil {
 		return err
@@ -147,9 +119,6 @@ func (s AppSettings) validateReplica() error {
 	case ReplicaFileMaker:
 	default:
 		return fmt.Errorf("NOTES_REPLICA must be %s or empty, got %q", ReplicaFileMaker, r.Mode)
-	}
-	if s.Storage != StorageSQLite {
-		return fmt.Errorf("NOTES_REPLICA=filemaker needs STORAGE=sqlite, because SQLite is the master of the notes; got STORAGE=%s", s.Storage)
 	}
 	if err := s.FileMaker.validateConnection("NOTES_REPLICA=filemaker"); err != nil {
 		return err

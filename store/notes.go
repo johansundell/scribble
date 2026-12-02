@@ -13,15 +13,13 @@ import (
 
 // Errors returned by NoteStore. Handlers map them to HTTP statuses.
 var (
-	ErrNoteNotFound     = errors.New("note not found")
-	ErrStaleRevision    = errors.New("note was changed by someone else")
-	ErrTitleTaken       = errors.New("a note with that title already exists")
-	ErrNoTitle          = errors.New("a note needs a title (first line)")
-	ErrNotesUnsupported = errors.New("notes need STORAGE=sqlite")
+	ErrNoteNotFound  = errors.New("note not found")
+	ErrStaleRevision = errors.New("note was changed by someone else")
+	ErrTitleTaken    = errors.New("a note with that title already exists")
+	ErrNoTitle       = errors.New("a note needs a title (first line)")
 )
 
-// NoteStore is the notes contract. Only SQLStore implements it; with another
-// backend the notes endpoints answer ErrNotesUnsupported.
+// NoteStore is the notes contract, which SQLStore implements.
 type NoteStore interface {
 	CreateNote(ctx context.Context, body string) (*notes.Note, error)
 	GetNote(ctx context.Context, id int64) (*notes.Note, error)

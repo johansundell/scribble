@@ -31,15 +31,6 @@ func EditSharedImagesPath(token string) string {
 // wrapping around it.
 const maxImageRequestBytes = images.MaxBytes + 64<<10
 
-// imageStore is the store as an ImageStore, or 501.
-func (h *Handler) imageStore() (store.ImageStore, error) {
-	is, ok := h.store.(store.ImageStore)
-	if !ok {
-		return nil, httperror.ReturnWithHTTPStatus(store.ErrNotesUnsupported, http.StatusNotImplemented)
-	}
-	return is, nil
-}
-
 // ServeImage handles GET /images/<sha256>.<ext>, with no login. The image
 // is sent as never changing, and in a sandbox, so a browser never runs it as
 // a page.
@@ -51,10 +42,7 @@ func (h *Handler) ServeImage(c *gin.Context) error {
 	if !ok {
 		return notFound
 	}
-	is, err := h.imageStore()
-	if err != nil {
-		return err
-	}
+	is := h.store
 	img, err := is.GetImage(c.Request.Context(), id)
 	if errors.Is(err, store.ErrImageNotFound) || (err == nil && img.MIME != mime) {
 		return notFound
@@ -86,10 +74,7 @@ func (h *Handler) EditSharedUploadImage(c *gin.Context) error {
 // as {"url": "/images/<sha256>.<ext>"}. A refused upload is answered with
 // {"error": why}, for the editor to show.
 func (h *Handler) uploadImage(c *gin.Context) error {
-	is, err := h.imageStore()
-	if err != nil {
-		return err
-	}
+	is := h.store
 	refuse := func(status int, err error) error {
 		c.JSON(status, gin.H{"error": err.Error()})
 		return nil

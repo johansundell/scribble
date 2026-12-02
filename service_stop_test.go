@@ -31,7 +31,6 @@ func useTestSettings(t *testing.T, port string) {
 	settings = types.AppSettings{
 		Port:       port,
 		Timeout:    15 * time.Second,
-		Storage:    types.StorageSQLite,
 		SqlitePath: filepath.Join(t.TempDir(), "test_stop.db"),
 		SetupToken: "test-token",
 		// The API needs OAuth login (#223), which needs the web app on.

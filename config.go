@@ -72,10 +72,6 @@ func loadSettings(filenames ...string) {
 		settings.Timeout = 15 * time.Second
 	}
 
-	settings.Storage = strings.ToLower(strings.TrimSpace(os.Getenv("STORAGE")))
-	if settings.Storage == "" {
-		settings.Storage = types.StorageSQLite
-	}
 	settings.SqlitePath = os.Getenv("SQLITE_PATH")
 	if settings.SqlitePath == "" {
 		settings.SqlitePath = filepath.Join(utils.GetBinaryBasePath(), nameOfService+".db")
@@ -96,11 +92,6 @@ func loadSettings(filenames ...string) {
 		// An invalid value becomes 0, which Validate rejects.
 		settings.FileMaker.Timeout, _ = time.ParseDuration(v)
 	}
-	settings.FileMaker.LogTable = os.Getenv("FMS_LOG_TABLE")
-	if settings.FileMaker.LogTable == "" {
-		settings.FileMaker.LogTable = "Logs"
-	}
-	settings.FileMaker.CreateLogTable, _ = strconv.ParseBool(os.Getenv("FMS_CREATE_LOG_TABLE"))
 	settings.FileMaker.CAFile = os.Getenv("FMS_CA_FILE")
 	settings.FileMaker.InsecureSkipVerify, _ = strconv.ParseBool(os.Getenv("FMS_INSECURE_SKIP_VERIFY"))
 

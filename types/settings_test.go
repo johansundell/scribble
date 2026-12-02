@@ -12,11 +12,9 @@ func TestAppSettingsValidate(t *testing.T) {
 		s       AppSettings
 		wantErr bool
 	}{
-		{"valid defaults", AppSettings{Port: ":8080", Timeout: 10 * time.Second, Storage: StorageSQLite}, false},
-		{"missing storage", AppSettings{Port: ":8080", Timeout: 10 * time.Second}, true},
-		{"unknown storage", AppSettings{Port: ":8080", Timeout: 10 * time.Second, Storage: "postgres"}, true},
-		{"missing port", AppSettings{Port: "", Timeout: 10 * time.Second, Storage: StorageSQLite}, true},
-		{"invalid timeout", AppSettings{Port: ":8080", Timeout: 0, Storage: StorageSQLite}, true},
+		{"valid defaults", AppSettings{Port: ":8080", Timeout: 10 * time.Second}, false},
+		{"missing port", AppSettings{Port: "", Timeout: 10 * time.Second}, true},
+		{"invalid timeout", AppSettings{Port: ":8080", Timeout: 0}, true},
 	}
 
 	for _, tc := range tests {
@@ -29,56 +27,9 @@ func TestAppSettingsValidate(t *testing.T) {
 	}
 }
 
-// STORAGE=mysql was removed in v2.7.0 (#202); startup names the
-// replacement.
-func TestAppSettingsValidate_MySQLRemoved(t *testing.T) {
-	s := AppSettings{Port: ":8080", Timeout: 10 * time.Second, Storage: "mysql"}
-	err := s.Validate()
-	want := "STORAGE=mysql was removed in v2.7.0; use sqlite"
-	if err == nil || err.Error() != want {
-		t.Fatalf("Validate() = %v, want %q", err, want)
-	}
-}
-
-func TestAppSettingsValidate_FileMaker(t *testing.T) {
-	valid := func() AppSettings {
-		return AppSettings{Port: ":8080", Timeout: 10 * time.Second, Storage: StorageFileMaker, FileMaker: FileMakerSettings{
-			Host: "https://fms.example.com", Database: "Logging", Username: "u", Password: "p", Timeout: 10 * time.Second, LogTable: "Logs",
-		}}
-	}
-	tests := []struct {
-		name    string
-		modify  func(*AppSettings)
-		wantErr string
-	}{
-		{"valid", func(*AppSettings) {}, ""},
-		{"missing host", func(s *AppSettings) { s.FileMaker.Host = "" }, "FMS_HOST"},
-		{"missing password", func(s *AppSettings) { s.FileMaker.Password = "" }, "FMS_PASSWORD"},
-		{"plain http", func(s *AppSettings) { s.FileMaker.Host = "http://fms.example.com" }, "https://"},
-		{"no timeout", func(s *AppSettings) { s.FileMaker.Timeout = 0 }, "FMS_TIMEOUT"},
-		{"empty table", func(s *AppSettings) { s.FileMaker.LogTable = "" }, "FMS_LOG_TABLE"},
-	}
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			s := valid()
-			tc.modify(&s)
-			err := s.Validate()
-			if tc.wantErr == "" {
-				if err != nil {
-					t.Fatalf("expected no error, got %v", err)
-				}
-				return
-			}
-			if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
-				t.Fatalf("expected an error mentioning %q, got %v", tc.wantErr, err)
-			}
-		})
-	}
-}
-
 func TestAppSettingsValidate_Replica(t *testing.T) {
 	valid := func() AppSettings {
-		return AppSettings{Port: ":8080", Timeout: 10 * time.Second, Storage: StorageSQLite,
+		return AppSettings{Port: ":8080", Timeout: 10 * time.Second,
 			FileMaker: FileMakerSettings{Host: "https://fms.example.com", Database: "Notes", Username: "u", Password: "p", Timeout: 10 * time.Second},
 			Replica:   ReplicaSettings{Mode: ReplicaFileMaker, NotesTable: "Notes", PendingTable: "PendingEdits", InfoTable: "ScribbleInfo", Interval: 30 * time.Second},
 		}
@@ -91,12 +42,10 @@ func TestAppSettingsValidate_Replica(t *testing.T) {
 		{"valid", func(*AppSettings) {}, ""},
 		{"off needs nothing", func(s *AppSettings) { s.Replica = ReplicaSettings{}; s.FileMaker = FileMakerSettings{} }, ""},
 		{"unknown mode", func(s *AppSettings) { s.Replica.Mode = "postgres" }, "NOTES_REPLICA"},
-		{"not sqlite", func(s *AppSettings) {
-			s.Storage = StorageFileMaker
-			s.FileMaker.LogTable = "Logs"
-		}, "needs STORAGE=sqlite"},
 		{"missing host", func(s *AppSettings) { s.FileMaker.Host = "" }, "when NOTES_REPLICA=filemaker"},
+		{"missing password", func(s *AppSettings) { s.FileMaker.Password = "" }, "FMS_PASSWORD"},
 		{"plain http", func(s *AppSettings) { s.FileMaker.Host = "http://fms.example.com" }, "https://"},
+		{"no FileMaker timeout", func(s *AppSettings) { s.FileMaker.Timeout = 0 }, "FMS_TIMEOUT"},
 		{"empty table", func(s *AppSettings) { s.Replica.PendingTable = "" }, "FMS_PENDING_TABLE"},
 		{"no interval", func(s *AppSettings) { s.Replica.Interval = 0 }, "NOTES_REPLICA_INTERVAL"},
 	}
@@ -122,7 +71,7 @@ func TestAppSettingsValidate_Web(t *testing.T) {
 	const secret = "0123456789abcdef0123456789abcdef"
 	const totp = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"
 	valid := func() AppSettings {
-		return AppSettings{Port: ":8080", Timeout: 10 * time.Second, Storage: StorageSQLite, SetupToken: "token",
+		return AppSettings{Port: ":8080", Timeout: 10 * time.Second, SetupToken: "token",
 			Web: WebSettings{TOTPSecret: totp, SessionSecret: secret, SessionTimeout: 168 * time.Hour}}
 	}
 	tests := []struct {

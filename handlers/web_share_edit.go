@@ -51,10 +51,7 @@ const (
 // pass the error to renderShareGone.
 func (h *Handler) editLinkNote(c *gin.Context) (store.NoteStore, *notes.Note, store.Share, error) {
 	publicHeaders(c)
-	ns, err := h.noteStore()
-	if err != nil {
-		return nil, nil, store.Share{}, err
-	}
+	ns := h.store
 	n, sh, err := ns.GetEditSharedNote(c.Request.Context(), c.Param("token"))
 	if err != nil {
 		return nil, nil, store.Share{}, noteError(err)

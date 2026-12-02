@@ -16,7 +16,6 @@ services:
       - data:/app/data
     environment:
       - USE_FILE_SYSTEM=false
-      - STORAGE=sqlite
       - SQLITE_PATH=/app/data/scribble-server.db
       - DEBUG=false
     restart: unless-stopped

@@ -31,7 +31,7 @@ Tomboy-NG (cross-platform rewrite, runs on Windows), Gnote, Joplin (has a CLI, R
 | Conflicts | Optimistic concurrency: PUT carries `base_revision`; stale gives **412** | Simple and safe for one user on several devices |
 | Sync | Global `seq` counter plus `GET /changes?since=N`; deletes leave tombstones | Lets a client cache work offline and sync incrementally |
 | Server base | The template at https://github.com/johansundell/template-service (Gin, kardianos/service, token auth, Docker, SQLite via ncruces) | Reuse proven plumbing |
-| Storage | Notes on **SQLite only**; on `filemaker` the notes endpoints return 501 and a startup warning is logged | The template's `Store` is built around request logs; supporting every backend wasn't worth it |
+| Storage | **SQLite only** (#244): notes, images, request logs and OAuth tokens. FileMaker holds only an optional replica of the notes ([ADR 10](adr/0010-sqlite-master-filemaker-replica.md)) | The template's FileMaker request-log store stored no notes, and since v4.0.0 the server needs SQLite for its OAuth tokens, so it was removed |
 | Request logging | Notes routes are **not** request-logged | The template's log stores full request/response bodies, which would copy every note into it |
 | GUI toolkit | Fyne | One language; wiki-links are easy because the editor stays plain text (see findings) |
 

@@ -27,10 +27,16 @@ const (
 // Logger is the leveled logger the queue reports to.
 type Logger = logging.Logger
 
+// Writer persists a batch of request log entries. Wrap errors that
+// retrying cannot fix with store.Permanent.
+type Writer interface {
+	LogRequests(ctx context.Context, entries []types.UsageLog) error
+}
+
 // Queue buffers request log entries and writes them to a store in batches
 // from a single worker goroutine.
 type Queue struct {
-	store      store.Store
+	store      Writer
 	log        Logger
 	logBatches bool // log each successfully written batch (Info)
 	entries    chan types.UsageLog
@@ -56,14 +62,14 @@ type Queue struct {
 // New starts a queue that writes to s and reports through l. Drops and
 // failures are always logged; each successfully written batch only when
 // logBatches is true (the service passes DEBUG).
-func New(s store.Store, l Logger, logBatches bool) *Queue {
+func New(s Writer, l Logger, logBatches bool) *Queue {
 	q := newQueue(s, l, queueSize)
 	q.logBatches = logBatches
 	go q.run()
 	return q
 }
 
-func newQueue(s store.Store, l Logger, size int) *Queue {
+func newQueue(s Writer, l Logger, size int) *Queue {
 	return &Queue{
 		store:         s,
 		log:           l,

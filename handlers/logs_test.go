@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -130,26 +131,29 @@ func TestGetLogs_EmptyRangeReturnsArray(t *testing.T) {
 	}
 }
 
-// pagingStore returns n entries and records the page it was asked for.
-type pagingStore struct {
-	store.Store
-	n    int
-	page store.Page
-}
-
-func (p *pagingStore) GetLogs(_ context.Context, _, _ time.Time, page store.Page) ([]types.UsageLog, error) {
-	p.page = page
-	logs := make([]types.UsageLog, p.n)
-	for i := range logs {
-		logs[i] = types.UsageLog{ID: page.Offset + i + 1}
+// logsStore is a SQLite store with n entries on 2026-09-30, with IDs 1 to n.
+func logsStore(t *testing.T, n int) *store.SQLStore {
+	t.Helper()
+	s, err := store.NewSQLite(filepath.Join(t.TempDir(), "logs.db"))
+	if err != nil {
+		t.Fatalf("Failed to create db: %v", err)
 	}
-	return logs, nil
+	t.Cleanup(func() { s.Close() })
+	day := time.Date(2026, 9, 30, 12, 0, 0, 0, time.UTC)
+	logs := make([]types.UsageLog, n)
+	for i := range logs {
+		logs[i] = types.UsageLog{Status: 200, Method: "GET", Endpoint: "/", CreatedAt: day.Add(time.Duration(i) * time.Second)}
+	}
+	if err := s.LogRequests(context.Background(), logs); err != nil {
+		t.Fatalf("LogRequests: %v", err)
+	}
+	return s
 }
 
-func getLogsPage(t *testing.T, ps *pagingStore, query string) (*httptest.ResponseRecorder, logsPage, error) {
+func getLogsPage(t *testing.T, s *store.SQLStore, query string) (*httptest.ResponseRecorder, logsPage, error) {
 	t.Helper()
 	gin.SetMode(gin.TestMode)
-	h := mustNewHandler(t, ps, false, fstest.MapFS{}, "test-service", "v1.0")
+	h := mustNewHandler(t, s, false, fstest.MapFS{}, "test-service", "v1.0")
 	w := httptest.NewRecorder()
 	c, _ := gin.CreateTestContext(w)
 	c.Request = httptest.NewRequest("GET", "/logs/2026-09-30/2026-09-30"+query, nil)
@@ -165,16 +169,13 @@ func getLogsPage(t *testing.T, ps *pagingStore, query string) (*httptest.Respons
 }
 
 func TestGetLogs_DefaultLimitAndNext(t *testing.T) {
-	ps := &pagingStore{n: 1001} // one more than the default limit: there is a next page
-	_, page, err := getLogsPage(t, ps, "")
+	// One more than the default limit: there is a next page.
+	_, page, err := getLogsPage(t, logsStore(t, 1001), "")
 	if err != nil {
 		t.Fatalf("Expected no error, got %v", err)
 	}
-	if ps.page != (store.Page{Limit: 1001, Offset: 0}) {
-		t.Errorf("Expected the store to be asked for limit+1 = 1001, got %+v", ps.page)
-	}
-	if len(page.Entries) != 1000 {
-		t.Errorf("Expected 1000 entries, got %d", len(page.Entries))
+	if len(page.Entries) != 1000 || page.Entries[0].ID != 1 {
+		t.Errorf("Expected 1000 entries from ID 1, got %d", len(page.Entries))
 	}
 	if page.Next == nil || *page.Next != "/logs/2026-09-30/2026-09-30?limit=1000&offset=1000" {
 		t.Errorf("Unexpected next link %v", page.Next)
@@ -182,13 +183,9 @@ func TestGetLogs_DefaultLimitAndNext(t *testing.T) {
 }
 
 func TestGetLogs_LastPageHasNoNext(t *testing.T) {
-	ps := &pagingStore{n: 2}
-	_, page, err := getLogsPage(t, ps, "?limit=2&offset=4")
+	_, page, err := getLogsPage(t, logsStore(t, 6), "?limit=2&offset=4")
 	if err != nil {
 		t.Fatalf("Expected no error, got %v", err)
-	}
-	if ps.page != (store.Page{Limit: 3, Offset: 4}) {
-		t.Errorf("Expected page {3 4}, got %+v", ps.page)
 	}
 	if len(page.Entries) != 2 || page.Entries[0].ID != 5 || page.Next != nil {
 		t.Errorf("Expected 2 entries from ID 5 and no next link, got %+v next=%v", page.Entries, page.Next)
@@ -196,13 +193,14 @@ func TestGetLogs_LastPageHasNoNext(t *testing.T) {
 }
 
 func TestGetLogs_InvalidPaging(t *testing.T) {
+	s := logsStore(t, 0)
 	for _, q := range []string{"?limit=0", "?limit=10001", "?limit=abc", "?offset=-1", "?offset=x"} {
-		_, _, err := getLogsPage(t, &pagingStore{}, q)
+		_, _, err := getLogsPage(t, s, q)
 		if err == nil || httperror.HTTPStatus(err) != http.StatusBadRequest {
 			t.Errorf("%s: expected 400, got %v", q, err)
 		}
 	}
-	if _, _, err := getLogsPage(t, &pagingStore{}, "?limit=10000"); err != nil {
+	if _, _, err := getLogsPage(t, s, "?limit=10000"); err != nil {
 		t.Errorf("limit=10000 should be allowed, got %v", err)
 	}
 }

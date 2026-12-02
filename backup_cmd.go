@@ -22,10 +22,6 @@ import (
 // reports them on stderr. With -cron-snippet it prints a crontab line for a
 // daily backup instead. It returns the process exit code.
 func runBackup(args []string, s types.AppSettings, stdout, stderr io.Writer) int {
-	if s.Storage != types.StorageSQLite {
-		fmt.Fprintln(stderr, "backup only supports STORAGE=sqlite")
-		return 1
-	}
 	a, err := parseBackupArgs(args, s, stderr)
 	if err != nil {
 		if errors.Is(err, flag.ErrHelp) {

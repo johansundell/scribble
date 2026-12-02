@@ -40,7 +40,7 @@ func TestFileMakerIntegration(t *testing.T) {
 		t.Skip("set FMS_TEST_HOST, FMS_TEST_DATABASE, FMS_TEST_USERNAME and FMS_TEST_PASSWORD to run")
 	}
 	ctx := context.Background()
-	client, err := store.NewFileMakerClient(cfg)
+	client, err := NewFileMakerClient(cfg)
 	if err != nil {
 		t.Fatal(err)
 	}

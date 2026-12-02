@@ -281,12 +281,10 @@ func (h *Handler) notesPage(c *gin.Context) (webPage, store.NoteStore, error) {
 	if h.auth == nil {
 		return webPage{}, nil, httperror.ReturnWithHTTPStatus(errWebNotConfigured, http.StatusInternalServerError)
 	}
-	ns, err := h.noteStore()
-	if err != nil {
-		return webPage{}, nil, err
-	}
+	ns := h.store
 	ctx := c.Request.Context()
 	p := h.appPage("Notes")
+	var err error
 	p.Query = strings.TrimSpace(c.Query("q"))
 	if projectTag(c.Query("project")) != "" {
 		p.Project = notes.NormalizeProject(c.Query("project"))

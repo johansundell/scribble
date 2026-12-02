@@ -80,7 +80,7 @@ func newWebEnv(t *testing.T, trustedProxies ...string) *webEnv {
 	return &webEnv{r: newWebRouter(t, s, a, tl, trustedProxies), auth: a, clock: clk, log: tl, store: s}
 }
 
-func newWebRouter(t *testing.T, s store.Store, a *auth.Authenticator, l router.Logger, trustedProxies []string, opts ...handlers.Option) *gin.Engine {
+func newWebRouter(t *testing.T, s *store.SQLStore, a *auth.Authenticator, l router.Logger, trustedProxies []string, opts ...handlers.Option) *gin.Engine {
 	t.Helper()
 	repo := os.DirFS("..")
 	h, err := handlers.NewHandler(s, false, repo, "test", "v9.8.7", append([]handlers.Option{handlers.WithAuth(a)}, opts...)...)
@@ -176,7 +176,7 @@ func wantBody(t *testing.T, w *httptest.ResponseRecorder, status int, parts ...s
 
 func TestWeb_OffWithoutTOTPSecret(t *testing.T) {
 	gin.SetMode(gin.TestMode)
-	h := mustNewHandler(t, nopStore{}, false, os.DirFS(".."), "test", "dev")
+	h := mustNewHandler(t, tempStore(t), false, os.DirFS(".."), "test", "dev")
 	r, err := router.NewRouter(router.Config{
 		Handler: h,
 		LogSink: &recordingSink{},
@@ -207,9 +207,8 @@ func TestWeb_OffWithoutTOTPSecret(t *testing.T) {
 	if w.Code != http.StatusOK {
 		t.Errorf("/healthz = %d", w.Code)
 	}
-	// This store has no schema version, so the page leaves it out.
-	if body := w.Body.String(); !strings.Contains(body, "API level 8\n") || strings.Contains(body, "schema") {
-		t.Errorf("/healthz wants the API level without a schema version:\n%s", body)
+	if body := w.Body.String(); !strings.Contains(body, "API level 8 · schema ") {
+		t.Errorf("/healthz wants the API level and the schema version:\n%s", body)
 	}
 }
 
@@ -478,7 +477,7 @@ func TestWeb_TrustedProxies(t *testing.T) {
 func TestNewRouter_InvalidTrustedProxies(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	_, err := router.NewRouter(router.Config{
-		Handler: mustNewHandler(t, nopStore{}, false, os.DirFS(".."), "test", "dev"),
+		Handler: mustNewHandler(t, tempStore(t), false, os.DirFS(".."), "test", "dev"),
 		LogSink: &recordingSink{},
 		Tokens:  routertest.Token("secret-token"), Settings: types.AppSettings{TrustedProxies: []string{"not-an-ip"}},
 		Assets: os.DirFS(".."),
@@ -528,7 +527,7 @@ func TestWeb_NotRequestLogged(t *testing.T) {
 		t.Fatal(err)
 	}
 	sink := &recordingSink{}
-	h, err := handlers.NewHandler(nopStore{}, false, os.DirFS(".."), "test", "dev", handlers.WithAuth(a))
+	h, err := handlers.NewHandler(tempStore(t), false, os.DirFS(".."), "test", "dev", handlers.WithAuth(a))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -570,7 +569,7 @@ func TestNewRouter_WebOriginCheck(t *testing.T) {
 	}
 	newRouter := func(a *auth.Authenticator) *gin.Engine {
 		r, err := router.NewRouter(router.Config{
-			Handler: mustNewHandler(t, nopStore{}, false, os.DirFS(".."), "test", "dev"),
+			Handler: mustNewHandler(t, tempStore(t), false, os.DirFS(".."), "test", "dev"),
 			Auth:    a, LogSink: &recordingSink{}, Assets: os.DirFS(".."), Routes: routes,
 		})
 		if err != nil {

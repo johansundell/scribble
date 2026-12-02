@@ -65,7 +65,7 @@ func IsWrongCode(err error) bool {
 }
 
 // noOAuth is the error for a server without the token endpoint.
-const noOAuth = "this server has no authenticator code login for apps; it needs scribble-server v2.3 or later, WEB_TOTP_SECRET and STORAGE=sqlite"
+const noOAuth = "this server has no authenticator code login for apps; it needs scribble-server v2.3 or later and WEB_TOTP_SECRET"
 
 // Login trades an authenticator code for tokens, as ClientID, and starts
 // using them. A wrong or used code gives an error IsWrongCode accepts.
