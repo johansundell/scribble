@@ -54,14 +54,19 @@ a note, the list otherwise. */}}
 			asks with confirm() and posts. Pin, Share, Rename and Delete are under
 			⋯ on phones, a <details> so it opens without JavaScript. New is for
 			phones only, where the list and its New are hidden (#125). Pin note
-			is a form, since it changes the note (#140). */}}
+			and Auto-link (#239) are forms, since they change the note (#140);
+			Auto-link posts the revision, so a stale page links nothing. */}}
 			<div class="note-actions">
 				<a class="button phone-only" href="/new{{.Filter}}" data-filtered="note-new">New</a>
 				<a class="button" href="{{editPath .Note.ID}}{{.Filter}}" data-filtered="edit" data-shortcut="edit">Edit</a>
 				<a class="button wide-only" href="{{historyPath .Note.ID}}{{.Filter}}" data-filtered="history">History (r{{.Note.Revision}})</a>
-				<form method="post" action="{{pinPath .Note.ID}}{{.Filter}}" class="pin-form wide-only" data-filtered="pin">
+				<form method="post" action="{{pinPath .Note.ID}}{{.Filter}}" class="action-form wide-only" data-filtered="pin">
 					<input type="hidden" name="pinned" value="{{not .Note.Pinned}}" />
 					<button type="submit" class="button">{{if .Note.Pinned}}Unpin note{{else}}Pin note{{end}}</button>
+				</form>
+				<form method="post" action="{{autolinkPath .Note.ID}}{{.Filter}}" class="action-form wide-only" data-filtered="autolink">
+					<input type="hidden" name="base_revision" value="{{.Note.Revision}}" />
+					<button type="submit" class="button">Auto-link</button>
 				</form>
 				<a class="button wide-only" href="{{sharePath .Note.ID}}{{.Filter}}" data-filtered="share">Share</a>
 				<a class="button wide-only" href="{{renamePath .Note.ID}}{{.Filter}}" data-filtered="rename" data-shortcut="rename">Rename</a>
@@ -70,9 +75,13 @@ a note, the list otherwise. */}}
 					<summary class="button" aria-label="More actions">⋯</summary>
 					<div class="more-items">
 						<a class="button" href="{{historyPath .Note.ID}}{{.Filter}}" data-filtered="history-more">History (r{{.Note.Revision}})</a>
-						<form method="post" action="{{pinPath .Note.ID}}{{.Filter}}" class="pin-form" data-filtered="pin-more">
+						<form method="post" action="{{pinPath .Note.ID}}{{.Filter}}" class="action-form" data-filtered="pin-more">
 							<input type="hidden" name="pinned" value="{{not .Note.Pinned}}" />
 							<button type="submit" class="button">{{if .Note.Pinned}}Unpin note{{else}}Pin note{{end}}</button>
+						</form>
+						<form method="post" action="{{autolinkPath .Note.ID}}{{.Filter}}" class="action-form" data-filtered="autolink-more">
+							<input type="hidden" name="base_revision" value="{{.Note.Revision}}" />
+							<button type="submit" class="button">Auto-link</button>
 						</form>
 						<a class="button" href="{{sharePath .Note.ID}}{{.Filter}}" data-filtered="share-more">Share</a>
 						<a class="button" href="{{renamePath .Note.ID}}{{.Filter}}" data-filtered="rename-more">Rename</a>
@@ -216,6 +225,13 @@ a note, the list otherwise. */}}
 		</div>
 		{{- end}}
 		{{- else if .Note}}
+		{{- with .Notice}}
+		{{- if .Error}}
+		<p class="editor-error" role="alert">{{.Text}}</p>
+		{{- else}}
+		<p class="note-notice" role="status">{{.Text}}</p>
+		{{- end}}
+		{{- end}}
 		{{- with .Meta}}
 		<p class="note-meta muted">Revision {{.Revision}} ({{.Edits}} edit{{if ne .Edits 1}}s{{end}}) · Updated {{timeTag .Updated}}</p>
 		{{- end}}

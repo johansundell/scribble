@@ -90,6 +90,7 @@ func GetRoutes(handler *handlers.Handler) Routes {
 		Route{Name: "AppShareForm", Method: "GET", Pattern: handlers.NotePrefix + ":id/share", HandlerFunc: handler.AppShareForm, Web: true, UseSession: true},
 		Route{Name: "AppShare", Method: "POST", Pattern: handlers.NotePrefix + ":id/share", HandlerFunc: handler.AppShare, Web: true, UseSession: true},
 		Route{Name: "AppPin", Method: "POST", Pattern: handlers.NotePrefix + ":id/pin", HandlerFunc: handler.AppPin, Web: true, UseSession: true},
+		Route{Name: "AppAutoLink", Method: "POST", Pattern: handlers.NotePrefix + ":id/autolink", HandlerFunc: handler.AppAutoLink, Web: true, UseSession: true},
 		Route{Name: "AppHistory", Method: "GET", Pattern: handlers.NotePrefix + ":id/history", HandlerFunc: handler.AppHistory, Web: true, UseSession: true},
 		Route{Name: "AppRestore", Method: "POST", Pattern: handlers.NotePrefix + ":id/history", HandlerFunc: handler.AppRestore, Web: true, UseSession: true},
 		Route{Name: "AppExport", Method: "GET", Pattern: handlers.ExportPath, HandlerFunc: handler.ExportNotes, Web: true, UseSession: true},

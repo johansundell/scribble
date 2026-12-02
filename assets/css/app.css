@@ -961,6 +961,13 @@ body.web:has(.app-main) {
 	font-weight: 600;
 }
 
+/* What Auto-link did (#239), above the note. */
+.note-notice {
+	margin: 0 0 0.75rem;
+	color: var(--accent);
+	font-weight: 600;
+}
+
 /* The note view's revision line (#110). */
 .note-meta {
 	margin: 0 0 0.75rem;
@@ -1473,9 +1480,9 @@ body.web:has(.app-main) {
 	text-align: center;
 }
 
-/* Pin note and Unpin note are forms (#140); their button sits among the
-   other actions as if it were one of them. */
-.pin-form {
+/* Pin note, Unpin note (#140) and Auto-link (#239) are forms; their
+   button sits among the other actions as if it were one of them. */
+.action-form {
 	display: contents;
 }
 

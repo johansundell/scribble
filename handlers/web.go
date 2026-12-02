@@ -91,6 +91,9 @@ type webPage struct {
 	NoteHTML  template.HTML
 	Backlinks []notes.Note
 	Message   string
+	// Notice is a line above the open note, such as what Auto-link did
+	// (#239).
+	Notice *notice
 	// Edit is the editor, Rename and Delete their forms and Share the
 	// share pane, shown in place of the note.
 	Edit   *noteEditor
@@ -216,6 +219,20 @@ func (h *Handler) AppNote(c *gin.Context) error {
 	if err != nil || n == nil {
 		return err
 	}
+	p.Notice = linkedNotice(c)
+	return h.renderNote(c, http.StatusOK, p, ns, n)
+}
+
+// notice is a line above the open note; Error marks one about a failure.
+type notice struct {
+	Text  string
+	Error bool
+}
+
+// renderNote shows the list and note n, rendered as Markdown, with the
+// notes that link to it.
+func (h *Handler) renderNote(c *gin.Context, status int, p webPage, ns store.NoteStore, n *notes.Note) error {
+	var err error
 	ctx := c.Request.Context()
 	if p.Backlinks, err = ns.NoteBacklinks(ctx, n.ID); err != nil {
 		return noteError(err)
@@ -228,7 +245,7 @@ func (h *Handler) AppNote(c *gin.Context) error {
 		return noteError(err)
 	}
 	p.Title, p.Note, p.Meta = n.Title, n, noteMetaOf(n, versions)
-	return h.renderNotes(c, http.StatusOK, p)
+	return h.renderNotes(c, status, p)
 }
 
 // renderNoteBody renders body as the note view shows it, looking up in ns
@@ -361,6 +378,7 @@ var webFuncs = template.FuncMap{
 	"deletePath":        DeletePath,
 	"sharePath":         SharePath,
 	"pinPath":           PinPath,
+	"autolinkPath":      AutoLinkPath,
 	"historyPath":       HistoryPath,
 	"deleteQuestion":    deleteQuestion,
 	"restoreQuestion":   restoreQuestion,

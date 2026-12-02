@@ -79,6 +79,7 @@ var reasonLabels = map[string]string{
 	"filemaker-conflict": "Sync conflict",
 	"conflict-kept-app":  "Sync conflict",
 	"share-edit":         "Edited via link",
+	"autolink":           "Auto-linked",
 }
 
 // reasonLabel is the badge text for reason.
