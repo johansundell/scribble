@@ -396,8 +396,8 @@ limit stays. Never set it on a server with notes of your own.
   | `Esc` | | Close the shortcuts, or leave the search box |
 - **On a phone** (below 700 px wide) the app shows one screen at a time: the
   list, or the open note with "← Notes" to go back (the search and project
-  filter stay). New and Edit are at the top; History, Pin note, Share, Rename and
-  Delete are under **⋯**. In the editor, Save, Done and Cancel sit in a bar
+  filter stay). New and Edit are at the top; History, Pin note, Auto-link, Share,
+  Rename and Delete are under **⋯**. In the editor, Save, Done and Cancel sit in a bar
   at the bottom, above the on-screen keyboard. The keyboard shortcuts are simply not used on touch
   screens.
 - **Share links:** Share on a note creates a public, read-only link
@@ -435,11 +435,18 @@ limit stays. Never set it on a server with notes of your own.
   history. The desktop app has File → Pin note and the same item on a right
   click in its note list, and `sn pin` / `sn unpin` do it from the command
   line. (#140)
+- **Auto-link:** **Auto-link** on a note (under **⋯** on phones) turns bare
+  mentions of other notes' titles into `[[links]]` (`notes.AutoLink`, as
+  `sn autolink` does) and saves straight away, as a version labelled
+  "Auto-linked"; History is the undo. The page then says "Linked N
+  mention(s)." or "No mentions to link.", and with none nothing is saved.
+  If the note changed since the page was loaded, nothing is linked. Edit
+  links don't get it. (#239)
 - **History:** a note shows its revision and how many changes its history
   keeps ("Revision 4 (3 edits)"), and **History (r4)** opens the note's
   kept versions ([ADR 7](docs/adr/0007-note-history.md)), newest first, each
-  with what changed it: Created, Edited, Renamed, Links updated, Restored or
-  Sync conflict. It opens on the version before the current one, rendered as
+  with what changed it: Created, Edited, Renamed, Links updated, Restored,
+  Auto-linked or Sync conflict. It opens on the version before the current one, rendered as
   Markdown; `?rev=<n>` picks another. **Restore this version** makes it the
   note's text again, as a new revision, after a confirm() (without
   JavaScript it restores straight away), and is refused if the note changed
@@ -715,6 +722,7 @@ librsvg imagemagick`). Older distributions ship ImageMagick 6, which has
       project filter with clickable tags in the GUI
 - [x] Opt-in auto-linking: `sn autolink <title>` turns mentions of
       other notes' titles into `[[links]]` (`notes.AutoLink`)
+- [x] Web: an Auto-link button on the open note (#239)
 - [x] GUI: clickable `[[links]]` (a link to a missing note creates it), a
       "Linked from" backlinks panel, and rename that rewrites incoming links
 - [x] GUI: a local cache synced through `/changes`, with offline edits

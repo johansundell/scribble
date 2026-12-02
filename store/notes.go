@@ -85,6 +85,11 @@ type NoteStore interface {
 	// RestoreVersion makes version rev the note's text again, as a new
 	// revision; baseRev works as in UpdateNote.
 	RestoreVersion(ctx context.Context, id, rev, baseRev int64) (*notes.Note, error)
+	// AutoLinkNote links bare mentions of other notes' titles in note id
+	// (#239) and returns it with how many it linked. A new revision, with
+	// reason autolink, is written only when that is more than 0; baseRev
+	// works as in UpdateNote.
+	AutoLinkNote(ctx context.Context, id, baseRev int64) (*notes.Note, int, error)
 	// DeletedNotes lists deleted notes, most recently deleted first.
 	DeletedNotes(ctx context.Context) ([]notes.DeletedNote, error)
 	// UndeleteNote brings a deleted note back with its last text.
