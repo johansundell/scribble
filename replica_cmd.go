@@ -20,10 +20,6 @@ func runReplica(args []string, s types.AppSettings, stdout, stderr io.Writer) in
 		fmt.Fprintln(stderr, replicaUsage)
 		return 2
 	}
-	if s.Storage != types.StorageSQLite {
-		fmt.Fprintln(stderr, "the replica needs STORAGE=sqlite")
-		return 1
-	}
 	db, err := store.NewSQLite(s.SqlitePath)
 	if err != nil {
 		fmt.Fprintln(stderr, "replica resync:", err)

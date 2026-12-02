@@ -4,8 +4,6 @@ PORT=:8080
 # true serves assets/ and tmpl/ from next to the binary; needs a built binary, not go run
 USE_FILE_SYSTEM=false
 TIMEOUT=15
-# storage backend: sqlite or filemaker
-STORAGE=sqlite
 # optional path to sqlite database file (defaults to <binary dir>/<nameOfService>.db)
 SQLITE_PATH=""
 # opens /totp-setup; also a static API token, deprecated now that apps log
@@ -14,8 +12,8 @@ SQLITE_PATH=""
 AUTH_TOKEN=""
 # web app at /: base32 secret for authenticator app (TOTP) login codes, at
 # least 26 characters: head -c 20 /dev/urandom | base32. Empty turns the web
-# app off. Add it to an app at /totp-setup with AUTH_TOKEN. With
-# STORAGE=sqlite, sn and the desktop app log in with its codes too.
+# app off. Add it to an app at /totp-setup with AUTH_TOKEN. sn and the
+# desktop app log in with its codes too.
 WEB_TOTP_SECRET=""
 # signs the web session cookie; at least 32 characters: openssl rand -base64 33
 SESSION_SECRET=""
@@ -30,15 +28,12 @@ PUBLIC_DEMO=false
 TRUSTED_PROXIES=""
 # false only for local testing over plain HTTP
 COOKIE_SECURE=true
-# FileMaker (STORAGE=filemaker); the log table must exist, see README,
-# unless FMS_CREATE_LOG_TABLE=true lets startup create it (needs schema privileges)
+# FileMaker Server connection of the notes replica (NOTES_REPLICA below)
 FMS_HOST="https://fms.example.com"
 FMS_DATABASE=""
 FMS_USERNAME=""
 FMS_PASSWORD=""
 FMS_TIMEOUT="10s"
-FMS_LOG_TABLE="Logs"
-FMS_CREATE_LOG_TABLE=false
 # optional PEM file with a private CA; FMS_INSECURE_SKIP_VERIFY disables checks
 FMS_CA_FILE=""
 FMS_INSECURE_SKIP_VERIFY=false

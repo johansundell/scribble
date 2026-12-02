@@ -2,7 +2,6 @@ package router_test
 
 import (
 	"bytes"
-	"context"
 	"fmt"
 	"io"
 	"io/fs"
@@ -12,7 +11,6 @@ import (
 	"strings"
 	"testing"
 	"testing/fstest"
-	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/johansundell/scribble/handlers"
@@ -112,7 +110,7 @@ func TestStartupAuthValidation(t *testing.T) {
 	// routes (Pong, GetLogs): there is no static API token (#223).
 	settings := types.AppSettings{}
 
-	mockStore := nopStore{}
+	mockStore := tempStore(t)
 	h := mustNewHandler(t, mockStore, false, fstest.MapFS{}, "test", "dev")
 
 	_, err := router.NewRouter(router.Config{
@@ -156,7 +154,7 @@ func TestAuthMiddleware_FailClosed(t *testing.T) {
 }
 
 func TestGetRoutes(t *testing.T) {
-	mockStore := nopStore{}
+	mockStore := tempStore(t)
 	h := mustNewHandler(t, mockStore, false, fstest.MapFS{}, "test", "dev")
 
 	routes := router.GetRoutes(h)
@@ -331,7 +329,7 @@ func TestStartupLogSinkValidation(t *testing.T) {
 func TestNewRouter_EmbeddedModeNilAssetsReturnsError(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 
-	mockStore := nopStore{}
+	mockStore := tempStore(t)
 	h := mustNewHandler(t, mockStore, false, fstest.MapFS{}, "test", "dev")
 
 	_, err := router.NewRouter(router.Config{
@@ -353,7 +351,7 @@ func TestNewRouter_EmbeddedModeNilAssetsReturnsError(t *testing.T) {
 func TestNewRouter_FileSystemModeNilAssetsSucceeds(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 
-	mockStore := nopStore{}
+	mockStore := tempStore(t)
 	h := mustNewHandler(t, mockStore, false, fstest.MapFS{}, "test", "dev")
 
 	r, err := router.NewRouter(router.Config{
@@ -376,7 +374,7 @@ func TestNewRouter_FileSystemModeNilAssetsSucceeds(t *testing.T) {
 func TestNewRouter_Healthz(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 
-	h := mustNewHandler(t, nopStore{}, false, fstest.MapFS{}, "test", "v1.2.3")
+	h := mustNewHandler(t, tempStore(t), false, fstest.MapFS{}, "test", "v1.2.3")
 	r, err := router.NewRouter(router.Config{
 		Handler: h,
 		LogSink: &recordingSink{},
@@ -580,15 +578,17 @@ func TestAuthMiddleware_Logs401OnInvalidToken(t *testing.T) {
 	}
 }
 
-// nopStore satisfies store.Store for tests that never touch storage.
-type nopStore struct{}
-
-func (nopStore) Ping(context.Context) error { return nil }
-func (nopStore) GetLogs(context.Context, time.Time, time.Time, store.Page) ([]types.UsageLog, error) {
-	return nil, nil
+// tempStore is an empty SQLite store in a temporary directory, for tests
+// that don't care about storage.
+func tempStore(t *testing.T) *store.SQLStore {
+	t.Helper()
+	s, err := store.NewSQLite(filepath.Join(t.TempDir(), "scribble.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { s.Close() })
+	return s
 }
-func (nopStore) LogRequests(context.Context, []types.UsageLog) error { return nil }
-func (nopStore) Close() error                                        { return nil }
 
 // recordingSink collects the entries the logger middleware hands off.
 type recordingSink struct {
@@ -683,7 +683,7 @@ func TestLoggerMiddleware_CapturesWriteString(t *testing.T) {
 	}
 }
 
-func mustNewHandler(t *testing.T, s store.Store, useFileSystem bool, embedded fs.FS, name, version string) *handlers.Handler {
+func mustNewHandler(t *testing.T, s *store.SQLStore, useFileSystem bool, embedded fs.FS, name, version string) *handlers.Handler {
 	t.Helper()
 	h, err := handlers.NewHandler(s, useFileSystem, embedded, name, version)
 	if err != nil {
@@ -699,7 +699,7 @@ func TestNewRouter_Debug(t *testing.T) {
 		t.Helper()
 		tl := &testLogger{}
 		r, err := router.NewRouter(router.Config{
-			Handler: mustNewHandler(t, nopStore{}, false, fstest.MapFS{}, "test", "dev"),
+			Handler: mustNewHandler(t, tempStore(t), false, fstest.MapFS{}, "test", "dev"),
 			LogSink: &recordingSink{},
 			Tokens:  routertest.Token("secret-token"), Settings: types.AppSettings{Debug: debug},
 			Assets: fstest.MapFS{},
@@ -722,7 +722,7 @@ func TestNewRouter_Debug(t *testing.T) {
 		}
 		// Web routes are skipped without an authenticator (WEB_TOTP_SECRET unset).
 		want := 0
-		for _, route := range router.GetRoutes(mustNewHandler(t, nopStore{}, false, fstest.MapFS{}, "test", "dev")) {
+		for _, route := range router.GetRoutes(mustNewHandler(t, tempStore(t), false, fstest.MapFS{}, "test", "dev")) {
 			if !route.Web {
 				want++
 			}

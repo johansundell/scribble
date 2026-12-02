@@ -43,7 +43,7 @@ These endpoints require `Authorization: Bearer <token>` with an OAuth2 access to
 
 ### Request logging
 
-`GET /ping/:argument` and `POST /pong` are logged to the storage backend: method, endpoint (including query strings), status, error, and the full request and response bodies. **Warning:** Because the full endpoint with query strings is logged, avoid passing sensitive data (like tokens) in URL parameters to prevent them from being stored in the database. Bodies over **1 MiB** on these routes are rejected with **413** and not logged. In `GET /logs`, a body that is valid JSON appears as JSON; any other body (plain text or truncated data) appears as a JSON string, and an empty body as `{}`. For requests that end in an error, the response body is written after logging, so the entry has `"response": null` with the status and error message in their own fields.
+`GET /ping/:argument` and `POST /pong` are logged to the SQLite database: method, endpoint (including query strings), status, error, and the full request and response bodies. **Warning:** Because the full endpoint with query strings is logged, avoid passing sensitive data (like tokens) in URL parameters to prevent them from being stored in the database. Bodies over **1 MiB** on these routes are rejected with **413** and not logged. In `GET /logs`, a body that is valid JSON appears as JSON; any other body (plain text or truncated data) appears as a JSON string, and an empty body as `{}`. For requests that end in an error, the response body is written after logging, so the entry has `"response": null` with the status and error message in their own fields.
 
 Entries are written in the background (see Features), so logging never slows a request, but entries **can be lost**: when more than 1,000 are waiting (a slow or unreachable database), new ones are dropped; a batch that keeps failing is dropped after about 60 seconds of retries; and at shutdown, entries not written within 5 seconds are dropped. Each of these is logged as a warning or error with the number of entries.
 
@@ -77,7 +77,7 @@ The application can be installed as a system service.
 
 - **Web Server**: Built with [Gin](https://github.com/gin-gonic/gin) for high performance.
 - **Service Management**: Can be installed and managed as a system service (Windows Service, Systemd, etc.) using [kardianos/service](https://github.com/kardianos/service).
-- **Database Support**: Request logs in SQLite or FileMaker (see [FileMaker storage](#filemaker-storage)).
+- **Database Support**: Notes, request logs and API login tokens in SQLite, with an optional FileMaker replica of the notes (see [FileMaker replica of the notes](#filemaker-replica-of-the-notes)).
 - **Authentication**: OAuth2 access tokens, issued for authenticator codes, for protected routes.
 - **Docker Ready**: Includes `Dockerfile` and `docker-compose.yml` for easy containerization.
 - **Asset Management**: Supports embedding assets or serving from the file system.
@@ -179,8 +179,7 @@ The application is configured via environment variables. You can set these in a 
 | `PORT` | string | `:8080` | The port the server listens on. |
 | `USE_FILE_SYSTEM` | bool | `false` | If true, serves assets and templates from the `assets` and `tmpl` folders next to the binary (edit them without rebuilding). If false, uses the embedded copies. Doesn't work with `go run .` (see [Running Locally](#running-locally)). |
 | `TIMEOUT` | int | `15` | Request timeout in seconds. |
-| `STORAGE` | string | `sqlite` | Storage backend: `sqlite` or `filemaker` (`mysql` was removed in v2.7.0). Since v4.0.0 the server needs `sqlite`, because the API's OAuth tokens are kept in SQLite: with `filemaker` it refuses to start (#223). |
-| `SQLITE_PATH` | string | `<binary dir>/<nameOfService>.db` | Path to SQLite database file (`STORAGE=sqlite`). Set it when using `go run .`, whose binary dir is temporary. |
+| `SQLITE_PATH` | string | `<binary dir>/<nameOfService>.db` | Path to the SQLite database file. Set it when using `go run .`, whose binary dir is temporary. |
 | `BACKUP_DIR` | string | `backups` beside the database | Where `scribble-server backup` stores its `scribble_<timestamp>.db.gz` archives. The `-dir` flag overrides it. |
 | `RETENTION_DAYS` | int | `7` | After each backup, `scribble-server backup` deletes archives older than this many days. The newest archive is always kept, however old. The `-retention-days` flag overrides it. |
 | `SETUP_TOKEN` | string | random per start | Opens `/totp-setup`. It is not an API login. When unset, a temporary token is generated and logged (see [Setup token](#setup-token)). |
@@ -193,54 +192,25 @@ The application is configured via environment variables. You can set these in a 
 | `PUBLIC_DEMO` | bool | `false` | Only for a public demo (#175): the login screen shows the authenticator secret, as a QR code, a link and text, with store badges for two authenticator apps (#231), so visitors need no `SETUP_TOKEN`, and wrong codes never lock web login for everyone or raise the Login Alert. The per-address limit stays. |
 | `TRUSTED_PROXIES` | string | none | Comma-separated IPs or CIDRs whose `X-Forwarded-For` is believed, for example `127.0.0.1` for nginx on the same host. With none, the client address is the TCP peer. It keys the web app's per-address limit on wrong codes. |
 | `COOKIE_SECURE` | bool | `true` | Marks the session cookie `Secure` (HTTPS only). Set `false` only for local testing over plain HTTP. |
-| `FMS_HOST` | string | - | FileMaker Server URL; must start with `https://` (required when `STORAGE=filemaker`, as are `FMS_DATABASE`, `FMS_USERNAME` and `FMS_PASSWORD`). |
+| `FMS_HOST` | string | - | FileMaker Server URL of the notes replica; must start with `https://` (required when `NOTES_REPLICA=filemaker`, as are `FMS_DATABASE`, `FMS_USERNAME` and `FMS_PASSWORD`). |
 | `FMS_DATABASE` | string | - | FileMaker file (database) name. |
 | `FMS_USERNAME` | string | - | FileMaker account with the `fmodata` extended privilege. |
 | `FMS_PASSWORD` | string | - | Password for that account. |
-| `FMS_TIMEOUT` | duration | `10s` | Timeout for each FileMaker request, and for the startup check. |
-| `FMS_LOG_TABLE` | string | `Logs` | FileMaker table for request logs. |
-| `FMS_CREATE_LOG_TABLE` | bool | `false` | Create `FMS_LOG_TABLE` at startup when it doesn't exist (see [FileMaker storage](#filemaker-storage)). The account then needs schema privileges. |
+| `FMS_TIMEOUT` | duration | `10s` | Timeout for each FileMaker request. |
 | `FMS_CA_FILE` | string | - | PEM file with extra CA certificates to trust, for a server with a private CA. |
 | `FMS_INSECURE_SKIP_VERIFY` | bool | `false` | Skip certificate verification. Logs a warning on every start; prefer `FMS_CA_FILE`. |
-| `NOTES_REPLICA` | string | empty | `filemaker` turns on the FileMaker replica of the notes (see [FileMaker replica of the notes](#filemaker-replica-of-the-notes)). Empty means no replica. Needs `STORAGE=sqlite` and the `FMS_HOST`, `FMS_DATABASE`, `FMS_USERNAME` and `FMS_PASSWORD` settings. |
+| `NOTES_REPLICA` | string | empty | `filemaker` turns on the FileMaker replica of the notes (see [FileMaker replica of the notes](#filemaker-replica-of-the-notes)). Empty means no replica. Needs the `FMS_HOST`, `FMS_DATABASE`, `FMS_USERNAME` and `FMS_PASSWORD` settings. |
 | `FMS_NOTES_TABLE` | string | `Notes` | The replica of the notes. |
 | `FMS_PENDING_TABLE` | string | `PendingEdits` | Edits made in FileMaker, waiting for the sync. |
 | `FMS_INFO_TABLE` | string | `ScribbleInfo` | One record holding the schema version. |
 | `FMS_CREATE_REPLICA_TABLES` | bool | `false` | Let the sync create the replica tables that don't exist, and the `ScribbleInfo` record in a table it created ([ADR 14](adr/0014-service-may-create-the-filemaker-replica-tables.md)). The account then needs schema privileges. A failed create turns the replica off. |
 | `NOTES_REPLICA_INTERVAL` | duration | `30s` | How often the sync runs. It also runs about 2 seconds after any note write. |
 
-## FileMaker storage
-
-**Since v4.0.0 the server does not start with `STORAGE=filemaker`.** The API logs in with OAuth tokens, which are kept in SQLite, so startup fails with an error that asks for `WEB_TOTP_SECRET` and `STORAGE=sqlite` (#223, [ADR 17](adr/0017-no-static-api-token.md)). To keep the notes in FileMaker, use `STORAGE=sqlite` with the [FileMaker replica of the notes](#filemaker-replica-of-the-notes). The rest of this section describes how FileMaker storage works.
-
-With `STORAGE=filemaker`, request logs are written to a FileMaker table through the FileMaker OData API. A FileMaker developer sets up the table once, and at startup the service checks that it can read the table and every field. A missing table or field, a wrong password or an unreachable server stops startup with FileMaker's error.
-
-**Creating the table.** With `FMS_CREATE_LOG_TABLE=true`, startup creates the table when FileMaker says it doesn't exist, logs a warning that it did, and checks it again ([ADR 12](adr/0012-service-may-create-the-filemaker-log-table.md)). The account needs schema privileges for that. Any other error still stops startup, and an existing table is never changed. OData can't create an auto-enter serial, so in a created table `ID` stays empty until a developer makes it one; the field types are the ones below, without the indexing settings.
-
-Create the table (default name `Logs`, see `FMS_LOG_TABLE`) with these fields:
-
-| Field | Type | Notes |
-|-------|------|-------|
-| `ID` | Number | Auto-enter serial number, unique. Returned as `id` by `GET /logs`. |
-| `Status` | Number | |
-| `Method` | Text | |
-| `Error` | Text | |
-| `Endpoint` | Text | |
-| `CreatedAt` | Timestamp | Stored in **UTC** without a time zone. Add a calculation field if people browsing the file want local time. |
-| `Request` | Text | Turn indexing off (bodies up to 1 MiB). |
-| `Response` | Text | Turn indexing off. |
-
-The account needs the `fmodata` extended privilege and create and view access to the table.
-
-**Connection.** `FMS_HOST` must use `https://`, because the account's password is sent with every request. Certificates are verified; for a server with a private CA, point `FMS_CA_FILE` at the CA's PEM file. `FMS_INSECURE_SKIP_VERIFY=true` turns verification off and logs a warning on every start.
-
-**Writes.** Log entries are sent in batches as one OData `$batch` request each, asking FileMaker not to send the records back (`Prefer: return=minimal`) to save the server's data-transfer allowance. A rejected batch (a 4xx response, for example a changed field) is dropped and logged at once; network errors and 5xx responses are retried.
-
-**Testing against a real server.** `go test -tags filemaker ./store` runs an integration test when `FMS_TEST_HOST`, `FMS_TEST_DATABASE`, `FMS_TEST_USERNAME` and `FMS_TEST_PASSWORD` (and optionally `FMS_TEST_CA_FILE`) are set. It uses its own variables so it never touches a service's database, and creates and deletes temporary `LogsTest_<timestamp>` and `LogsCreate_<timestamp>` tables; the account needs schema privileges for that.
-
 ## FileMaker replica of the notes
 
-With `NOTES_REPLICA=filemaker`, a background sync keeps a copy of the notes in FileMaker, both ways (#66, [ADR 10](adr/0010-sqlite-master-filemaker-replica.md)). SQLite stays the master, so `STORAGE` must be `sqlite`; request logs are unaffected. The replica uses the same `FMS_*` connection settings as FileMaker storage.
+With `NOTES_REPLICA=filemaker`, a background sync keeps a copy of the notes in FileMaker, both ways (#66, [ADR 10](adr/0010-sqlite-master-filemaker-replica.md)). SQLite stays the master; request logs stay in SQLite. The replica connects with the `FMS_*` settings.
+
+**Connection.** `FMS_HOST` must use `https://`, because the account's password is sent with every request. Certificates are verified; for a server with a private CA, point `FMS_CA_FILE` at the CA's PEM file. `FMS_INSECURE_SKIP_VERIFY=true` turns verification off and logs a warning on every start.
 
 The tables, their fields and the account's privileges are in [docs/filemaker/notes.md](filemaker/notes.md). A FileMaker developer sets them up once; the service never creates them. A missing or wrong setup logs an error and turns the replica off, and the server still starts.
 

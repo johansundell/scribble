@@ -196,8 +196,7 @@ text, like the rest of the service.
 API level (`"api"`), the database schema version (`"schema"`, the number of
 migrations the database has run) and the storage status, as JSON when the
 request sends `Accept: application/json`, and answers **503** when the
-storage does not respond. Only SQLite has a schema version; with FileMaker
-the `"schema"` key is left out.
+storage does not respond.
 
 ### API level and old clients
 
@@ -268,11 +267,9 @@ The web app adds these, which are 404 while it is off (#201, see
 | POST | `/app/images` | the web app's upload, with its session: `multipart/form-data` with the image as `file`; returns `{"url": "/images/<sha256>.<ext>"}`. **415** if it isn't PNG, JPEG, GIF or WebP, **413** over 10 MB, each with `{"error": "…"}` |
 | POST | `/e/<token>/images` | the same through an edit link, with no session; **404** once the link is revoked or expired |
 
-The server needs `STORAGE=sqlite` (the default). Since v4.0.0 it refuses
-to start with `STORAGE=filemaker`, because API login keeps its OAuth tokens
-in SQLite ([ADR 17](docs/adr/0017-no-static-api-token.md)). To keep the
-notes in FileMaker too, use the [FileMaker replica](#filemaker-replica),
-which runs with `STORAGE=sqlite`.
+The server keeps the notes, request logs and API login tokens in SQLite. To
+keep the notes in FileMaker too, use the
+[FileMaker replica](#filemaker-replica).
 
 ## Web app
 
@@ -596,7 +593,7 @@ The server can keep a copy of the notes in a FileMaker file, so people can brows
 - It **pulls** edits made in FileMaker from the `PendingEdits` table and applies them as normal saves, with history.
 - **If a note changed in both places, the app wins.** The FileMaker text is kept in the note's history, so it can be restored, and the `PendingEdits` row says why the edit wasn't applied.
 
-Turn it on with `NOTES_REPLICA=filemaker`, `STORAGE=sqlite` and the `FMS_HOST`, `FMS_DATABASE`, `FMS_USERNAME` and `FMS_PASSWORD` settings. `FMS_NOTES_TABLE`, `FMS_PENDING_TABLE`, `FMS_INFO_TABLE` and `NOTES_REPLICA_INTERVAL` change the defaults ([settings](docs/service-template.md#configuration)). A FileMaker developer creates the tables once from [docs/filemaker/notes.md](docs/filemaker/notes.md), or `FMS_CREATE_REPLICA_TABLES=true` lets the sync create the missing ones, if the account has schema privileges ([ADR 14](docs/adr/0014-service-may-create-the-filemaker-replica-tables.md)); a developer still has to make `PendingEdits::ID` an auto-enter serial before edits made in FileMaker are applied. If the setup is missing or wrong, the server logs an error and runs without the replica. `/healthz` shows the replica's state, and `scribble-server replica resync` pushes every note again after the FileMaker file was replaced.
+Turn it on with `NOTES_REPLICA=filemaker` and the `FMS_HOST`, `FMS_DATABASE`, `FMS_USERNAME` and `FMS_PASSWORD` settings. `FMS_NOTES_TABLE`, `FMS_PENDING_TABLE`, `FMS_INFO_TABLE` and `NOTES_REPLICA_INTERVAL` change the defaults ([settings](docs/service-template.md#configuration)). A FileMaker developer creates the tables once from [docs/filemaker/notes.md](docs/filemaker/notes.md), or `FMS_CREATE_REPLICA_TABLES=true` lets the sync create the missing ones, if the account has schema privileges ([ADR 14](docs/adr/0014-service-may-create-the-filemaker-replica-tables.md)); a developer still has to make `PendingEdits::ID` an auto-enter serial before edits made in FileMaker are applied. If the setup is missing or wrong, the server logs an error and runs without the replica. `/healthz` shows the replica's state, and `scribble-server replica resync` pushes every note again after the FileMaker file was replaced.
 
 To browse and edit the notes inside FileMaker, add the layouts, scripts and privilege set from [docs/filemaker/editing.md](docs/filemaker/editing.md) (#67). Edits made there go to `PendingEdits`, never straight to `Notes`, and show up in the apps after the next sync.
 
@@ -647,12 +644,12 @@ v4.0.0 removes the static API token (#223,
   Only OAuth2 access tokens work, and only as `Authorization: Bearer
   <token>`; the bare `Authorization: <token>` form is gone.
 - The server refuses to start without `WEB_TOTP_SECRET` (and
-  `SESSION_SECRET`), or with `STORAGE=filemaker`.
+  `SESSION_SECRET`).
 
 What to do:
 
 1. On the server, set `WEB_TOTP_SECRET` and `SESSION_SECRET` (see
-   [Web app](#web-app)) and keep `STORAGE=sqlite`.
+   [Web app](#web-app)).
 2. Rename `AUTH_TOKEN` to `SETUP_TOKEN`. It now only opens `/totp-setup`.
    The old name still works, with a warning in the log.
 3. Log in every client again with a code from the authenticator app:

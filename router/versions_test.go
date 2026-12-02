@@ -148,23 +148,3 @@ func TestNoteHistoryAPI(t *testing.T) {
 		t.Errorf("history endpoints must not be request-logged, got %+v", sink.entries)
 	}
 }
-
-// TestNoteHistoryAPIWithoutNotes: backends without notes answer 501.
-func TestNoteHistoryAPIWithoutNotes(t *testing.T) {
-	r := newLevelRouter(t, 0, 0, &testLogger{})
-	for _, tc := range []struct{ method, path string }{
-		{"GET", "/notes/1/versions"},
-		{"GET", "/notes/1/versions/1"},
-		{"POST", "/notes/1/versions/1/restore"},
-		{"GET", "/notes/deleted"},
-		{"POST", "/notes/1/undelete"},
-	} {
-		w := httptest.NewRecorder()
-		req := httptest.NewRequest(tc.method, tc.path, nil)
-		req.Header.Set("Authorization", "Bearer tok")
-		r.ServeHTTP(w, req)
-		if w.Code != http.StatusNotImplemented {
-			t.Errorf("%s %s: status %d, want 501", tc.method, tc.path, w.Code)
-		}
-	}
-}

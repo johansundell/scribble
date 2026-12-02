@@ -10,19 +10,6 @@ import (
 	"github.com/johansundell/scribble/types"
 )
 
-// Store is the storage contract handlers and middleware depend on. Each
-// backend owns its connection; the caller must Close it.
-type Store interface {
-	Ping(ctx context.Context) error
-	// GetLogs returns the entries with from <= CreatedAt < to, oldest first
-	// (by CreatedAt, then ID), limited to page.
-	GetLogs(ctx context.Context, from, to time.Time, page Page) ([]types.UsageLog, error)
-	// LogRequests persists a batch of entries, all or nothing where the
-	// backend supports it. Wrap errors that retrying cannot fix with Permanent.
-	LogRequests(ctx context.Context, entries []types.UsageLog) error
-	Close() error
-}
-
 // Page selects a slice of an ordered result: skip Offset entries, then return
 // at most Limit. A Limit of 0 or less means no limit.
 type Page struct {
@@ -50,7 +37,8 @@ func IsPermanent(err error) bool {
 	return errors.As(err, &p)
 }
 
-// SQLStore keeps request logs and notes in a SQLite database.
+// SQLStore keeps request logs, notes, images and OAuth tokens in a SQLite
+// database. The caller must Close it.
 type SQLStore struct {
 	db *sql.DB
 	// schema is the schema version once migrated.
@@ -59,29 +47,15 @@ type SQLStore struct {
 	databaseID string
 }
 
-// SchemaVersioner is a store with a schema version: how many migrations its
-// database has run. Only SQLite has one.
-type SchemaVersioner interface {
-	// SchemaVersion returns the version read at open, and false when the
-	// store has none.
-	SchemaVersion() (int, bool)
-}
-
-// SchemaVersion returns the SQLite schema version read at open.
+// SchemaVersion returns the schema version read at open: how many
+// migrations the database has run. It is false when there is none.
 func (s *SQLStore) SchemaVersion() (int, bool) {
 	return s.schema, s.schema > 0
 }
 
-// DatabaseIdentifier is a store whose database has an ID, made when it was
-// created, that sync clients use to tell a replaced database from the one
-// they copied (#167, ADR 2). Only SQLite, which holds the notes, has one.
-type DatabaseIdentifier interface {
-	// DatabaseID returns the ID read at open, and false when the store
-	// has none.
-	DatabaseID() (string, bool)
-}
-
-// DatabaseID returns the SQLite database's ID.
+// DatabaseID returns the database's ID, made when it was created, that sync
+// clients use to tell a replaced database from the one they copied (#167,
+// ADR 2). It is false when there is none.
 func (s *SQLStore) DatabaseID() (string, bool) {
 	return s.databaseID, s.databaseID != ""
 }
@@ -94,7 +68,7 @@ func (s *SQLStore) Close() error {
 	return s.db.Close()
 }
 
-// LogRequests writes the batch in one transaction.
+// LogRequests writes the batch in one transaction: all or nothing.
 func (s *SQLStore) LogRequests(ctx context.Context, entries []types.UsageLog) error {
 	if len(entries) == 0 {
 		return nil
@@ -119,6 +93,8 @@ func (s *SQLStore) LogRequests(ctx context.Context, entries []types.UsageLog) er
 	return tx.Commit()
 }
 
+// GetLogs returns the entries with from <= CreatedAt < to, oldest first (by
+// CreatedAt, then ID), limited to page.
 func (s *SQLStore) GetLogs(ctx context.Context, from, to time.Time, page Page) ([]types.UsageLog, error) {
 	query := `SELECT id, status, method, error, endpoint, created_at, response, request FROM request_logs WHERE created_at >= ? AND created_at < ? ORDER BY created_at, id`
 	args := []any{timeArg(from), timeArg(to)}

@@ -31,14 +31,14 @@ func replicaSettings(t *testing.T) {
 	t.Helper()
 	orig := settings
 	t.Cleanup(func() { settings = orig })
-	settings = types.AppSettings{Storage: types.StorageSQLite,
+	settings = types.AppSettings{
 		Replica: types.ReplicaSettings{Mode: types.ReplicaFileMaker, NotesTable: "Notes", PendingTable: "PendingEdits", InfoTable: "ScribbleInfo", Interval: time.Hour}}
 }
 
 func TestStartReplica_OffWhenNotConfigured(t *testing.T) {
 	orig := settings
 	defer func() { settings = orig }()
-	settings = types.AppSettings{Storage: types.StorageSQLite}
+	settings = types.AppSettings{}
 	syncer, stop := startReplica(nil)
 	stop()
 	if syncer != nil {
@@ -114,7 +114,7 @@ func TestRunReplicaResync(t *testing.T) {
 	db.ApplyPendingEdit(context.Background(), store.PendingEdit{ID: 41, Kind: store.PendingCreate, Body: "From FileMaker"})
 	db.Close()
 
-	s := types.AppSettings{Storage: types.StorageSQLite, SqlitePath: path}
+	s := types.AppSettings{SqlitePath: path}
 	var out, errOut strings.Builder
 	if code := runReplica([]string{"resync"}, s, &out, &errOut); code != 0 {
 		t.Fatalf("exit %d: %s", code, errOut.String())
@@ -132,8 +132,5 @@ func TestRunReplicaResync(t *testing.T) {
 		if code := runReplica(args, s, &out, &errOut); code != 2 {
 			t.Errorf("replica %q: exit %d, want 2", args, code)
 		}
-	}
-	if code := runReplica([]string{"resync"}, types.AppSettings{Storage: types.StorageFileMaker}, &out, &errOut); code != 1 {
-		t.Errorf("resync with STORAGE=filemaker: exit %d, want 1", code)
 	}
 }

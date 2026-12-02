@@ -19,7 +19,7 @@ type OAuthToken struct {
 }
 
 // OAuthTokenStore keeps OAuth2 tokens, so API clients stay logged in when
-// the server restarts. Only SQLite has one.
+// the server restarts. SQLStore implements it.
 type OAuthTokenStore interface {
 	// SaveOAuthToken stores t, replacing a token with the same access
 	// token, and drops the tokens that have expired.

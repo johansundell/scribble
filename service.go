@@ -40,25 +40,9 @@ func newProgram() *program {
 }
 
 // injectable constructors so tests can mock storage initialization and listening
-var newSQLiteStore = func(path string) (store.Store, error) {
-	s, err := store.NewSQLite(path)
-	if err != nil {
-		return nil, err
-	}
-	return s, nil
-}
-var newFileMakerStore = func(ctx context.Context, cfg types.FileMakerSettings) (store.Store, error) {
-	s, err := store.NewFileMaker(ctx, cfg)
-	if err != nil {
-		return nil, err
-	}
-	if s.CreatedLogTable() {
-		logWarning("FMS_CREATE_LOG_TABLE: created FileMaker log table %s in %s", cfg.LogTable, cfg.Database)
-	}
-	return s, nil
-}
+var newSQLiteStore = store.NewSQLite
 var newReplicaClient = func(cfg types.FileMakerSettings) (replica.Client, error) {
-	c, err := store.NewFileMakerClient(cfg)
+	c, err := replica.NewFileMakerClient(cfg)
 	if err != nil {
 		return nil, err
 	}
@@ -97,15 +81,15 @@ func (p *program) startWorker() error {
 func (p *program) run(startup chan<- error) error {
 	logInfo("I'm running %v, with version %v.", service.Platform(), Version)
 
-	st, pingTimeout, err := openStore()
+	st, err := newSQLiteStore(settings.SqlitePath)
 	if err != nil {
-		logError("failed to initialize %s storage: %v", settings.Storage, err)
+		logError("failed to initialize SQLite storage: %v", err)
 		startup <- err
 		return err
 	}
 	defer st.Close()
 
-	pingCtx, cancelPing := context.WithTimeout(context.Background(), pingTimeout)
+	pingCtx, cancelPing := context.WithTimeout(context.Background(), 5*time.Second)
 	err = st.Ping(pingCtx)
 	cancelPing()
 	if err != nil {
@@ -228,44 +212,13 @@ func (p *program) run(startup chan<- error) error {
 	return nil
 }
 
-func wrapStore[T store.Store](s T, err error) (store.Store, error) {
-	if err != nil {
-		return nil, err
-	}
-	return s, nil
-}
-
-// storeOpeners opens each STORAGE backend. Keep it in step with
-// types.StorageBackends (TestStoreOpenersMatchStorageBackends).
-var storeOpeners = map[string]func() (store.Store, time.Duration, error){
-	types.StorageSQLite: func() (store.Store, time.Duration, error) {
-		s, err := newSQLiteStore(settings.SqlitePath)
-		return s, 5 * time.Second, err
-	},
-	types.StorageFileMaker: func() (store.Store, time.Duration, error) {
-		fm := settings.FileMaker
-		if fm.InsecureSkipVerify {
-			logWarning("FMS_INSECURE_SKIP_VERIFY is set: the FileMaker Server certificate is NOT verified, so credentials can be intercepted. Use FMS_CA_FILE instead.")
-		}
-		ctx, cancel := context.WithTimeout(context.Background(), fm.Timeout)
-		defer cancel()
-		s, err := newFileMakerStore(ctx, fm)
-		return s, fm.Timeout, err
-	},
-}
-
 // startReplica starts the FileMaker replica's sync (#66, ADR 10) when
 // NOTES_REPLICA is set, and returns it with a func that stops it. It never
 // fails startup: SQLite is the master, so a broken FileMaker setup only
 // turns the replica off, which /healthz shows.
-func startReplica(st store.Store) (*replica.Syncer, func()) {
+func startReplica(db replica.Store) (*replica.Syncer, func()) {
 	r := settings.Replica
 	if !r.Enabled() {
-		return nil, func() {}
-	}
-	db, ok := st.(replica.Store)
-	if !ok { // Validate requires STORAGE=sqlite
-		logError("NOTES_REPLICA=filemaker needs STORAGE=sqlite; the replica is off")
 		return nil, func() {}
 	}
 	if settings.FileMaker.InsecureSkipVerify {
@@ -293,15 +246,6 @@ func startReplica(st store.Store) (*replica.Syncer, func()) {
 		cancel()
 		<-done
 	}
-}
-
-// openStore opens the storage backend chosen with STORAGE.
-func openStore() (store.Store, time.Duration, error) {
-	open, ok := storeOpeners[settings.Storage]
-	if !ok {
-		return nil, 0, fmt.Errorf("unsupported STORAGE %q", settings.Storage)
-	}
-	return open()
 }
 
 // Stop waits for graceful shutdown to finish: once it returns,
@@ -351,17 +295,12 @@ func webHandlerOptions(w types.WebSettings, a *auth.Authenticator) []handlers.Op
 }
 
 // newAPIOAuth sets up OAuth2 login for API clients (#184, ADR 14), with
-// webAuth checking the codes and the tokens kept in st. It is the only API
-// login (#223, ADR 17), so it fails when the web app is off (no
-// WEB_TOTP_SECRET to check codes with) or st cannot keep tokens (only
-// SQLite can).
-func newAPIOAuth(webAuth *auth.Authenticator, st store.Store) (*oauth.Server, error) {
+// webAuth checking the codes and tokens keeping the tokens. It is the only
+// API login (#223, ADR 17), so it fails when the web app is off (no
+// WEB_TOTP_SECRET to check codes with).
+func newAPIOAuth(webAuth *auth.Authenticator, tokens store.OAuthTokenStore) (*oauth.Server, error) {
 	if webAuth == nil {
 		return nil, errors.New("the API needs OAuth login (sn login), which checks authenticator codes: set WEB_TOTP_SECRET (AUTH_TOKEN is no API login since v4.0.0)")
-	}
-	tokens, ok := st.(store.OAuthTokenStore)
-	if !ok {
-		return nil, fmt.Errorf("the API needs OAuth login (sn login), which keeps its tokens in SQLite: set STORAGE=sqlite (STORAGE=%s cannot keep them)", settings.Storage)
 	}
 	return oauth.New(oauth.Config{Auth: webAuth, Tokens: tokens})
 }

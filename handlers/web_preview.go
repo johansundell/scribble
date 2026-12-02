@@ -16,10 +16,7 @@ func (h *Handler) AppPreview(c *gin.Context) error {
 	if h.auth == nil {
 		return httperror.ReturnWithHTTPStatus(errWebNotConfigured, http.StatusInternalServerError)
 	}
-	ns, err := h.noteStore()
-	if err != nil {
-		return err
-	}
+	ns := h.store
 	body, err := formBody(c)
 	if err != nil {
 		return err

@@ -5,7 +5,6 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/johansundell/scribble/httperror"
-	"github.com/johansundell/scribble/store"
 )
 
 // APILevelKey is the gin context key the router stores its API level under,
@@ -32,12 +31,10 @@ func (h *Handler) HealthCheck(c *gin.Context) error {
 	if level, ok := c.Get(APILevelKey); ok {
 		data["api"] = level
 	}
-	if sv, ok := h.store.(store.SchemaVersioner); ok {
-		if v, ok := sv.SchemaVersion(); ok {
-			data["schema"] = v
-		}
+	if v, ok := h.store.SchemaVersion(); ok {
+		data["schema"] = v
 	}
-	if id := databaseID(h.store); id != "" {
+	if id, ok := h.store.DatabaseID(); ok {
 		data["database_id"] = id
 	}
 	// The replica can't make the service unhealthy: SQLite is the master.
@@ -64,15 +61,6 @@ func (h *Handler) HealthCheck(c *gin.Context) error {
 		return httperror.ReturnWithHTTPStatus(err, http.StatusInternalServerError)
 	}
 	return nil
-}
-
-// databaseID is s's database ID, or "" when it has none (#167).
-func databaseID(s any) string {
-	if di, ok := s.(store.DatabaseIdentifier); ok {
-		id, _ := di.DatabaseID()
-		return id
-	}
-	return ""
 }
 
 // RootToHealth sends the root to the health check. The router uses it only

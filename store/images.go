@@ -12,7 +12,7 @@ import (
 // ErrImageNotFound is returned for an image ID the store doesn't have.
 var ErrImageNotFound = errors.New("image not found")
 
-// ImageStore keeps the images notes show (#201, ADR 16). Only SQLStore
+// ImageStore keeps the images notes show (#201, ADR 16). SQLStore
 // implements it.
 type ImageStore interface {
 	// PutImage stores img, which images.Prepare made. An image that is

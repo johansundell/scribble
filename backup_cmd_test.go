@@ -107,29 +107,6 @@ func TestRetentionPeriod(t *testing.T) {
 	}
 }
 
-func TestRunBackupStorageNonSQLite(t *testing.T) {
-	for _, storage := range []string{types.StorageFileMaker, "postgres"} {
-		t.Run(storage, func(t *testing.T) {
-			var stdout, stderr strings.Builder
-			s := types.AppSettings{
-				Storage:    storage,
-				SqlitePath: "/some/path.db",
-			}
-			code := runBackup(nil, s, &stdout, &stderr)
-			if code != 1 {
-				t.Errorf("runBackup exit %d, want 1", code)
-			}
-			if stdout.Len() != 0 {
-				t.Errorf("stdout should be empty, got %q", stdout.String())
-			}
-			want := "backup only supports STORAGE=sqlite"
-			if !strings.Contains(stderr.String(), want) {
-				t.Errorf("stderr = %q, want it to contain %q", stderr.String(), want)
-			}
-		})
-	}
-}
-
 func TestRunBackupBadRetentionStillBacksUp(t *testing.T) {
 	for _, tt := range []struct {
 		name string
@@ -164,7 +141,6 @@ func testBadRetentionStillBacksUp(t *testing.T, args []string) {
 	// BackupRetentionDays 0 is what an invalid RETENTION_DAYS loads as; with
 	// a retention flag, the flag decides.
 	settings := types.AppSettings{
-		Storage:    types.StorageSQLite,
 		SqlitePath: dbPath,
 	}
 	if code := runBackup(args, settings, &stdout, &stderr); code != 1 {
@@ -206,7 +182,6 @@ func TestRunBackupPrunes(t *testing.T) {
 
 	var stdout, stderr strings.Builder
 	settings := types.AppSettings{
-		Storage:             types.StorageSQLite,
 		SqlitePath:          dbPath,
 		BackupRetentionDays: 7,
 	}
@@ -236,7 +211,6 @@ func TestRunBackupCommand(t *testing.T) {
 
 	var stdout, stderr strings.Builder
 	settings := types.AppSettings{
-		Storage:             types.StorageSQLite,
 		SqlitePath:          dbPath,
 		BackupDir:           backups,
 		BackupRetentionDays: 7,
@@ -266,7 +240,6 @@ func TestRunBackupCommandFails(t *testing.T) {
 	}
 	var stdout, stderr strings.Builder
 	settings := types.AppSettings{
-		Storage:             types.StorageSQLite,
 		SqlitePath:          missing,
 		BackupDir:           backups,
 		BackupRetentionDays: 7,
@@ -350,7 +323,6 @@ func TestRunBackupCronSnippet(t *testing.T) {
 		var stdout, stderr strings.Builder
 		args := []string{"-dir", dir, flagName, "-retention-days", "14"}
 		settings := types.AppSettings{
-			Storage:             types.StorageSQLite,
 			SqlitePath:          filepath.Join(dir, "missing.db"),
 			BackupRetentionDays: 7,
 		}

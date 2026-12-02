@@ -180,41 +180,9 @@ func TestLoadSettings_SqlitePath(t *testing.T) {
 	})
 }
 
-func TestLoadSettings_Storage(t *testing.T) {
-	loadWith := func(t *testing.T, content string) string {
-		defer unsetEnv("STORAGE")()
-		tmpEnv, err := os.CreateTemp("", ".env.*")
-		if err != nil {
-			t.Fatalf("Failed to create temp env file: %v", err)
-		}
-		defer os.Remove(tmpEnv.Name())
-		if _, err := tmpEnv.WriteString(content); err != nil {
-			t.Fatalf("Failed to write to temp env file: %v", err)
-		}
-		tmpEnv.Close()
-
-		loadSettings(tmpEnv.Name())
-		return settings.Storage
-	}
-	defer loadSettings()
-
-	if got := loadWith(t, "PORT=:9999\n"); got != types.StorageSQLite {
-		t.Errorf("expected default storage %q, got %q", types.StorageSQLite, got)
-	}
-	if got := loadWith(t, "STORAGE= FileMaker \n"); got != types.StorageFileMaker {
-		t.Errorf("expected STORAGE to be trimmed and lower-cased to %q, got %q", types.StorageFileMaker, got)
-	}
-	if got := loadWith(t, "STORAGE=postgres\n"); got != "postgres" {
-		t.Errorf("expected unknown storage to be kept for validation, got %q", got)
-	}
-	if err := settings.Validate(); err == nil {
-		t.Error("expected Validate to reject an unknown STORAGE")
-	}
-}
-
 func TestLoadSettings_FileMaker(t *testing.T) {
 	load := func(t *testing.T, content string) types.FileMakerSettings {
-		defer unsetEnv("FMS_HOST", "FMS_DATABASE", "FMS_USERNAME", "FMS_PASSWORD", "FMS_TIMEOUT", "FMS_LOG_TABLE", "FMS_CA_FILE", "FMS_INSECURE_SKIP_VERIFY", "FMS_CREATE_LOG_TABLE", "STORAGE")()
+		defer unsetEnv("FMS_HOST", "FMS_DATABASE", "FMS_USERNAME", "FMS_PASSWORD", "FMS_TIMEOUT", "FMS_CA_FILE", "FMS_INSECURE_SKIP_VERIFY")()
 		tmpEnv, err := os.CreateTemp("", ".env.*")
 		if err != nil {
 			t.Fatalf("Failed to create temp env file: %v", err)
@@ -228,17 +196,14 @@ func TestLoadSettings_FileMaker(t *testing.T) {
 	defer loadSettings()
 
 	fm := load(t, "PORT=:9999\n")
-	if fm.Timeout != 10*time.Second || fm.LogTable != "Logs" || fm.InsecureSkipVerify || fm.CreateLogTable {
+	if fm.Timeout != 10*time.Second || fm.InsecureSkipVerify {
 		t.Errorf("unexpected defaults: %+v", fm)
 	}
 
-	fm = load(t, "STORAGE=filemaker\nFMS_HOST=https://fms.example.com\nFMS_DATABASE=Logging\nFMS_USERNAME=u\nFMS_PASSWORD=p\nFMS_TIMEOUT=3s\nFMS_LOG_TABLE=ServiceLogs\nFMS_CA_FILE=/etc/ca.pem\nFMS_INSECURE_SKIP_VERIFY=true\nFMS_CREATE_LOG_TABLE=true\n")
-	want := types.FileMakerSettings{Host: "https://fms.example.com", Database: "Logging", Username: "u", Password: "p", Timeout: 3 * time.Second, LogTable: "ServiceLogs", CAFile: "/etc/ca.pem", InsecureSkipVerify: true, CreateLogTable: true}
+	fm = load(t, "FMS_HOST=https://fms.example.com\nFMS_DATABASE=Logging\nFMS_USERNAME=u\nFMS_PASSWORD=p\nFMS_TIMEOUT=3s\nFMS_CA_FILE=/etc/ca.pem\nFMS_INSECURE_SKIP_VERIFY=true\n")
+	want := types.FileMakerSettings{Host: "https://fms.example.com", Database: "Logging", Username: "u", Password: "p", Timeout: 3 * time.Second, CAFile: "/etc/ca.pem", InsecureSkipVerify: true}
 	if fm != want {
 		t.Errorf("expected %+v, got %+v", want, fm)
-	}
-	if err := settings.Validate(); err != nil {
-		t.Errorf("expected loaded FileMaker settings to validate, got %v", err)
 	}
 
 	if fm = load(t, "FMS_TIMEOUT=soon\n"); fm.Timeout != 0 {

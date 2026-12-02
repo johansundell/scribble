@@ -55,10 +55,7 @@ func (h *Handler) shareJSON(c *gin.Context, ns store.NoteStore, id int64) error 
 // GetShare handles GET /notes/:id/share: the note's live links, empty when
 // it is private or the web app is off.
 func (h *Handler) GetShare(c *gin.Context) error {
-	ns, err := h.noteStore()
-	if err != nil {
-		return err
-	}
+	ns := h.store
 	id, err := noteID(c)
 	if err != nil {
 		return err
@@ -92,10 +89,7 @@ func (h *Handler) shareLink(c *gin.Context, share func(store.NoteStore, context.
 	if !h.webOn() {
 		return httperror.ReturnWithHTTPStatus(errShareOff, http.StatusNotImplemented)
 	}
-	ns, err := h.noteStore()
-	if err != nil {
-		return err
-	}
+	ns := h.store
 	id, err := noteID(c)
 	if err != nil {
 		return err
@@ -112,10 +106,7 @@ func (h *Handler) shareLink(c *gin.Context, share func(store.NoteStore, context.
 
 // unshareLink revokes the note's link that unshare clears.
 func (h *Handler) unshareLink(c *gin.Context, unshare func(store.NoteStore, context.Context, int64) error) error {
-	ns, err := h.noteStore()
-	if err != nil {
-		return err
-	}
+	ns := h.store
 	id, err := noteID(c)
 	if err != nil {
 		return err

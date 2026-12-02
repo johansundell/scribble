@@ -132,7 +132,7 @@ func TestAccessTokenNeedsBearer(t *testing.T) {
 func TestOAuthTokenEndpointOffWithoutOAuth(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	r, err := router.NewRouter(router.Config{
-		Handler: mustNewHandler(t, nopStore{}, false, fstest.MapFS{}, "test", "dev"),
+		Handler: mustNewHandler(t, tempStore(t), false, fstest.MapFS{}, "test", "dev"),
 		LogSink: &recordingSink{},
 		Tokens:  routertest.Token("tok"),
 		Assets:  fstest.MapFS{},

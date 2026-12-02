@@ -466,10 +466,9 @@ or once the server has forgotten the tokens, run `sn login` again.
 
 A code logs in once, and wrong codes count towards the same limit as the
 web app's: after 5 wrong codes from one address it is refused for 15
-minutes. A server before v4.0.0 without `WEB_TOTP_SECRET` or
-`STORAGE=sqlite` has no such login, and `sn login` says the server has no
-authenticator code login; since v4.0.0 the server does not start without
-them.
+minutes. A server without `WEB_TOTP_SECRET` does not start, since v4.0.0;
+an older one may have no such login, and `sn login` then says the server
+has no authenticator code login.
 
 `sn logout` removes the tokens from the config file and keeps the address.
 It does not revoke them on the server, where they expire.

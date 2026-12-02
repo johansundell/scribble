@@ -124,9 +124,6 @@ func TestHealthCheck_StorageDownReturns503(t *testing.T) {
 	}
 }
 
-// noSchemaStore is a store without a schema version, like FileMaker.
-type noSchemaStore struct{ store.Store }
-
 func TestHealthCheck_SchemaVersion(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	s, err := store.NewSQLite(":memory:")
@@ -146,11 +143,10 @@ func TestHealthCheck_SchemaVersion(t *testing.T) {
 
 	for _, tc := range []struct {
 		name               string
-		store              store.Store
+		store              *store.SQLStore
 		wantJSON, wantHTML string
 	}{
 		{"sqlite", s, `"schema":10`, "api=2 schema=10"},
-		{"no schema version", noSchemaStore{s}, "", "api=2 schema=<no value>"},
 		// A failing database still reports its schema version.
 		{"storage down", down, `"schema":10`, "api=2 schema=10"},
 	} {
@@ -171,18 +167,14 @@ func TestHealthCheck_SchemaVersion(t *testing.T) {
 				}
 				continue
 			}
-			if tc.wantJSON == "" {
-				if strings.Contains(body, `"schema"`) {
-					t.Errorf("%s: JSON %s has a schema key", tc.name, body)
-				}
-			} else if !strings.Contains(body, tc.wantJSON) {
+			if !strings.Contains(body, tc.wantJSON) {
 				t.Errorf("%s: JSON %s lacks %s", tc.name, body, tc.wantJSON)
 			}
 		}
 	}
 }
 
-func mustNewHandler(t *testing.T, s store.Store, useFileSystem bool, embedded fs.FS, name, version string) *Handler {
+func mustNewHandler(t *testing.T, s *store.SQLStore, useFileSystem bool, embedded fs.FS, name, version string) *Handler {
 	t.Helper()
 	h, err := NewHandler(s, useFileSystem, embedded, name, version)
 	if err != nil {

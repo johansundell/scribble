@@ -18,7 +18,7 @@ import (
 func newLevelRouter(t *testing.T, level, minClient int, l router.Logger) http.Handler {
 	t.Helper()
 	gin.SetMode(gin.TestMode)
-	h := mustNewHandler(t, nopStore{}, false, fstest.MapFS{}, "test", "v1.2.3")
+	h := mustNewHandler(t, tempStore(t), false, fstest.MapFS{}, "test", "v1.2.3")
 	r, err := router.NewRouter(router.Config{
 		Handler:      h,
 		LogSink:      &recordingSink{},
@@ -69,8 +69,8 @@ func TestTooOldClientGets426(t *testing.T) {
 		{"projects too", "GET", "/projects", "gui/1 v0.0.9", http.StatusUpgradeRequired},
 		{"writes too", "PUT", "/notes/1", "", http.StatusUpgradeRequired},
 		{"garbage counts as level 1", "GET", "/notes", "who knows", http.StatusUpgradeRequired},
-		{"at the minimum", "GET", "/notes", "cli/2 v0.1.0", http.StatusNotImplemented},
-		{"above the minimum", "GET", "/notes", "gui/3 v0.2.0", http.StatusNotImplemented},
+		{"at the minimum", "GET", "/notes", "cli/2 v0.1.0", http.StatusOK},
+		{"above the minimum", "GET", "/notes", "gui/3 v0.2.0", http.StatusOK},
 		{"healthz is never refused", "GET", "/healthz", "", http.StatusOK},
 		{"root is never refused", "GET", "/", "", http.StatusSeeOther},
 	}

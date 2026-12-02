@@ -42,10 +42,7 @@ type ImportResult struct {
 // ExportNotes handles GET /export, and the web app's ExportPath: every
 // live note as a ZIP download.
 func (h *Handler) ExportNotes(c *gin.Context) error {
-	ns, err := h.noteStore()
-	if err != nil {
-		return err
-	}
+	ns := h.store
 	list, err := ns.ListNotes(c.Request.Context(), "", "")
 	if err != nil {
 		return noteError(err)
@@ -66,10 +63,7 @@ func (h *Handler) ExportNotes(c *gin.Context) error {
 
 // zipImages is every stored image, each read as the archive is written.
 func (h *Handler) zipImages(ctx context.Context) ([]notes.ZipImage, error) {
-	is, err := h.imageStore()
-	if err != nil {
-		return nil, err
-	}
+	is := h.store
 	list, err := is.ListImages(ctx)
 	if err != nil {
 		return nil, err
@@ -123,10 +117,7 @@ func (h *Handler) AppImport(c *gin.Context) error {
 
 // importUpload reads the uploaded archive and imports its notes.
 func (h *Handler) importUpload(c *gin.Context) (ImportResult, error) {
-	ns, err := h.noteStore()
-	if err != nil {
-		return ImportResult{}, err
-	}
+	ns := h.store
 	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, maxImportBytes)
 	fh, err := c.FormFile("file")
 	if err != nil {
@@ -136,10 +127,7 @@ func (h *Handler) importUpload(c *gin.Context) (ImportResult, error) {
 		}
 		return ImportResult{}, httperror.ReturnWithHTTPStatus(errors.New("no file uploaded"), http.StatusBadRequest)
 	}
-	is, err := h.imageStore()
-	if err != nil {
-		return ImportResult{}, err
-	}
+	is := h.store
 	f, err := fh.Open()
 	if err != nil {
 		return ImportResult{}, err

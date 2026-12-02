@@ -1,10 +1,8 @@
 package main
 
 import (
-	"context"
 	"errors"
 	"fmt"
-	"strings"
 	"testing"
 	"time"
 
@@ -14,7 +12,7 @@ import (
 )
 
 func TestStart_InvalidTimeoutReturnsError(t *testing.T) {
-	settings := types.AppSettings{Port: ":8080", Timeout: 0, Storage: types.StorageSQLite}
+	settings := types.AppSettings{Port: ":8080", Timeout: 0}
 	if err := settings.Validate(); err == nil {
 		t.Fatal("expected validation to fail with an invalid timeout")
 	}
@@ -22,13 +20,13 @@ func TestStart_InvalidTimeoutReturnsError(t *testing.T) {
 
 func TestStart_DatabaseInitializationErrorReturnsError(t *testing.T) {
 	originalConstructor := newSQLiteStore
-	newSQLiteStore = func(string) (store.Store, error) {
+	newSQLiteStore = func(string) (*store.SQLStore, error) {
 		return nil, errors.New("database unavailable")
 	}
 	defer func() { newSQLiteStore = originalConstructor }()
 
 	originalSettings := settings
-	settings = types.AppSettings{Port: ":8080", Timeout: 15 * time.Second, Storage: types.StorageSQLite}
+	settings = types.AppSettings{Port: ":8080", Timeout: 15 * time.Second}
 	defer func() { settings = originalSettings }()
 
 	p := &program{}
@@ -102,14 +100,14 @@ func TestEnsureSetupToken(t *testing.T) {
 func TestStart_UsesConfiguredSqlitePath(t *testing.T) {
 	var capturedPath string
 	originalConstructor := newSQLiteStore
-	newSQLiteStore = func(path string) (store.Store, error) {
+	newSQLiteStore = func(path string) (*store.SQLStore, error) {
 		capturedPath = path
 		return nil, errors.New("stop here")
 	}
 	defer func() { newSQLiteStore = originalConstructor }()
 
 	originalSettings := settings
-	settings = types.AppSettings{Port: ":8080", Timeout: 15 * time.Second, Storage: types.StorageSQLite, SqlitePath: "/custom/data/my.db"}
+	settings = types.AppSettings{Port: ":8080", Timeout: 15 * time.Second, SqlitePath: "/custom/data/my.db"}
 	defer func() { settings = originalSettings }()
 
 	p := &program{}
@@ -117,82 +115,5 @@ func TestStart_UsesConfiguredSqlitePath(t *testing.T) {
 
 	if capturedPath != "/custom/data/my.db" {
 		t.Errorf("expected sqlite path /custom/data/my.db, got %q", capturedPath)
-	}
-}
-
-func TestOpenStore_FileMakerMapsSettings(t *testing.T) {
-	originalSettings := settings
-	settings = types.AppSettings{Storage: types.StorageFileMaker, FileMaker: types.FileMakerSettings{
-		Host: "https://fms.example.com", Database: "Logging", Username: "u", Password: "p",
-		Timeout: 3 * time.Second, LogTable: "ServiceLogs", CAFile: "/etc/ca.pem",
-	}}
-	defer func() { settings = originalSettings }()
-
-	var got types.FileMakerSettings
-	var deadline time.Time
-	orig := newFileMakerStore
-	newFileMakerStore = func(ctx context.Context, cfg types.FileMakerSettings) (store.Store, error) {
-		got = cfg
-		deadline, _ = ctx.Deadline()
-		return nil, errors.New("stop here")
-	}
-	defer func() { newFileMakerStore = orig }()
-
-	if _, _, err := openStore(); err == nil {
-		t.Fatal("expected the constructor's error to be returned")
-	}
-	want := settings.FileMaker
-	if got != want {
-		t.Errorf("expected %+v, got %+v", want, got)
-	}
-	if deadline.IsZero() || time.Until(deadline) > 3*time.Second {
-		t.Errorf("expected the startup check to run within FMS_TIMEOUT, got deadline %v", deadline)
-	}
-}
-
-// deadlineStore records the deadline of the startup Ping.
-type deadlineStore struct {
-	store.Store
-	pingDeadline time.Time
-}
-
-func (d *deadlineStore) Ping(ctx context.Context) error {
-	d.pingDeadline, _ = ctx.Deadline()
-	return nil
-}
-func (d *deadlineStore) Close() error { return nil }
-
-func TestStart_FileMakerPingUsesFMSTimeout(t *testing.T) {
-	useTestSettings(t, freeAddr(t))
-	settings.Storage = types.StorageFileMaker
-	settings.FileMaker.Timeout = 7 * time.Second
-
-	ds := &deadlineStore{}
-	orig := newFileMakerStore
-	newFileMakerStore = func(context.Context, types.FileMakerSettings) (store.Store, error) { return ds, nil }
-	defer func() { newFileMakerStore = orig }()
-
-	// The store is pinged first; then startup stops, since FileMaker cannot
-	// keep OAuth tokens and the API has no other login (#223).
-	p := newProgram()
-	start := time.Now()
-	if err := p.startWorker(); err == nil || !strings.Contains(err.Error(), "STORAGE=sqlite") {
-		p.Stop(nil)
-		t.Fatalf("expected startup to fail asking for STORAGE=sqlite, got %v", err)
-	}
-
-	if got := ds.pingDeadline.Sub(start); got < 6*time.Second || got > 8*time.Second {
-		t.Errorf("expected the startup ping deadline to follow FMS_TIMEOUT (7s), got %v", got)
-	}
-}
-
-func TestStoreOpenersMatchStorageBackends(t *testing.T) {
-	if len(storeOpeners) != len(types.StorageBackends) {
-		t.Errorf("storeOpeners has %d backends, types.StorageBackends lists %d", len(storeOpeners), len(types.StorageBackends))
-	}
-	for _, name := range types.StorageBackends {
-		if _, ok := storeOpeners[name]; !ok {
-			t.Errorf("STORAGE=%s passes validation but has no store constructor", name)
-		}
 	}
 }

@@ -14,7 +14,7 @@ import (
 )
 
 type Handler struct {
-	store            store.Store
+	store            *store.SQLStore
 	templates        fs.FS // holds tmpl/*.html
 	nameOfService    string
 	versionOfService string
@@ -65,7 +65,7 @@ func WithReplica(r ReplicaReporter) Option {
 // from the tmpl folder next to the binary on every request (edit without
 // rebuilding) and embedded is ignored; otherwise the embedded filesystem is
 // required.
-func NewHandler(s store.Store, useFileSystem bool, embedded fs.FS, name, version string, opts ...Option) (*Handler, error) {
+func NewHandler(s *store.SQLStore, useFileSystem bool, embedded fs.FS, name, version string, opts ...Option) (*Handler, error) {
 	templates := embedded
 	if useFileSystem {
 		templates = os.DirFS(utils.GetBinaryBasePath())

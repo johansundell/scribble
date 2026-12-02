@@ -15,7 +15,6 @@ import (
 
 // fakeStore records batches. write, when set, decides each call's result.
 type fakeStore struct {
-	store.Store
 	mu      sync.Mutex
 	batches [][]types.UsageLog
 	calls   int
@@ -78,7 +77,7 @@ func (l *testLogger) find(level, substr string) []string {
 }
 
 // startQueue builds a queue with fast timings; tweak adjusts it before start.
-func startQueue(t *testing.T, s store.Store, l Logger, size int, tweak func(*Queue)) *Queue {
+func startQueue(t *testing.T, s Writer, l Logger, size int, tweak func(*Queue)) *Queue {
 	t.Helper()
 	q := newQueue(s, l, size)
 	q.flushInterval = time.Hour

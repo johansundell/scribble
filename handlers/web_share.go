@@ -177,10 +177,7 @@ func (h *Handler) AppShare(c *gin.Context) error {
 // (#210).
 func (h *Handler) Shared(c *gin.Context) error {
 	publicHeaders(c)
-	ns, err := h.noteStore()
-	if err != nil {
-		return err
-	}
+	ns := h.store
 	n, expires, err := ns.GetSharedNote(c.Request.Context(), c.Param("token"))
 	if err != nil {
 		return h.renderShareGone(c, err)

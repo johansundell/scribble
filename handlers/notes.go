@@ -37,16 +37,6 @@ type changesResponse struct {
 	DatabaseID string       `json:"database_id,omitempty"`
 }
 
-// noteStore returns the notes side of the store, or 501 when the configured
-// backend has none.
-func (h *Handler) noteStore() (store.NoteStore, error) {
-	ns, ok := h.store.(store.NoteStore)
-	if !ok {
-		return nil, httperror.ReturnWithHTTPStatus(store.ErrNotesUnsupported, http.StatusNotImplemented)
-	}
-	return ns, nil
-}
-
 // noteError maps store errors onto HTTP statuses.
 func noteError(err error) error {
 	switch {
@@ -88,10 +78,7 @@ func bindJSON(c *gin.Context, v any) error {
 // lookup returning zero or one note; ?q= searches titles and bodies and
 // ?project= keeps notes tagged #project.
 func (h *Handler) ListNotes(c *gin.Context) error {
-	ns, err := h.noteStore()
-	if err != nil {
-		return err
-	}
+	ns := h.store
 	ctx := c.Request.Context()
 	if title := c.Query("title"); title != "" {
 		n, err := ns.GetNoteByTitle(ctx, title)
@@ -115,10 +102,7 @@ func (h *Handler) ListNotes(c *gin.Context) error {
 
 // ListProjects handles GET /projects: the sorted #project names in use.
 func (h *Handler) ListProjects(c *gin.Context) error {
-	ns, err := h.noteStore()
-	if err != nil {
-		return err
-	}
+	ns := h.store
 	list, err := ns.Projects(c.Request.Context())
 	if err != nil {
 		return noteError(err)
@@ -128,10 +112,7 @@ func (h *Handler) ListProjects(c *gin.Context) error {
 }
 
 func (h *Handler) CreateNote(c *gin.Context) error {
-	ns, err := h.noteStore()
-	if err != nil {
-		return err
-	}
+	ns := h.store
 	var req noteRequest
 	if err := bindJSON(c, &req); err != nil {
 		return err
@@ -145,10 +126,7 @@ func (h *Handler) CreateNote(c *gin.Context) error {
 }
 
 func (h *Handler) GetNote(c *gin.Context) error {
-	ns, err := h.noteStore()
-	if err != nil {
-		return err
-	}
+	ns := h.store
 	id, err := noteID(c)
 	if err != nil {
 		return err
@@ -162,10 +140,7 @@ func (h *Handler) GetNote(c *gin.Context) error {
 }
 
 func (h *Handler) UpdateNote(c *gin.Context) error {
-	ns, err := h.noteStore()
-	if err != nil {
-		return err
-	}
+	ns := h.store
 	id, err := noteID(c)
 	if err != nil {
 		return err
@@ -183,10 +158,7 @@ func (h *Handler) UpdateNote(c *gin.Context) error {
 }
 
 func (h *Handler) DeleteNote(c *gin.Context) error {
-	ns, err := h.noteStore()
-	if err != nil {
-		return err
-	}
+	ns := h.store
 	id, err := noteID(c)
 	if err != nil {
 		return err
@@ -199,10 +171,7 @@ func (h *Handler) DeleteNote(c *gin.Context) error {
 }
 
 func (h *Handler) NoteBacklinks(c *gin.Context) error {
-	ns, err := h.noteStore()
-	if err != nil {
-		return err
-	}
+	ns := h.store
 	id, err := noteID(c)
 	if err != nil {
 		return err
@@ -216,10 +185,7 @@ func (h *Handler) NoteBacklinks(c *gin.Context) error {
 }
 
 func (h *Handler) RenameNote(c *gin.Context) error {
-	ns, err := h.noteStore()
-	if err != nil {
-		return err
-	}
+	ns := h.store
 	id, err := noteID(c)
 	if err != nil {
 		return err
@@ -245,10 +211,7 @@ type pinRequest struct {
 // PinNote handles POST /notes/:id/pin (#140): it pins or unpins the note,
 // or toggles it without a body, and answers with the note.
 func (h *Handler) PinNote(c *gin.Context) error {
-	ns, err := h.noteStore()
-	if err != nil {
-		return err
-	}
+	ns := h.store
 	id, err := noteID(c)
 	if err != nil {
 		return err
@@ -277,10 +240,7 @@ func (h *Handler) PinNote(c *gin.Context) error {
 // NoteChanges handles GET /changes?since=N for sync: every note (deleted
 // ones flagged) that changed after sequence N.
 func (h *Handler) NoteChanges(c *gin.Context) error {
-	ns, err := h.noteStore()
-	if err != nil {
-		return err
-	}
+	ns := h.store
 	since, err := queryInt(c, "since", 0, 0, math.MaxInt)
 	if err != nil {
 		return httperror.ReturnWithHTTPStatus(err, http.StatusBadRequest)
@@ -289,7 +249,8 @@ func (h *Handler) NoteChanges(c *gin.Context) error {
 	if err != nil {
 		return noteError(err)
 	}
-	resp := changesResponse{Notes: list, LatestSeq: int64(since), DatabaseID: databaseID(ns)}
+	dbID, _ := ns.DatabaseID()
+	resp := changesResponse{Notes: list, LatestSeq: int64(since), DatabaseID: dbID}
 	for _, n := range list {
 		resp.LatestSeq = max(resp.LatestSeq, n.Seq)
 	}
@@ -315,10 +276,7 @@ func versionRev(c *gin.Context) (int64, error) {
 // NoteVersions handles GET /notes/:id/versions: the kept versions, newest
 // first, without bodies.
 func (h *Handler) NoteVersions(c *gin.Context) error {
-	ns, err := h.noteStore()
-	if err != nil {
-		return err
-	}
+	ns := h.store
 	id, err := noteID(c)
 	if err != nil {
 		return err
@@ -333,10 +291,7 @@ func (h *Handler) NoteVersions(c *gin.Context) error {
 
 // NoteVersion handles GET /notes/:id/versions/:rev: one version with its body.
 func (h *Handler) NoteVersion(c *gin.Context) error {
-	ns, err := h.noteStore()
-	if err != nil {
-		return err
-	}
+	ns := h.store
 	id, err := noteID(c)
 	if err != nil {
 		return err
@@ -356,10 +311,7 @@ func (h *Handler) NoteVersion(c *gin.Context) error {
 // RestoreVersion handles POST /notes/:id/versions/:rev/restore: the
 // version's text becomes the note's again, as a new revision.
 func (h *Handler) RestoreVersion(c *gin.Context) error {
-	ns, err := h.noteStore()
-	if err != nil {
-		return err
-	}
+	ns := h.store
 	id, err := noteID(c)
 	if err != nil {
 		return err
@@ -382,10 +334,7 @@ func (h *Handler) RestoreVersion(c *gin.Context) error {
 
 // DeletedNotes handles GET /notes/deleted, most recently deleted first.
 func (h *Handler) DeletedNotes(c *gin.Context) error {
-	ns, err := h.noteStore()
-	if err != nil {
-		return err
-	}
+	ns := h.store
 	list, err := ns.DeletedNotes(c.Request.Context())
 	if err != nil {
 		return noteError(err)
@@ -396,10 +345,7 @@ func (h *Handler) DeletedNotes(c *gin.Context) error {
 
 // UndeleteNote handles POST /notes/:id/undelete.
 func (h *Handler) UndeleteNote(c *gin.Context) error {
-	ns, err := h.noteStore()
-	if err != nil {
-		return err
-	}
+	ns := h.store
 	id, err := noteID(c)
 	if err != nil {
 		return err

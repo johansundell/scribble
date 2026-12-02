@@ -27,15 +27,10 @@ func TestNewAPIOAuth(t *testing.T) {
 	}
 	defer sqlite.Close()
 
-	settings.Storage = types.StorageSQLite
 	if o, err := newAPIOAuth(nil, sqlite); err == nil || !strings.Contains(err.Error(), "WEB_TOTP_SECRET") {
 		t.Errorf("web app off: %v, %v; want an error naming WEB_TOTP_SECRET", o, err)
 	}
 	if o, err := newAPIOAuth(webAuth, sqlite); err != nil || o == nil {
 		t.Errorf("sqlite: %v, %v; want a server", o, err)
-	}
-	settings.Storage = types.StorageFileMaker
-	if o, err := newAPIOAuth(webAuth, &deadlineStore{}); err == nil || !strings.Contains(err.Error(), "STORAGE=sqlite") {
-		t.Errorf("filemaker: %v, %v; want an error naming STORAGE=sqlite", o, err)
 	}
 }
