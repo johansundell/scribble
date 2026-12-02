@@ -295,7 +295,7 @@ func webHandlerOptions(w types.WebSettings, a *auth.Authenticator) []handlers.Op
 }
 
 // newAPIOAuth sets up OAuth2 login for API clients (#184, ADR 14), with
-// webAuth checking the codes and the tokens kept in tokens. It is the only
+// webAuth checking the codes and tokens keeping the tokens. It is the only
 // API login (#223, ADR 17), so it fails when the web app is off (no
 // WEB_TOTP_SECRET to check codes with).
 func newAPIOAuth(webAuth *auth.Authenticator, tokens store.OAuthTokenStore) (*oauth.Server, error) {

@@ -196,8 +196,7 @@ text, like the rest of the service.
 API level (`"api"`), the database schema version (`"schema"`, the number of
 migrations the database has run) and the storage status, as JSON when the
 request sends `Accept: application/json`, and answers **503** when the
-storage does not respond. Only SQLite has a schema version; with FileMaker
-the `"schema"` key is left out.
+storage does not respond.
 
 ### API level and old clients
 
