@@ -9,7 +9,7 @@ An edit, a rename's link rewrite or a delete can lose text, and nothing on the s
 
 ## Decision
 
-- A new SQLite table, `note_versions`, in the same database as the notes. Every write adds a **version**: the note's revision, title, full body, whether it is deleted, and a `reason` (`create`, `edit`, `rename`, `link-rewrite`, `restore`, `delete`, `undelete`; #66 adds `filemaker-conflict` and `conflict-kept-app`). The version is written in the same transaction as the change.
+- A new SQLite table, `note_versions`, in the same database as the notes. Every write adds a **version**: the note's revision, title, full body, whether it is deleted, and a `reason` (`create`, `edit`, `rename`, `link-rewrite`, `restore`, `delete`, `undelete`; #66 adds `filemaker-conflict` and `conflict-kept-app`, #195 `share-edit` and #239 `autolink`). The version is written in the same transaction as the change.
 - **Full copies, not diffs.** Notes are small, and full copies make reading and restoring trivial.
 - **Kept forever.** No pruning, and deleting a note keeps its versions.
 - **Merge window:** an `edit` replaces the newest version instead of adding one when that version is also an `edit`, was created less than 5 minutes ago, and isn't the note's only version. So a burst of saves becomes one version, and the version from before the burst is kept. Other reasons are never merged.
