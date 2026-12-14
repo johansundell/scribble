@@ -142,7 +142,7 @@ func TestSessionCookie(t *testing.T) {
 		t.Fatal("fresh cookie rejected")
 	}
 
-	// The expiry is fixed at login: using the session doesn't extend it.
+	// Session only checks the cookie: it never extends the expiry.
 	clk.Add(59 * time.Minute)
 	if !hasSession(a, c) {
 		t.Fatal("cookie rejected before expiry")
@@ -150,6 +150,78 @@ func TestSessionCookie(t *testing.T) {
 	clk.Add(time.Minute)
 	if hasSession(a, c) {
 		t.Error("cookie accepted at its expiry")
+	}
+}
+
+// renew calls RenewSession with c and returns whether the session was
+// valid and the cookie it set, if any.
+func renew(a *auth.Authenticator, c *http.Cookie) (bool, *http.Cookie) {
+	r := httptest.NewRequest("GET", "/", nil)
+	r.AddCookie(c)
+	w := httptest.NewRecorder()
+	ok := a.RenewSession(w, r)
+	cookies := w.Result().Cookies()
+	if len(cookies) == 0 {
+		return ok, nil
+	}
+	return ok, cookies[0]
+}
+
+func TestRenewSession(t *testing.T) {
+	a, clk := newAuth(t, func(c *auth.Config) { c.SessionTTL = 7 * 24 * time.Hour })
+	c := login(t, a)
+
+	// A cookie under an hour old is not replaced.
+	clk.Add(59 * time.Minute)
+	if ok, fresh := renew(a, c); !ok || fresh != nil {
+		t.Fatalf("young cookie: ok=%v, new cookie %+v; want ok and no cookie", ok, fresh)
+	}
+
+	// Used every 6 days, the session outlives the 7 days from login.
+	for range 3 {
+		clk.Add(6 * 24 * time.Hour)
+		ok, fresh := renew(a, c)
+		if !ok || fresh == nil {
+			t.Fatalf("used session: ok=%v, new cookie %+v; want ok and a cookie", ok, fresh)
+		}
+		if fresh.Name != auth.CookieName || fresh.Path != "/" || !fresh.HttpOnly || !fresh.Secure ||
+			fresh.SameSite != http.SameSiteLaxMode || fresh.MaxAge != 7*24*3600 {
+			t.Errorf("renewed cookie attributes: %+v", fresh)
+		}
+		c = fresh
+	}
+
+	// Unused for the whole TTL, it ends.
+	clk.Add(7 * 24 * time.Hour)
+	if ok, fresh := renew(a, c); ok || fresh != nil {
+		t.Errorf("idle session: ok=%v, new cookie %+v; want neither", ok, fresh)
+	}
+}
+
+func TestRenewSession_ShortTTL(t *testing.T) {
+	// With a TTL of an hour or less, half the TTL is the renewal age, so
+	// the session still rolls.
+	a, clk := newAuth(t, func(c *auth.Config) { c.SessionTTL = 30 * time.Minute })
+	c := login(t, a)
+	clk.Add(10 * time.Minute)
+	if _, fresh := renew(a, c); fresh != nil {
+		t.Fatal("cookie younger than half the TTL replaced")
+	}
+	clk.Add(10 * time.Minute)
+	ok, fresh := renew(a, c)
+	if !ok || fresh == nil {
+		t.Fatalf("ok=%v, new cookie %+v; want ok and a cookie", ok, fresh)
+	}
+	clk.Add(25 * time.Minute) // 45 minutes after login
+	if !hasSession(a, fresh) {
+		t.Error("renewed cookie rejected within its new TTL")
+	}
+}
+
+func TestRenewSession_RejectsInvalidCookies(t *testing.T) {
+	a, _ := newAuth(t, nil)
+	if ok, fresh := renew(a, &http.Cookie{Name: auth.CookieName, Value: "forged.value"}); ok || fresh != nil {
+		t.Errorf("forged cookie: ok=%v, new cookie %+v; want neither", ok, fresh)
 	}
 }
 

@@ -65,8 +65,8 @@ type Config struct {
 	SetupToken string
 	// Secret signs session cookies; at least 32 bytes.
 	Secret []byte
-	// SessionTTL is how long a session lasts. The expiry is fixed at login
-	// and never extended.
+	// SessionTTL is how long a session lasts without use. RenewSession
+	// pushes the expiry forward while it is used (ADR 18).
 	SessionTTL time.Duration
 	// SecureCookie marks the cookie Secure (HTTPS only).
 	SecureCookie bool
@@ -242,9 +242,35 @@ func (a *Authenticator) cookie(value string, maxAge int) *http.Cookie {
 
 // Session reports whether r carries a valid, unexpired session cookie.
 func (a *Authenticator) Session(r *http.Request) bool {
+	_, ok := a.expiry(r)
+	return ok
+}
+
+// renewAfter is how old a session cookie gets before RenewSession replaces
+// it, so an active session doesn't set a cookie on every response.
+const renewAfter = time.Hour
+
+// RenewSession reports, like Session, whether r carries a valid session. When
+// the session's cookie is older than renewAfter (or half the TTL, if that is
+// shorter), it also sets a fresh one on w that lasts the session TTL. So a
+// session ends only after a TTL without use (ADR 18).
+func (a *Authenticator) RenewSession(w http.ResponseWriter, r *http.Request) bool {
+	exp, ok := a.expiry(r)
+	if !ok {
+		return false
+	}
+	if exp.Sub(a.now()) < a.ttl-min(renewAfter, a.ttl/2) {
+		a.StartSession(w)
+	}
+	return true
+}
+
+// expiry returns the expiry of r's session cookie, if it is valid and
+// unexpired.
+func (a *Authenticator) expiry(r *http.Request) (time.Time, bool) {
 	c, err := r.Cookie(CookieName)
 	if err != nil {
-		return false
+		return time.Time{}, false
 	}
 	return a.verify(c.Value)
 }
@@ -260,25 +286,34 @@ func (a *Authenticator) sign(expires time.Time) string {
 		base64.RawURLEncoding.EncodeToString(a.mac(payload))
 }
 
-func (a *Authenticator) verify(value string) bool {
+// verify returns the expiry signed in value, if the signature is right and
+// the expiry hasn't passed.
+func (a *Authenticator) verify(value string) (time.Time, bool) {
 	encPayload, encSig, ok := strings.Cut(value, ".")
 	if !ok {
-		return false
+		return time.Time{}, false
 	}
 	payload, err := base64.RawURLEncoding.DecodeString(encPayload)
 	if err != nil {
-		return false
+		return time.Time{}, false
 	}
 	sig, err := base64.RawURLEncoding.DecodeString(encSig)
 	if err != nil || !hmac.Equal(sig, a.mac(payload)) {
-		return false
+		return time.Time{}, false
 	}
 	expStr, ok := strings.CutPrefix(string(payload), sessionPrefix)
 	if !ok {
-		return false
+		return time.Time{}, false
 	}
-	exp, err := strconv.ParseInt(expStr, 10, 64)
-	return err == nil && a.now().Before(time.Unix(exp, 0))
+	n, err := strconv.ParseInt(expStr, 10, 64)
+	if err != nil {
+		return time.Time{}, false
+	}
+	exp := time.Unix(n, 0)
+	if !a.now().Before(exp) {
+		return time.Time{}, false
+	}
+	return exp, true
 }
 
 func (a *Authenticator) mac(payload []byte) []byte {

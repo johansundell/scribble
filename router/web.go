@@ -12,12 +12,13 @@ import (
 )
 
 // RequireSession lets the request through only with a valid web app
-// session. Anyone else is sent to the login screen, which returns them to the
-// page they asked for. NewRouter only adds web routes when a is set.
+// session, and renews the session while it is used (ADR 18). Anyone else is
+// sent to the login screen, which returns them to the page they asked for.
+// NewRouter only adds web routes when a is set.
 func RequireSession(a *auth.Authenticator) func(HandlerFuncWithError) HandlerFuncWithError {
 	return func(inner HandlerFuncWithError) HandlerFuncWithError {
 		return func(c *gin.Context) error {
-			if !a.Session(c.Request) {
+			if !a.RenewSession(c.Writer, c.Request) {
 				c.Redirect(http.StatusSeeOther, loginURL(c.Request))
 				return nil
 			}
