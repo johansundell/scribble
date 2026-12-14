@@ -338,9 +338,12 @@ limit stays. Never set it on a server with notes of your own.
 - **Codes** change every 30 seconds. The server also takes the code before
   and after the current one, for a phone whose clock is a little off. A code
   logs in once: the same code, or an older one, is refused after a login.
-- **Sessions** last 7 days from login (`WEB_SESSION_TIMEOUT`) and are never
-  extended. Logging out ends the session on that device only. Changing
-  `SESSION_SECRET` ends every session.
+- **Sessions** end after 7 days without use (`WEB_SESSION_TIMEOUT`). Each
+  use renews the session, at most once an hour, so a web app used at least
+  once a week stays logged in
+  ([ADR 18](docs/adr/0018-web-sessions-roll-on-use.md)). Logging out ends
+  the session on that device only. Changing `SESSION_SECRET` ends every
+  session.
 - **Per-address limit:** after 5 wrong codes (or setup tokens) from one
   address within 15 minutes, that address gets 429, without the code being
   checked, until 15 minutes after its first wrong one.

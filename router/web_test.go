@@ -359,19 +359,41 @@ func TestWeb_AppPage(t *testing.T) {
 	}
 }
 
-func TestWeb_SessionExpiresAndIsNotExtended(t *testing.T) {
+func TestWeb_SessionRollsWithUse(t *testing.T) {
 	e := newWebEnv(t)
 	c := e.login(t)
 
-	e.clock.Add(167 * time.Hour)
+	// A page view soon after login keeps the cookie it has.
+	e.clock.Add(30 * time.Minute)
 	w := e.do(get("/", c))
 	if w.Code != http.StatusOK {
-		t.Fatalf("before expiry: %d", w.Code)
+		t.Fatalf("after 30 minutes: %d", w.Code)
 	}
 	if len(w.Result().Cookies()) != 0 {
-		t.Errorf("a page view set cookies (extending the session?): %v", w.Result().Cookies())
+		t.Errorf("a page view within the hour set cookies: %v", w.Result().Cookies())
 	}
-	e.clock.Add(time.Hour)
+
+	// A page view a day later renews the session for another full timeout.
+	e.clock.Add(24 * time.Hour)
+	w = e.do(get("/", c))
+	if w.Code != http.StatusOK {
+		t.Fatalf("after a day: %d", w.Code)
+	}
+	renewed := sessionCookie(t, w)
+
+	// The old cookie ends 7 days after login, the renewed one doesn't.
+	e.clock.Add(144 * time.Hour)
+	wantRedirect(t, e.do(get("/", c)), "/login?next=/")
+	if w := e.do(get("/", renewed)); w.Code != http.StatusOK {
+		t.Fatalf("renewed session ended 7 days after login: %d", w.Code)
+	}
+}
+
+func TestWeb_IdleSessionExpires(t *testing.T) {
+	e := newWebEnv(t)
+	c := e.login(t)
+
+	e.clock.Add(168 * time.Hour)
 	wantRedirect(t, e.do(get("/", c)), "/login?next=/")
 }
 
