@@ -139,4 +139,5 @@ The first prints the same JSON as in step 3. The second prints `401`: the notes 
 
 - Turn on automatic deploys of new releases: [`deploy-vps.md`](deploy-vps.md).
 - Schedule daily backups of the notes: [`deploy-vps.md`, step 9](deploy-vps.md#9-schedule-daily-backups), and copy them off the server (see [Backups](../README.md#backups) in the README).
+- Install another instance on the same VPS, for example for another person: [`install-instance.md`](install-instance.md).
 - To change a setting, edit `/opt/scribble/.env` and run `sudo systemctl restart scribble-server`. Changing any setting this way also clears a web login lockout. A new `WEB_TOTP_SECRET` means adding the server to the authenticator app again. Changing `SESSION_SECRET` logs every browser out.

@@ -25,7 +25,7 @@ One VPS can run several scribble servers, each with its own notes. `deploy.sh` f
 | Main server | `/opt/scribble` | `scribble-server` |
 | Instance `<name>` | `/opt/scribble-<name>` | `scribble-<name>` |
 
-- Every `/opt/scribble-<name>` folder that holds a `scribble-server` is an instance. The public demo ([`demo.md`](demo.md)) is one, and its guide shows how to set one up. A new instance needs no change to the script, the workflow or the GitHub secrets.
+- Every `/opt/scribble-<name>` folder that holds a `scribble-server` is an instance. [`install-instance.md`](install-instance.md) installs one with a script. The public demo ([`demo.md`](demo.md)) is one too, set up by hand. A new instance needs no change to the script, the workflow or the GitHub secrets.
 - Each instance has its own port, as `PORT=127.0.0.1:<port>` in the `.env` in its folder. The health check uses it. Without a `PORT` there, the instance is not updated and counts as failed.
 - The main server is updated first, then the others in alphabetical order. The others also get the release's `sn` in their folder, which the demo's nightly reset uses.
 - An instance that fails is rolled back on its own. The rest are still updated, and the deploy ends with an error.

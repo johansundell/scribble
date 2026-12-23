@@ -181,6 +181,8 @@ up.
 `docs/deploy-vps.md` then sets up automatic deploys: each published
 release is installed by `scripts/deploy.sh` in every instance on the VPS. An
 instance whose `/healthz` does not answer is rolled back.
+`docs/install-instance.md` adds an instance for another person on the same
+VPS.
 
 ## API
 
