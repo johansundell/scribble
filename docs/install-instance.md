@@ -62,7 +62,7 @@ sudo sh -c 'cd /opt/scribble-isabel && ./scribble-server backup'
 
 The `cd` matters: the server reads a `.env` in the current folder before its own, so from another instance's folder it could back up that one instead.
 
-The next morning, `journalctl -t scribble-isabel-backup` shows the first scheduled one. The archives are on the same disk as the notes, so copy them off the server too.
+The next morning, `journalctl -t scribble-isabel-backup` shows the first scheduled one. The archives are on the same disk as the notes, so copy them off the server too. If the server already [copies its backups to S3](deploy-vps.md#10-copy-the-backups-to-s3), this instance is included.
 
 ### If it fails
 
@@ -99,7 +99,7 @@ A damaged archive stops the restore before the notes are touched. Otherwise the 
 
 ## Remove an instance
 
-This deletes the notes and their backups. Take a last backup and copy it to a safe place first:
+This deletes the notes and their backups on the server. Archives already [in S3](deploy-vps.md#10-copy-the-backups-to-s3) stay until the bucket's lifecycle rule removes them. Take a last backup and copy it to a safe place first:
 
 ```bash
 NAME=isabel

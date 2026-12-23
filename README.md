@@ -537,7 +537,7 @@ make backup ARGS="-dir /srv/backups"                   # builds first, then runs
 
 If the backup fails, nothing is deleted. If the retention value is wrong, the backup is still stored, nothing is deleted, and the command exits 1.
 
-Backups in the same folder as the database don't survive a lost disk or server. Copy them somewhere else as well, for example with `rsync` from another machine. Copying `scribble-server.db` directly while the service runs is not enough: SQLite runs in WAL mode, so recent changes can still be in the `-wal` file next to it.
+Backups in the same folder as the database don't survive a lost disk or server. Copy them somewhere else as well, for example [to S3](docs/deploy-vps.md#10-copy-the-backups-to-s3) or with `rsync` from another machine. Copying `scribble-server.db` directly while the service runs is not enough: SQLite runs in WAL mode, so recent changes can still be in the `-wal` file next to it.
 
 **Daily backups.** `./scribble-server backup -cron-snippet` prints a crontab line that runs the backup every day at 03:00, with any other flags you give. The line changes to the binary's folder first, so the backup reads the same `.env` as the service, and `-db` and `-dir` become absolute paths. Output goes to the system log (`journalctl -t scribble-backup`). On a VPS, see [docs/deploy-vps.md](docs/deploy-vps.md#9-schedule-daily-backups). With Docker, run the backup in the container from the host's crontab:
 

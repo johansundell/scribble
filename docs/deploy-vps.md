@@ -237,7 +237,92 @@ The line changes to `/opt/scribble` first, so the backup reads `/opt/scribble/.e
 
 **Check:** the next morning, `journalctl -t scribble-backup` shows the new archive path, and `sudo ls /opt/scribble/backups` lists it.
 
-The archives are on the same disk as the database. Copy them off the server too, for example with `rsync` from another machine.
+The archives are on the same disk as the database. Copy them off the server too: to S3 as in step 10, or for example with `rsync` from another machine.
+
+## 10. Copy the backups to S3
+
+The archives are on the same disk as the notes, so a lost server takes both. On an EC2 server, [`scripts/backup-to-s3.sh`](../scripts/backup-to-s3.sh) copies them to an S3 bucket each night. It finds every [instance](#instances) that has a `backups` folder beside its server, so a new instance needs no change. If you set `BACKUP_DIR` to another folder, the script does not find those archives.
+
+The server gets access through an IAM role, so no AWS keys are stored on it. The role can add archives but not delete or download them.
+
+**Create the bucket** in the S3 console, preferably in another region than the server:
+
+- Keep **Block all public access** on. An archive holds all of a person's notes.
+- Turn on **Bucket Versioning**. The role can overwrite an archive, and versioning keeps the original.
+
+**Add a lifecycle rule** for the whole bucket, under *Management*:
+
+- Expire current versions after 90 days.
+- Permanently delete noncurrent versions after 90 days.
+- Delete incomplete multipart uploads after 7 days.
+
+The rule also removes the last archives of a server that has stopped making backups, 90 days after they were uploaded.
+
+**Create the role** in the IAM console. First create a policy with this JSON, with your bucket's name in both places:
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": "s3:ListBucket",
+      "Resource": "arn:aws:s3:::YOUR-BUCKET"
+    },
+    {
+      "Effect": "Allow",
+      "Action": "s3:PutObject",
+      "Resource": "arn:aws:s3:::YOUR-BUCKET/scribble*"
+    }
+  ]
+}
+```
+
+Then create a role for the EC2 service with that policy, and attach it to the server: *EC2 → Instances → Actions → Security → Modify IAM role*. An EC2 instance can have only one role. If it already has one, add the policy to that role instead.
+
+**Install the AWS CLI** on the server ([AWS's guide](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html)).
+
+**Check:** this prints the role's name in `Arn`:
+
+```bash
+sudo aws sts get-caller-identity
+```
+
+**Install the script.** From your own machine, in the repository:
+
+```bash
+scp scripts/backup-to-s3.sh you@your-server:/tmp/
+```
+
+On the server, install it and run it once:
+
+```bash
+sudo install -o root -g root -m 0755 /tmp/backup-to-s3.sh /usr/local/bin/backup-to-s3.sh
+sudo /usr/local/bin/backup-to-s3.sh YOUR-BUCKET
+```
+
+**Check:** it lists each uploaded archive and ends with `ok` for each server. The archives are in the bucket, under `scribble/` and `scribble-<name>/`.
+
+**Schedule it** half an hour after the backups. The `PATH` line is needed because cron does not look in `/usr/local/bin`, where the AWS CLI is installed:
+
+```bash
+sudo tee /etc/cron.d/scribble-s3 >/dev/null <<'CRON'
+PATH=/usr/local/bin:/usr/bin:/bin
+30 3 * * * root backup-to-s3.sh YOUR-BUCKET 2>&1 | logger -t scribble-s3
+CRON
+```
+
+**Check:** the next morning, `journalctl -t scribble-s3` shows the new archives.
+
+The archives hold only the database. Keep a copy of each server's `.env` somewhere safe too, such as a password manager.
+
+**To restore from S3**, download the archive with your own AWS login, in the S3 console or on your own machine, because the server's role can't:
+
+```bash
+aws s3 cp s3://YOUR-BUCKET/scribble/scribble_20261019T030000Z.db.gz .
+```
+
+Copy it to the server with `scp`, then follow [Restoring a backup](../README.md#backups) with its path as `ARCHIVE`. Try this once before you need it.
 
 ## Troubleshooting
 
@@ -252,4 +337,5 @@ The archives are on the same disk as the database. Copy them off the server too,
 - **`no PORT=host:port in …/.env`.** Add the instance's port to that file, for example `PORT=127.0.0.1:8084`, and deploy again. If the folder is not an instance, move it out of `/opt/scribble-…`.
 - **No `scribble-backup` lines in the journal.** Check that `cron` runs (`systemctl status cron`) and that the line is in the crontab of the service's user (`sudo crontab -l` for root, `sudo crontab -u <user> -l` for another user). Run the line by hand to see its output.
 - **`backup failed: database: … no such file or directory`.** The backup can't find the database. It reads `SQLITE_PATH` from `/opt/scribble/.env`, the same as the service. Check that the service and the backup run as the same user, and that the crontab line starts with `cd /opt/scribble &&`.
+- **`AccessDenied` in `journalctl -t scribble-s3`.** The role is missing a permission from step 10, or the policy names another bucket. `Unable to locate credentials` means that no role is attached to the server.
 - **`curl: (22) … 404` after many retries.** The release has no file for this server's architecture. Check that `make release` built `linux_amd64` (or `linux_arm64` on an ARM VPS).
