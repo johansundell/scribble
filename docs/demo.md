@@ -8,7 +8,7 @@ The result:
 - The demo listening on `127.0.0.1:8083`. The real server stays on `127.0.0.1:8082`.
 - nginx serving HTTPS at `demo1.sudde.net`.
 - A timer that runs [`scripts/demo-reset.sh`](../scripts/demo-reset.sh) at 04:00 Europe/Stockholm.
-- `deploy.sh` updating both instances on every release.
+- `deploy.sh` updating the demo on every release, like every other instance on the VPS.
 
 The TOTP secret and the session secret are only in the demo's `.env`. Nothing about the demo is built into the binaries, so a real server that misses a setting never runs with them.
 
@@ -183,11 +183,11 @@ sudo systemctl enable --now scribble-demo-reset.timer
 
 **Check:** `systemctl list-timers scribble-demo-reset` shows the next run at 04:00 Stockholm time (printed in the server's time zone). The next morning, `journalctl -u scribble-demo-reset -n 20` ends with `demo reset: N notes loaded`, one per file in `demo/notes`.
 
-## 7. Deploy both instances
+## 7. Deploy the demo with each release
 
-[`scripts/deploy.sh`](../scripts/deploy.sh) updates the demo after the real server when `/opt/scribble-demo/scribble-server` exists. It installs `sn` there too, so the reset uses the same release. If the demo doesn't answer after a deploy, only the demo is rolled back, and the deploy fails so that you see it. The real server keeps the new release.
+[`scripts/deploy.sh`](../scripts/deploy.sh) updates the real server first, and then every [instance](deploy-vps.md#instances) in `/opt/scribble-<name>`, so it finds the demo by itself. It checks the demo on the `PORT` in `/opt/scribble-demo/.env`, and installs `sn` there too, so the reset uses the same release. If the demo doesn't answer after a deploy, only the demo is rolled back, and the deploy fails so that you see it. The other instances keep the new release.
 
-The VPS runs its own copy of `deploy.sh`, so install the new one as in [`deploy-vps.md`, step 2](deploy-vps.md#2-install-the-deploy-script):
+The VPS runs its own copy of `deploy.sh`, which a release does not update. If that copy is older than #248, install the new one once by hand, as in [`deploy-vps.md`, step 2](deploy-vps.md#2-install-the-deploy-script):
 
 ```bash
 # on your machine
@@ -204,11 +204,11 @@ rm /tmp/deploy.sh
 sudo /opt/scribble/deploy.sh v0.0.9
 ```
 
-It prints `deployed <tag> to scribble-server`, then `deployed <tag> to scribble-demo`, and ends with `deployed <tag>`.
+The results at the end list `scribble-server: ok` and `scribble-demo: ok`, and the last line is `deployed <tag>`.
 
 ## Troubleshooting
 
-- **The demo won't start: `address already in use`.** Another service is on port 8083. Pick a free port and change it in `.env`, in the nginx site, in `deploy.sh` (`DEMO_HEALTH_URL`) and in the reset's environment (`HEALTH_URL` and `SCRIBBLE_URL`, see the top of `demo-reset.sh`).
+- **The demo won't start: `address already in use`.** Another service is on port 8083. Pick a free port and change it in `.env` (`deploy.sh` reads it there), in the nginx site and in the reset's environment (`HEALTH_URL` and `SCRIBBLE_URL`, see the top of `demo-reset.sh`).
 - **`no WEB_TOTP_SECRET in the environment or in /opt/scribble-demo/.env` in the reset.** Add `WEB_TOTP_SECRET` to the demo's `.env` (step 2).
 - **`oathtool is not installed (apt install oathtool)` in the reset.** Run `sudo apt install oathtool` (step 1).
 - **`sn login to http://127.0.0.1:8083 failed` in the reset.** The 3 tries all failed. Visitors may have used each code first: run the reset again. Otherwise check that the demo runs (`systemctl status scribble-demo`) and that the VPS clock is right (`timedatectl`), because codes depend on the time.

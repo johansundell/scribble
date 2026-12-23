@@ -1,28 +1,25 @@
 #!/usr/bin/env bash
-# Installs a published GitHub release of the scribble server on this machine
-# and restarts the service. If /healthz does not answer afterwards, the
-# previous binary is put back. The Deploy workflow
+# Installs a published GitHub release of the scribble server in every instance
+# on this machine and restarts their services. The Deploy workflow
 # (.github/workflows/deploy.yml) runs it over SSH; see docs/deploy-vps.md for
 # the setup.
 #
-# If the public demo (docs/demo.md) is installed, it is updated the same way
-# afterwards, with the sn its nightly reset uses. A demo that fails to start
-# is rolled back on its own and fails the deploy, but the real server keeps
-# the new release.
+# The main server is /opt/scribble, with the service scribble-server. It goes
+# first. Then comes every /opt/scribble-<name> that holds a scribble-server,
+# such as the public demo (docs/demo.md), with the service scribble-<name>.
+#
+# If /healthz does not answer on the PORT in an instance's .env, that instance
+# gets its previous binary back. The others are still updated, and the deploy
+# ends with an error.
 #
 # Usage: deploy.sh vX.Y.Z
 set -euo pipefail
 
-# Where the server binary lives, the systemd service name and the health
-# check URL (PORT in the service's .env).
-DIR=/opt/scribble
+# The folder that holds the instances, and how many seconds a service gets to
+# answer. The tests change them in the environment.
+ROOT="${ROOT:-/opt}"
+HEALTH_TIMEOUT="${HEALTH_TIMEOUT:-30}"
 BIN=scribble-server
-SERVICE=scribble-server
-HEALTH_URL=http://127.0.0.1:8082/healthz
-# The same for the demo; skipped while $DEMO_DIR/$BIN doesn't exist.
-DEMO_DIR=/opt/scribble-demo
-DEMO_SERVICE=scribble-demo
-DEMO_HEALTH_URL=http://127.0.0.1:8083/healthz
 REPO=johansundell/scribble
 
 TAG="${1:-}"
@@ -55,16 +52,29 @@ for f in "$NAME.tar.gz" "$NAME.sha512"; do
 done
 sha512sum -c "$NAME.sha512"
 # The archive also holds the CLI (and on amd64 the GUI). The server is
-# installed, and sn only for the demo's reset.
+# installed, and sn beside every instance but the main server: the demo's
+# nightly reset uses it.
 tar -xzf "$NAME.tar.gz" "$BIN" sn
 
-# deploy_to dir service health-url [file...] installs the server, and the
-# other files, into dir and restarts the service. If the service doesn't
-# answer at health-url, the previous files are put back (a file that had none
-# is removed) and the deploy stops with an error.
+# port_of dir prints the port from PORT in dir/.env, which is host:port or
+# :port, perhaps quoted. The last one wins, as in the server.
+port_of() {
+	sed -nE "s/^[[:space:]]*(export[[:space:]]+)?PORT[[:space:]]*=[[:space:]]*[\"']?[^\"'#[:space:]]*:([0-9]+).*/\2/p" "$1/.env" | tail -n 1
+}
+
+# deploy_to dir service [file...] installs the server, and the other files,
+# into dir and restarts the service. If the service doesn't answer /healthz,
+# the previous files are put back (a file that had none is removed) and it
+# fails. Without a port to check, it fails before it changes anything.
 deploy_to() {
-	local dir=$1 service=$2 health_url=$3
-	shift 3
+	local dir=$1 service=$2 port health_url
+	shift 2
+	port=$(port_of "$dir")
+	if [[ -z "$port" ]]; then
+		echo "no PORT=host:port in $dir/.env; $service is not updated" >&2
+		return 1
+	fi
+	health_url="http://127.0.0.1:$port/healthz"
 	# The server goes last, so a failed swap of another file leaves the
 	# running server as it was.
 	local files=("$@" "$BIN") f
@@ -82,8 +92,8 @@ deploy_to() {
 	done
 
 	if systemctl restart "$service"; then
-		# Give the service 30 seconds to answer, each request at most 5 of them.
-		local deadline=$((SECONDS + 30))
+		# Each request gets at most 5 seconds of the time to answer.
+		local deadline=$((SECONDS + HEALTH_TIMEOUT))
 		while ((SECONDS < deadline)); do
 			if curl -fsS --max-time 5 -H 'Accept: application/json' "$health_url"; then
 				echo
@@ -105,11 +115,44 @@ deploy_to() {
 		fi
 	done
 	systemctl restart "$service" || echo "restarting $service with the previous binary failed too" >&2
-	exit 1
+	return 1
 }
 
-deploy_to "$DIR" "$SERVICE" "$HEALTH_URL"
-if [[ -e "$DEMO_DIR/$BIN" ]]; then
-	deploy_to "$DEMO_DIR" "$DEMO_SERVICE" "$DEMO_HEALTH_URL" sn
+results=()
+failed=0
+
+# deploy_instance dir service [file...] runs deploy_to and notes the result.
+# The subshell stops at the first error without ending the deploy. It must not
+# be part of an if or ||, because bash ignores set -e in there.
+deploy_instance() {
+	local status
+	echo "--- $2"
+	set +e
+	(
+		set -e
+		deploy_to "$@"
+	)
+	status=$?
+	set -e
+	if ((status == 0)); then
+		results+=("$2: ok")
+	else
+		results+=("$2: FAILED")
+		failed=1
+	fi
+}
+
+deploy_instance "$ROOT/scribble" scribble-server
+for dir in "$ROOT"/scribble-*; do
+	if [[ -e "$dir/$BIN" ]]; then
+		deploy_instance "$dir" "${dir##*/}" sn
+	fi
+done
+
+echo "--- results for $TAG"
+printf '%s\n' "${results[@]}"
+if ((failed)); then
+	echo "deploying $TAG failed for at least one instance" >&2
+	exit 1
 fi
 echo "deployed $TAG"
