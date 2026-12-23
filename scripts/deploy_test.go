@@ -120,6 +120,8 @@ func (v *fakeVPS) wantFile(path, want string) {
 	}
 }
 
+// wantLog checks a fake command's log: the services that systemctl restarted
+// (without the word "restart"), or the URLs that curl checked.
 func (v *fakeVPS) wantLog(name string, want ...string) {
 	v.t.Helper()
 	raw, err := os.ReadFile(filepath.Join(v.state, name))
@@ -165,7 +167,7 @@ func TestDeployEveryInstance(t *testing.T) {
 	// The formats the server's .env reader takes.
 	v.install("scribble-anna", "# PORT=:1\nWEB_PORT=:2\nPORT=\":8084\" # Anna\r\n")
 	v.install("scribble-demo", "export PORT='127.0.0.1:8083'\n")
-	v.install("scribble-work", "PORT = [::1]:8085")
+	v.install("scribble-work", "PORT = 0.0.0.0:8085")
 	// Not an instance: no server in it.
 	if err := os.Mkdir(filepath.Join(v.root, "scribble-backups"), 0o755); err != nil {
 		t.Fatal(err)

@@ -185,7 +185,7 @@ sudo systemctl enable --now scribble-demo-reset.timer
 
 ## 7. Deploy the demo with each release
 
-[`scripts/deploy.sh`](../scripts/deploy.sh) updates the real server first, and then every [instance](deploy-vps.md#instances) in `/opt/scribble-<name>`, so it finds the demo by itself. It checks the demo on the `PORT` in `/opt/scribble-demo/.env`, and installs `sn` there too, so the reset uses the same release. If the demo doesn't answer after a deploy, only the demo is rolled back, and the deploy fails so that you see it. The other instances keep the new release.
+[`scripts/deploy.sh`](../scripts/deploy.sh) updates the main server first, and then every [instance](deploy-vps.md#instances) in `/opt/scribble-<name>`, so it finds the demo by itself. It checks the demo on the `PORT` in `/opt/scribble-demo/.env`, and installs `sn` there too, so the reset uses the same release. If the demo doesn't answer after a deploy, only the demo is rolled back, and the deploy fails so that you see it. The other instances keep the new release.
 
 The VPS runs its own copy of `deploy.sh`, which a release does not update. If that copy is older than #248, install the new one once by hand, as in [`deploy-vps.md`, step 2](deploy-vps.md#2-install-the-deploy-script):
 
