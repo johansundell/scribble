@@ -168,7 +168,13 @@ passing titles on.
 ```sh
 sn help
 sn            # no arguments does the same
+sn new --help # so does -h or --help right after any command
 ```
+
+Only the first argument after the command counts, so
+`sn append "Work log" --help` adds that text to the note. A title that is
+`-h` or `--help` goes after `--`: `sn new -- --help`. `--` works this way
+before the title in every command that takes one.
 
 ### new
 

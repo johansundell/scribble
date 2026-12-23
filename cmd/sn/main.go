@@ -75,6 +75,9 @@ Usage:
   sn login [<url>]             log in with a code from your authenticator app
   sn logout                    forget the saved login
 
+  -h or --help after a command prints this help. Put -- before a title that
+  starts with -, as in: sn show -- -todo
+
 Examples:
   sn history "Work log"        see its versions
   sn show "Work log" -r 3      print version r3
@@ -117,8 +120,14 @@ func run(args []string) error {
 	return runWith(os.Stdout, args)
 }
 
+// isHelpFlag reports whether arg asks for the usage. It counts only as the
+// first argument of sn or of a subcommand, so later text may contain it (#256).
+func isHelpFlag(arg string) bool {
+	return arg == "-h" || arg == "--help"
+}
+
 func runWith(stdout io.Writer, args []string) error {
-	if len(args) == 0 || args[0] == "help" || args[0] == "-h" || args[0] == "--help" {
+	if len(args) == 0 || args[0] == "help" || isHelpFlag(args[0]) || len(args) > 1 && isHelpFlag(args[1]) {
 		fmt.Fprintf(stdout, usage, Version)
 		return nil
 	}
@@ -155,6 +164,14 @@ func runWith(stdout io.Writer, args []string) error {
 	}
 
 	cmd, rest := args[0], args[1:]
+	switch cmd {
+	case "show", "restore", "import":
+		// These have flags, and parseFlags handles --.
+	default:
+		if len(rest) > 0 && rest[0] == "--" {
+			rest = rest[1:]
+		}
+	}
 	switch cmd {
 	case "new":
 		return cmdNew(ctx, c, rest)
