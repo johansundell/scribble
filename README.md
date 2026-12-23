@@ -177,7 +177,8 @@ See `docs/service-template.md` for all server settings (`WEB_TOTP_SECRET`,
 `SETUP_TOKEN`, `PORT`, `SQLITE_PATH`, ...), installing as a system service,
 and Docker. `docs/install-vps.md` installs the server on a new VPS behind
 nginx, with the web app, the authenticator login and `TRUSTED_PROXIES` set
-up.
+up. `docs/install-instance.md` adds an instance for another person on the
+same VPS.
 `docs/deploy-vps.md` then sets up automatic deploys: each published
 release is installed by `scripts/deploy.sh` in every instance on the VPS. An
 instance whose `/healthz` does not answer is rolled back.
