@@ -210,7 +210,7 @@ edit links over the API, #157). The policy
 - **The API only grows.** Adding endpoints or fields raises the API level by
   one. There are no versioned paths.
 - **A breaking change raises the minimum client level.** Renaming or
-  removing a field, or changing what one means, raises `minClientAPI` in
+  removing an endpoint or field, or changing what one means, raises `minClientAPI` in
   `router/apilevel.go` to the new API level.
 
 Clients say who they are in `X-Scribble-Client: <name>/<api level>
