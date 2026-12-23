@@ -256,7 +256,9 @@ The server gets access through an IAM role, so no AWS keys are stored on it. The
 - Permanently delete noncurrent versions after 90 days.
 - Delete incomplete multipart uploads after 7 days.
 
-The rule also removes the last archives of a server that has stopped making backups, 90 days after they were uploaded.
+Because versioning is on, the first action only hides an archive. It is permanently deleted 90 days later, so about 180 days after it was uploaded. Until then you can still get it back: turn on **Show versions** in the bucket and download it. To keep the notes for a shorter time, lower the number of days for noncurrent versions.
+
+The rule also applies to the last archives of a server that has stopped making backups.
 
 **Create the role** in the IAM console. First create a policy with this JSON, with your bucket's name in both places:
 
