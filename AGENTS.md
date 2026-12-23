@@ -16,9 +16,9 @@ When working on a ticket or issue, always create a dedicated branch before makin
 
 Each person has their own Scribble instance ([ADR 19](docs/adr/0019-one-instance-per-person.md)). A release updates every server and its web app automatically. The `sn` CLI and the desktop app are updated by hand, so another person's can be older than their server.
 
-- Don't add fallbacks, version checks, feature detection or compatibility shims for older servers, clients or API shapes.
+- Don't add fallbacks, version checks, feature detection or compatibility shims for older servers, clients or API shapes. The minimum client level below is the only version check.
 - When behaviour moves (for example, from the client to a server endpoint), change both sides in the same issue and delete the old path.
-- **A breaking API change must raise the minimum client level** in the same issue. A change is breaking when a client from an earlier release would stop working or misread the answer: an endpoint or field is removed or renamed, or its meaning changes. Raise `APILevel` in `router/apilevel.go` and `client/client.go` by one, and set `minClientAPI` to the new level. Outdated clients then get "too old, download the latest release" ([ADR 8](docs/adr/0008-api-level-and-minimum-client-level.md)). Adding an endpoint or field raises only `APILevel`.
+- **A breaking API change must raise the minimum client level** in the same issue. A change is breaking when a client from an earlier release would stop working or misread the answer: an endpoint or field is removed or renamed, or its meaning changes. Raise `APILevel` in `router/apilevel.go` and `client/client.go` by one, and set `minClientAPI` to the new level. Outdated clients then get "too old, download the latest release" ([ADR 8](docs/adr/0008-api-level-and-minimum-client-level.md)). The login (`/oauth/token`) is outside that check, so a breaking change there needs its own message. Adding an endpoint or field raises only `APILevel`; a new `/healthz` field raises nothing.
 - In a spec, decide a "what about older versions?" question as "not supported", without asking.
 
 ## Agent skills
