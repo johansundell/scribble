@@ -7,8 +7,8 @@
 # HTTPS at <domain>. deploy.sh finds it by its folder, so it gets each release.
 #
 # Everything is checked before anything is changed. If a step fails after
-# that, what this run added is removed again, except the certificate, so the
-# same command can be run once more.
+# that, what this run added is removed again, so the same command can be run
+# once more. Only a certificate, certbot's web folder and nginx's logs stay.
 #
 # Usage: sudo install-instance.sh <name> <domain>
 set -euo pipefail
@@ -53,7 +53,7 @@ fi
 if [[ "$(id -u)" != 0 ]]; then
 	refuse "run it as root, with sudo"
 fi
-for c in base32 certbot curl logger nginx openssl ss systemctl; do
+for c in base32 certbot curl flock logger nginx openssl ss systemctl; do
 	command -v "$c" >/dev/null || refuse "$c is not installed"
 done
 if [[ ! -x "$MAIN" ]]; then
@@ -62,6 +62,11 @@ fi
 for d in "$SYSTEMD_DIR" "$CRON_DIR" "$NGINX_DIR/sites-available" "$NGINX_DIR/sites-enabled"; do
 	[[ -d "$d" ]] || refuse "there is no folder $d"
 done
+
+# Two runs at once could pick the same port. The lock is on the main server's
+# folder, so it needs no file of its own, and it ends with the script.
+exec 9<"$ROOT/scribble"
+flock -n 9 || refuse "another install-instance.sh is running"
 
 SERVICE="scribble-$NAME"
 DIR="$ROOT/$SERVICE"
@@ -145,7 +150,7 @@ undo() {
 		rm -f "$CRON" || left+=("$CRON")
 		if [[ -L "$SITE_LINK" ]]; then
 			rm -f "$SITE_LINK" || left+=("$SITE_LINK")
-			{ nginx -t && systemctl reload nginx; } || left+=("nginx may still serve $DOMAIN: run nginx -t && systemctl reload nginx")
+			reload_nginx || left+=("nginx may still serve $DOMAIN: run nginx -t && systemctl reload nginx")
 		fi
 		rm -f "$SITE" || left+=("$SITE")
 		rm -rf "$DIR" || left+=("$DIR")
@@ -156,6 +161,9 @@ undo() {
 			echo "Then fix the problem above and run the same command again."
 		else
 			echo "What was added is removed again. Fix the problem above and run the same command again."
+		fi
+		if [[ -e "$LETSENCRYPT_DIR/live/$DOMAIN" ]]; then
+			echo "The certificate for $DOMAIN is kept for that. If you give up instead, remove it with: certbot delete --cert-name $DOMAIN"
 		fi
 	} >&2
 	exit 1
@@ -183,13 +191,12 @@ wait_for() {
 
 # reload_nginx checks every site first, so a mistake never stops the others.
 reload_nginx() {
-	nginx -t
-	systemctl reload nginx
+	nginx -t && systemctl reload nginx
 }
 
 echo "installing $SERVICE for https://$DOMAIN on 127.0.0.1:$PORT"
 
-# If this fails, another run was faster, and the folder is not ours to remove.
+# If this fails, the folder is not ours to remove, so undo is set after it.
 # Only root may look in it, because it holds the notes.
 mkdir -m 0700 "$DIR"
 STEP="" HINT="" DONE=0

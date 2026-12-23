@@ -33,6 +33,8 @@ sudo install -o root -g root -m 0755 /tmp/install-instance.sh /opt/scribble/inst
 rm /tmp/install-instance.sh
 ```
 
+The VPS runs its own copy. If `scripts/install-instance.sh` changes in the repo, copy it again.
+
 Run it with a name and the address. The name can have `a-z`, `0-9` and `-`:
 
 ```bash
@@ -52,11 +54,13 @@ Send both to the owner, and send the token privately: whoever has it can log in.
 
 The token is also in the instance's settings: `sudo grep SETUP_TOKEN /opt/scribble-isabel/.env`. It keeps working after the setup. To replace it, change it there and run `sudo systemctl restart scribble-isabel`.
 
-**Check:** take a first backup by hand. It prints the path of the archive:
+**Check:** take a first backup by hand. It prints the path of the archive, which must be in `/opt/scribble-isabel/backups`:
 
 ```bash
-sudo /opt/scribble-isabel/scribble-server backup
+sudo sh -c 'cd /opt/scribble-isabel && ./scribble-server backup'
 ```
+
+The `cd` matters: the server reads a `.env` in the current folder before its own, so from another instance's folder it could back up that one instead.
 
 The next morning, `journalctl -t scribble-isabel-backup` shows the first scheduled one. The archives are on the same disk as the notes, so copy them off the server too.
 
@@ -64,7 +68,7 @@ The next morning, `journalctl -t scribble-isabel-backup` shows the first schedul
 
 - **`nothing was changed`.** The script checks the name, the address and the server before it starts. The line above says what is wrong, for example that the name or the address is already in use.
 - **`FAILED: …`.** The line names the step that failed, with the error above it. The script has removed what it had added, so fix the cause and run the same command again. If something could not be removed, the script lists it.
-- **The certificate fails.** Usually DNS does not point to the VPS yet: check with `dig +short isabel.example.com`. Let's Encrypt allows only a few failed attempts per hour, so check before you try again. A certificate that was already issued is kept, and used the next time.
+- **The certificate fails.** Usually DNS does not point to the VPS yet: check with `dig +short isabel.example.com`. Let's Encrypt allows only a few failed attempts per hour, so check before you try again. A certificate that was already issued is kept, and used the next time. If you give up instead, remove it with `sudo certbot delete --cert-name isabel.example.com`.
 
 ## Restore a backup
 
@@ -101,8 +105,7 @@ This deletes the notes and their backups. Take a last backup and copy it to a sa
 NAME=isabel
 DOMAIN=isabel.example.com
 
-sudo /opt/scribble-$NAME/scribble-server backup
-sudo sh -c "cp /opt/scribble-$NAME/backups/*.db.gz /root/"
+sudo sh -c "cd /opt/scribble-$NAME && ./scribble-server backup && cp backups/*.db.gz /root/"
 ```
 
 Then remove the site, the certificate, the service and the folder, in this order:

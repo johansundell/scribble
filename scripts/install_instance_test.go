@@ -359,6 +359,41 @@ func TestInstallInstanceRefuses(t *testing.T) {
 	}
 }
 
+// Two runs at the same time could pick the same port.
+func TestInstallInstanceRefusesSecondRun(t *testing.T) {
+	t.Parallel()
+	if _, err := exec.LookPath("flock"); err != nil {
+		t.Skip("no flock")
+	}
+	v := newInstanceVPS(t)
+	// certbot starts the second run in the middle of the first.
+	v.command("certbot", `bash install-instance.sh anna anna.example.com; echo "second run: $?"; exit 1`)
+	out, _ := v.run("isabel", "isabel.example.com")
+	wantLines(t, out, "another install-instance.sh is running", "second run: 2")
+}
+
+// Both scripts are copied to the VPS alone, so each has its own port_of. They
+// must read .env the same way.
+func TestPortOfIsTheSame(t *testing.T) {
+	t.Parallel()
+	portOf := regexp.MustCompile(`(?ms)^port_of\(\) \{\n.*?^\}$`)
+	var bodies []string
+	for _, script := range []string{"deploy.sh", "install-instance.sh"} {
+		raw, err := os.ReadFile(script)
+		if err != nil {
+			t.Fatal(err)
+		}
+		body := portOf.FindString(string(raw))
+		if body == "" {
+			t.Fatalf("no port_of in %s", script)
+		}
+		bodies = append(bodies, body)
+	}
+	if bodies[0] != bodies[1] {
+		t.Errorf("port_of differs:\n%s\n%s", bodies[0], bodies[1])
+	}
+}
+
 // A name in a comment, or a part of another name, is not in use.
 func TestInstallInstanceSimilarDomains(t *testing.T) {
 	t.Parallel()
@@ -405,7 +440,7 @@ func TestInstallInstanceFailsAndRetries(t *testing.T) {
 		{"service does not answer", "down-8083", []string{"wait for http://127.0.0.1:8083/healthz", "the log of scribble-isabel"}},
 		{"nginx does not reload", "norestart-nginx", []string{"reload nginx"}},
 		{"no certificate", "no-cert", []string{"get a certificate for isabel.example.com", "Challenge failed for domain", "DNS"}},
-		{"HTTPS does not answer", "down-", []string{"wait for https://isabel.example.com/healthz"}},
+		{"HTTPS does not answer", "down-", []string{"wait for https://isabel.example.com/healthz", "certbot delete --cert-name isabel.example.com"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
