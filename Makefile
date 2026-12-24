@@ -100,7 +100,7 @@ release: dist #docker-push
 	comparison="$$latest_tag..HEAD"; \
 	if [ -z "$$latest_tag" ]; then comparison=""; fi; \
 	changelog=$$(git log $$comparison --oneline --no-merges); \
-	github-release $(GHACCOUNT)/$(GHREPO) $(VERSION) "$$(git rev-parse --abbrev-ref HEAD)" "**Changelog**<br/>$$changelog" 'dist/*'; \
+	github-release $(GHACCOUNT)/$(GHREPO) $(VERSION) "$$(git rev-parse --abbrev-ref HEAD)" "**Changelog**<br/>$$changelog" 'dist/*' && \
 	git pull
 
 # Renders every app icon from the vector source (#106). The maskable and
@@ -120,8 +120,9 @@ icons:
 	cp assets/img/icon.ico cmd/scribble-gui/icon.ico
 	rsvg-convert -w 64 -h 64 $(ICON_SRC) -o cmd/scribble-gui/tray.png
 
-# Bumps version, runs tests, commits and pushes to master, and runs make release.
-# Usage: make bump-release [BUMP=patch|minor|major|vX.Y.Z] [DRY_RUN=1]
+# Bumps VERSION, runs the tests, commits and pushes to the default branch, and
+# runs make release. Usage:
+# make bump-release [BUMP=patch|minor|major|vX.Y.Z] [DRY_RUN=1]
 bump-release:
 	@DRY_RUN=$(DRY_RUN) ./scripts/bump-release.sh $(BUMP)
 
