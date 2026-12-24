@@ -465,25 +465,17 @@ func cmdProjects(ctx context.Context, c *client.Client, w io.Writer, args []stri
 	return fmt.Errorf("usage: sn projects [<name>]")
 }
 
-// cmdAutoLink turns bare mentions of other notes' titles in one note into
-// [[links]] and saves it, for users who ask for it.
+// cmdAutoLink has the server turn bare mentions of other notes' titles in
+// one note into [[links]] and save it, for users who ask for it.
 func cmdAutoLink(ctx context.Context, c *client.Client, w io.Writer, args []string) error {
 	return withNote(ctx, c, args, 1, func(n *notes.Note, _ []string) error {
-		list, err := c.List(ctx, "")
+		_, linked, err := c.AutoLink(ctx, n.ID, n.Revision)
 		if err != nil {
-			return err
+			return explain(err, n.Title)
 		}
-		titles := make([]string, len(list))
-		for i, other := range list {
-			titles[i] = other.Title
-		}
-		body, linked := notes.AutoLink(n.Body, titles)
 		if linked == 0 {
 			fmt.Fprintln(w, "no mentions to link")
 			return nil
-		}
-		if _, err := c.Update(ctx, n.ID, body, n.Revision); err != nil {
-			return explain(err, n.Title)
 		}
 		fmt.Fprintf(w, "linked %d mention(s) in %q\n", linked, n.Title)
 		return nil

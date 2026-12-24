@@ -334,8 +334,10 @@ It fails if a note with the new title already exists.
 ### autolink
 
 Finds plain mentions of other notes' titles in one note, turns them into
-`[[links]]`, and saves the note. It prints how many mentions it linked, or
-`no mentions to link`.
+`[[links]]`, and saves the note as a version with the reason `autolink` in
+its [history](#history). It prints how many mentions it linked, or
+`no mentions to link`. If the note is changed elsewhere at the same time,
+nothing is linked.
 
 ```sh
 sn autolink "Work log"

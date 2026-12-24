@@ -312,6 +312,33 @@ func TestClientShareRefusedWithTheWebAppOff(t *testing.T) {
 	}
 }
 
+func TestClientAutoLink(t *testing.T) {
+	ctx := context.Background()
+	c := newClient(t)
+	a, err := c.Create(ctx, "# Alpha\nsee Beta")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.Create(ctx, "# Beta"); err != nil {
+		t.Fatal(err)
+	}
+
+	if _, _, err := c.AutoLink(ctx, a.ID, a.Revision+1); !client.IsStale(err) {
+		t.Errorf("stale auto-link: want stale, got %v", err)
+	}
+	n, linked, err := c.AutoLink(ctx, a.ID, a.Revision)
+	if err != nil || linked != 1 || n.Body != "# Alpha\nsee [[Beta]]" {
+		t.Fatalf("AutoLink: %v, linked %d, %+v", err, linked, n)
+	}
+	again, linked, err := c.AutoLink(ctx, a.ID, n.Revision)
+	if err != nil || linked != 0 || again.Revision != n.Revision {
+		t.Errorf("second AutoLink: %v, linked %d, %+v", err, linked, again)
+	}
+	if _, _, err := c.AutoLink(ctx, 999, 0); !client.IsNotFound(err) {
+		t.Errorf("auto-link missing note: want not found, got %v", err)
+	}
+}
+
 func TestClientPin(t *testing.T) {
 	ctx := context.Background()
 	c := newClient(t)

@@ -237,6 +237,38 @@ func (h *Handler) PinNote(c *gin.Context) error {
 	return nil
 }
 
+type autoLinkRequest struct {
+	// BaseRevision works as in noteRequest.
+	BaseRevision int64 `json:"base_revision"`
+}
+
+// autoLinkResponse is the POST /notes/:id/autolink body: the note as it is
+// now, and how many mentions were linked.
+type autoLinkResponse struct {
+	Note   *notes.Note `json:"note"`
+	Linked int         `json:"linked"`
+}
+
+// AutoLinkNote handles POST /notes/:id/autolink (#240): it turns bare
+// mentions of other notes' titles in the note into [[links]]. With none to
+// link nothing is saved.
+func (h *Handler) AutoLinkNote(c *gin.Context) error {
+	id, err := noteID(c)
+	if err != nil {
+		return err
+	}
+	var req autoLinkRequest
+	if err := bindJSON(c, &req); err != nil {
+		return err
+	}
+	n, linked, err := h.store.AutoLinkNote(c.Request.Context(), id, req.BaseRevision)
+	if err != nil {
+		return noteError(err)
+	}
+	c.JSON(http.StatusOK, autoLinkResponse{Note: n, Linked: linked})
+	return nil
+}
+
 // NoteChanges handles GET /changes?since=N for sync: every note (deleted
 // ones flagged) that changed after sequence N.
 func (h *Handler) NoteChanges(c *gin.Context) error {

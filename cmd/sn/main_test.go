@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
@@ -111,6 +112,9 @@ func TestCmdAutoLink(t *testing.T) {
 	if want := "# Plans\nsee [[groceries]] and [[Go Tips]], [[Go]]"; n.Body != want {
 		t.Errorf("body = %q, want %q", n.Body, want)
 	}
+	if vs, err := c.Versions(ctx, n.ID); err != nil || len(vs) != 2 || vs[0].Reason != "autolink" {
+		t.Errorf("history = %+v, %v, want the newest version's reason autolink", vs, err)
+	}
 
 	out.Reset()
 	if err := cmdAutoLink(ctx, c, &out, []string{"Plans"}); err != nil {
@@ -121,6 +125,47 @@ func TestCmdAutoLink(t *testing.T) {
 	}
 	if err := cmdAutoLink(ctx, c, &out, nil); err == nil {
 		t.Error("missing title should be refused")
+	}
+}
+
+// roundTripFunc is an http.RoundTripper made of a function.
+type roundTripFunc func(*http.Request) (*http.Response, error)
+
+func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+// A note saved elsewhere after sn looked it up is not linked.
+func TestCmdAutoLinkStale(t *testing.T) {
+	ctx := context.Background()
+	url := newServerURL(t, "tok")
+	other := client.New(url, "tok")
+	plans, err := other.Create(ctx, "# Plans\nsee Groceries")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := other.Create(ctx, "# Groceries\nmilk"); err != nil {
+		t.Fatal(err)
+	}
+
+	const edited = "# Plans\nsee Groceries soon"
+	c := client.New(url, "tok")
+	c.HTTP.Transport = roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		if r.Method != http.MethodGet {
+			if _, err := other.Update(ctx, plans.ID, edited, 0); err != nil {
+				t.Error(err)
+			}
+		}
+		return http.DefaultTransport.RoundTrip(r)
+	})
+	var out bytes.Buffer
+	err = cmdAutoLink(ctx, c, &out, []string{"Plans"})
+	if err == nil || !strings.Contains(err.Error(), "changed elsewhere") {
+		t.Errorf("stale auto-link: got %v, want the changed-elsewhere error", err)
+	}
+	if out.Len() != 0 {
+		t.Errorf("stale auto-link printed %q", out.String())
+	}
+	if n, err := other.Get(ctx, plans.ID); err != nil || n.Body != edited {
+		t.Errorf("note = %+v, %v, want the other edit kept", n, err)
 	}
 }
 
