@@ -508,8 +508,16 @@ placeholder goes and the editor says why.
   note stays reachable for whoever saw it after the link is revoked.
 - Notes may show images from `http(s)` URLs and from `/images/`; any other
   source is shown as its text. Images are never wider than the note.
-- The desktop app, `sn`, offline copies and the FileMaker replica show the
-  `![…](/images/…)` text as it is.
+- **The desktop app** shows the images in its notes and their history (#278).
+  A click on one opens it in the browser, or follows the link the note puts
+  around it. In a table cell it is a link with the alt text, and in a task
+  item it shows below the item. Uploaded images
+  you have looked at are kept on the computer, up to 500 MB in the user's
+  cache folder (`scribble/images`), so they show offline too. SVG and
+  animated WebP, images over 10 MB or 50 megapixels, and any that can't be
+  loaded show their alt text.
+- `sn`, offline copies and the FileMaker replica show the `![…](/images/…)`
+  text as it is.
 
 ## Export and import
 

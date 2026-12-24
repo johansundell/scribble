@@ -1,7 +1,7 @@
 # 16. Images live in the database behind public hash URLs
 
 - **Status:** Accepted
-- **Tickets:** #201
+- **Tickets:** #201, #278
 
 ## Context
 
@@ -17,7 +17,8 @@ An image needs somewhere to live, a URL a note can hold, and a rule for who may 
 - **Upload:** `POST /app/images` with the web app's session (and its same-origin check), and `POST /e/<token>/images` with an edit link's token as the key, like the link's save (no same-origin check). Revoking the link stops further uploads; what was uploaded stays. Only PNG, JPEG, GIF and WebP, up to 10 MB; SVG, which can carry script, is refused with everything else. A JPEG's APP1 segments (EXIF and XMP, which can hold GPS position) are removed before it is hashed, so the hash is of what is stored and stripping again changes nothing.
 - **Editor:** an Image button, dropping a file on the text and pasting one all share one upload, which holds the place with `![Uploading <name>…]()` until it is replaced by the reference, or removed, with an error, if the upload fails.
 - **Export and import** ([#117](../../README.md#export-and-import)) carry the images as `images/<sha256>.<ext>`. Import checks each as an upload is checked, and that its name is the one its bytes give it. The archive limit goes from 64 MB to 512 MB.
-- **Unchanged:** the FileMaker replica, the desktop app, `sn` and offline copies keep the Markdown and show the reference as text.
+- **Desktop app** (#278): shows images from the same sources as the web app, never a local file, with its own loader instead of Fyne's, which blocks the window. It asks for them without the login token, which `/images/` doesn't need, and checks an uploaded image against the hash in its name. Uploaded images that were viewed are kept in the user's cache folder, up to 500 MB, so they show offline. One folder serves every server, since the same hash means the same bytes.
+- **Unchanged:** the FileMaker replica, `sn` and offline copies keep the Markdown and show the reference as text.
 - There is no token-authenticated upload in the API yet; `POST /images` can come later.
 
 ## Consequences

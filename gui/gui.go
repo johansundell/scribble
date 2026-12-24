@@ -89,12 +89,15 @@ type UI struct {
 	pinItem                                                 *fyne.MenuItem // pins or unpins the open note (#140)
 	lastFocus                                               editable       // the text field or viewer that had focus last, nil if another widget did
 
-	w       fyne.Window
-	c       *client.Client
-	store   *offline.Store // the local copy all reads come from
-	hasTray bool
-	offline bool // the last sync could not reach the server
-	resets  int  // how many times a sync found the server's database replaced
+	w      fyne.Window
+	c      *client.Client
+	store  *offline.Store // the local copy all reads come from
+	images *imageLoader
+	// historyViewer is the open history dialog's viewer, nil if none.
+	historyViewer *Viewer
+	hasTray       bool
+	offline       bool // the last sync could not reach the server
+	resets        int  // how many times a sync found the server's database replaced
 	// outdated is set once the server refuses this version as too old
 	// (426): syncing stops for good. The sync goroutine reads it too.
 	outdated   atomic.Bool
@@ -114,7 +117,7 @@ type UI struct {
 // store, its local copy. It does not wait for the server: call Sync or
 // StartSync to bring the copy up to date.
 func New(w fyne.Window, c *client.Client, store *offline.Store) *UI {
-	ui := &UI{w: w, c: c, store: store}
+	ui := &UI{w: w, c: c, store: store, images: newImageLoader()}
 	ui.List = &NoteList{ui: ui, List: widget.List{
 		Length:     func() int { return len(ui.notes) },
 		CreateItem: func() fyne.CanvasObject { return newNoteRow(ui) },
@@ -382,6 +385,7 @@ func (ui *UI) follow(title string) {
 // the #project tag below an empty title line, so the note stays in view.
 func (ui *UI) startNote() {
 	ui.current = &notes.Note{}
+	ui.Viewer.showNote(renderedNote{}) // stops loading the last note's images
 	ui.draftTag = ""
 	text := ""
 	if p := ui.activeProject(); p != "" {
@@ -420,16 +424,42 @@ func (ui *UI) unlessUnsaved(then func()) {
 // parseMarkdown builds a RichText from markdown text. Swappable for testing.
 var parseMarkdown = widget.NewRichTextFromMarkdown
 
+// renderedNote is a note's text as segments for a Viewer.
+type renderedNote struct {
+	segs  []widget.RichTextSegment
+	found *foundImages // the images in segs; nil if none were looked for
+}
+
+// images returns the images in n, except those in table cells.
+func (n renderedNote) images() []*noteImage {
+	if n.found == nil {
+		return nil
+	}
+	return n.found.images
+}
+
+// isAltText reports whether s, in a table cell, is there for an image.
+func (n renderedNote) isAltText(s widget.RichTextSegment) bool {
+	return n.found != nil && n.found.cellAlts[s]
+}
+
 // parseMarkdownSafe parses markdown content into RichText segments,
 // recovering from any panic in Fyne's renderer and returning an error.
-// Code blocks get their language and a Copy button, and use hooks.
-func parseMarkdownSafe(content string, hooks *codeHooks) (segs []widget.RichTextSegment, err error) {
+// Code blocks get their language and a Copy button, and use hooks. Uploaded
+// images are those of the server at baseURL.
+func parseMarkdownSafe(content, baseURL string, hooks *codeHooks) (n renderedNote, err error) {
 	defer func() {
 		if r := recover(); r != nil {
 			err = fmt.Errorf("markdown parser: %v", r)
 		}
 	}()
-	return withCodeBlocks(content, parseMarkdown(content).Segments, hooks), nil
+	content, found := takeImages(content, baseURL)
+	// Flatten task items so inline formatting does not panic Fyne's
+	// markdown renderer or get cut short; without the images, which would
+	// be lost.
+	content = notes.FlattenTaskItemsForView(content)
+	segs := withCodeBlocks(content, parseMarkdown(content).Segments, hooks)
+	return renderedNote{found.place(segs), found}, nil
 }
 
 // renderFailed is what to say when renderNote fails.
@@ -440,32 +470,30 @@ const renderFailed = "Failed to render note as Markdown; showing raw text."
 // it returns the raw text and the error. Hook the links (see eachLink)
 // before the viewer sees the segments: hyperlink and table visuals copy
 // OnTapped when created.
-func renderNote(body string, hooks *codeHooks) ([]widget.RichTextSegment, error) {
+func renderNote(body, baseURL string, hooks *codeHooks) (renderedNote, error) {
 	// [[links]] first, or "[[Plan #2]]" would lose its tag to a project
-	// link. Flatten task items so inline formatting does not panic Fyne's
-	// markdown renderer or get cut short.
-	md := notes.FlattenTaskItemsForView(notes.LinkifyProjectsForView(notes.LinkifyForView(body)))
-	segs, err := parseMarkdownSafe(md, hooks)
+	// link.
+	md := notes.LinkifyProjectsForView(notes.LinkifyForView(body))
+	n, err := parseMarkdownSafe(md, baseURL, hooks)
 	if err != nil {
-		return []widget.RichTextSegment{&widget.TextSegment{Text: body}}, err
+		return renderedNote{segs: []widget.RichTextSegment{&widget.TextSegment{Text: body}}}, err
 	}
-	return segs, nil
+	return n, nil
 }
 
 // showView switches to view mode, rendering the editor's text with its
 // [[links]] as links that open the note and its #project tags as links that
 // switch the project filter.
 func (ui *UI) showView() {
-	segs, err := renderNote(ui.Editor.Text, &codeHooks{
+	n, err := renderNote(ui.Editor.Text, ui.c.BaseURL, &codeHooks{
 		copied:   func() { ui.Status.SetText("Copied code to clipboard") },
 		scrolled: ui.viewScroll.Scrolled,
 	})
 	if err != nil {
 		ui.Status.SetText(renderFailed)
 	}
-	ui.hookLinks(segs)
-	ui.Viewer.Segments = segs
-	ui.Viewer.Refresh()
+	ui.hookLinks(n.segs)
+	ui.Viewer.showNote(n)
 	if ui.w.Canvas().Focused() == ui.Editor {
 		// A shortcut leaves the focus where it was, and the editor
 		// would go on taking keys while hidden.
@@ -494,13 +522,17 @@ func (ui *UI) hookLinks(segs []widget.RichTextSegment) {
 // isProjectLink reports whether u is a link LinkifyProjectsForView made.
 func isProjectLink(u *url.URL) bool { return u != nil && u.Scheme == "project" }
 
-// eachLink calls f for every link in segs. Lists and tables nest their
-// segments, so it recurses.
+// eachLink calls f for every link in segs, those on images too. Lists and
+// tables nest their segments, so it recurses.
 func eachLink(segs []widget.RichTextSegment, f func(*widget.HyperlinkSegment)) {
 	for _, s := range segs {
 		switch s := s.(type) {
 		case *widget.HyperlinkSegment:
 			f(s)
+		case *noteImage:
+			if s.link != nil {
+				f(s.link)
+			}
 		case *widget.TableSegment:
 			for _, cell := range s.Headers {
 				eachLink(cell, f)
@@ -901,6 +933,12 @@ func (ui *UI) synced(r offline.Report, err error) {
 	}
 	ui.reload()
 	ui.followOpenNote()
+	if wasOffline && !ui.offline {
+		ui.Viewer.retryUploads()
+		if ui.historyViewer != nil {
+			ui.historyViewer.retryUploads()
+		}
+	}
 }
 
 // resetNotice is the status line after a sync found the server's database
