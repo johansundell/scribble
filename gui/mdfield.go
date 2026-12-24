@@ -57,7 +57,8 @@ func isShift(e *fyne.KeyEvent) bool {
 }
 
 // TypedKey is called when a key is typed. Enter at the end of a list item
-// continues the list; Shift+Enter is a plain newline.
+// continues the list; Shift+Enter is a plain newline. F1 opens the keyboard
+// shortcuts.
 func (f *TextField) TypedKey(e *fyne.KeyEvent) {
 	shift := f.shift
 	if f.holdTyped(func() {
@@ -66,6 +67,10 @@ func (f *TextField) TypedKey(e *fyne.KeyEvent) {
 		f.TypedKey(e)
 		f.shift = now
 	}) {
+		return
+	}
+	if e.Name == fyne.KeyF1 {
+		f.ui.typedKey(e)
 		return
 	}
 	if f.markdown && (e.Name == fyne.KeyReturn || e.Name == fyne.KeyEnter) && !f.shift && f.SelectedText() == "" {

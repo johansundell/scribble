@@ -110,7 +110,7 @@ HTML in a note is shown as text, never run.
 
 ## Keyboard shortcuts
 
-Press `?` for keyboard shortcuts (in the app, outside a text field).
+Press `?` for keyboard shortcuts (in the app, outside a text field). In the desktop app, choose Help > Keyboard shortcuts.
 
 ## Code blocks
 

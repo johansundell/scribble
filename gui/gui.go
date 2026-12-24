@@ -97,6 +97,9 @@ type UI struct {
 	pinItem                                                 *fyne.MenuItem // pins or unpins the open note (#140)
 	lastFocus                                               editable       // the text field or viewer that had focus last, nil if another widget did
 
+	shortcutsItem             *fyne.MenuItem // opens the Keyboard shortcuts dialog, as F1 does (#281)
+	newNoteHotkey, showHotkey hotkeyState    // the global hotkeys, for that dialog
+
 	w      fyne.Window
 	c      *client.Client
 	store  *offline.Store // the local copy all reads come from

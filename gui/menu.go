@@ -30,6 +30,7 @@ func (ui *UI) setupMenu() {
 	ui.historyItem = menuItem("History…", nil, ui.whenEnabled(ui.History, ui.showHistory))
 	ui.pinItem = menuItem("Pin note", nil, ui.unlessDialog(ui.togglePinCurrent))
 	ui.toggleItem = menuItem("Edit note", ctrl(fyne.KeyE), ui.whenEnabled(ui.EditToggle, ui.toggleMode))
+	ui.shortcutsItem = menuItem("Keyboard shortcuts", &desktop.CustomShortcut{KeyName: fyne.KeyF1}, ui.unlessDialog(ui.showShortcuts))
 	// Our own Quit asks about unsaved changes; with it last, Fyne adds none.
 	quit := menuItem("Quit", ctrl(fyne.KeyQ), ui.quit)
 	quit.IsQuit = true
@@ -76,12 +77,17 @@ func (ui *UI) setupMenu() {
 			menuItem("Appearance…", nil, ui.unlessDialog(ui.showAppearance)),
 		),
 		fyne.NewMenu("Help",
+			menuItem("Markdown help", nil, ui.unlessDialog(ui.showMarkdownHelp)),
+			ui.shortcutsItem,
+			menuItem("Full help", nil, ui.unlessDialog(ui.openFullHelp)),
+			fyne.NewMenuItemSeparator(),
 			menuItem("About Scribble", nil, ui.unlessDialog(ui.showAbout)),
 		),
 	)
 	ui.w.SetMainMenu(ui.menu)
-	// The window only runs menu shortcuts with a modifier, so F2 is caught
-	// here with nothing focused and by the note list after a click on it.
+	// The window only runs menu shortcuts with a modifier, so F1 and F2 are
+	// caught here with nothing focused and by the note list after a click
+	// on it. The text fields catch F1.
 	ui.w.Canvas().SetOnTypedKey(func(e *fyne.KeyEvent) { ui.typedKey(e) })
 }
 
@@ -156,13 +162,17 @@ func (ui *UI) newToolbarButton(label string, action func()) *widget.Button {
 	return b
 }
 
-// typedKey handles a key press that reached no widget, or the note list.
-// It reports whether it used the key.
+// typedKey handles a key press that reached no widget, or the note list or
+// viewer. It reports whether it used the key.
 func (ui *UI) typedKey(e *fyne.KeyEvent) bool {
-	if e.Name != fyne.KeyF2 {
+	switch e.Name {
+	case fyne.KeyF1:
+		ui.shortcutsItem.Action()
+	case fyne.KeyF2:
+		ui.renameItem.Action()
+	default:
 		return false
 	}
-	ui.renameItem.Action()
 	return true
 }
 
@@ -237,8 +247,8 @@ func (ui *UI) updateMenu() {
 	}
 }
 
-// NoteList is the note list. It passes key presses to typedKey first, so F2
-// renames the note after a click on it has focused the list.
+// NoteList is the note list. It passes key presses to typedKey first, so F1
+// and F2 work after a click on a note has focused the list.
 type NoteList struct {
 	widget.List
 	ui *UI
