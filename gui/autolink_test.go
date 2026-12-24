@@ -102,7 +102,7 @@ func TestAutoLinkWithNothingToLink(t *testing.T) {
 	}
 }
 
-func TestAutoLinkSitsBetweenShareAndRename(t *testing.T) {
+func TestAutoLinkSitsBetweenShareAndHistory(t *testing.T) {
 	c := newServer(t)
 	_, w := openPlans(t, c)
 
@@ -112,7 +112,7 @@ func TestAutoLinkSitsBetweenShareAndRename(t *testing.T) {
 			buttons = append(buttons, b.Text)
 		}
 	}
-	if got := strings.Join(buttons, ","); !strings.Contains(got, "Share,Auto-link,Rename,Delete") {
+	if got := strings.Join(buttons, ","); !strings.Contains(got, "Share,Auto-link,History,Rename,Delete") {
 		t.Errorf("buttons %s", got)
 	}
 
@@ -120,7 +120,7 @@ func TestAutoLinkSitsBetweenShareAndRename(t *testing.T) {
 	for _, item := range w.MainMenu().Items[0].Items {
 		items = append(items, item.Label)
 	}
-	if got := strings.Join(items, ","); !strings.Contains(got, ",Auto-link,Rename…,") {
+	if got := strings.Join(items, ","); !strings.Contains(got, ",Auto-link,History…,Rename…,") {
 		t.Errorf("File menu %s", got)
 	}
 	if s := menuItem(t, w, "File", "Auto-link").Shortcut; s != nil {

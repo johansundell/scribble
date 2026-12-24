@@ -5,6 +5,7 @@ package gui
 import (
 	"context"
 	"fmt"
+	"net/url"
 	"slices"
 	"strconv"
 	"strings"
@@ -52,6 +53,7 @@ type UI struct {
 	Delete     *widget.Button
 	Share      *widget.Button // opens the open note's Share dialog (#142)
 	AutoLink   *widget.Button // links the open note's mentions of other notes (#241)
+	History    *widget.Button // opens the open note's history dialog (#277)
 
 	// Backlinks is the "Linked from" panel: a button per note that links to
 	// the open one, hidden when there are none.
@@ -83,7 +85,7 @@ type UI struct {
 
 	menu                                                    *fyne.MainMenu
 	saveItem, renameItem, deleteItem, toggleItem, shareItem *fyne.MenuItem // greyed out like their toolbar buttons
-	autoLinkItem                                            *fyne.MenuItem // greyed out like AutoLink
+	autoLinkItem, historyItem                               *fyne.MenuItem // greyed out like AutoLink and History
 	pinItem                                                 *fyne.MenuItem // pins or unpins the open note (#140)
 	lastFocus                                               editable       // the text field or viewer that had focus last, nil if another widget did
 
@@ -92,6 +94,7 @@ type UI struct {
 	store   *offline.Store // the local copy all reads come from
 	hasTray bool
 	offline bool // the last sync could not reach the server
+	resets  int  // how many times a sync found the server's database replaced
 	// outdated is set once the server refuses this version as too old
 	// (426): syncing stops for good. The sync goroutine reads it too.
 	outdated   atomic.Bool
@@ -144,6 +147,7 @@ func New(w fyne.Window, c *client.Client, store *offline.Store) *UI {
 	ui.Delete = widget.NewButton("Delete", ui.confirmDelete)
 	ui.Share = widget.NewButton("Share", ui.showShare)
 	ui.AutoLink = widget.NewButton("Auto-link", ui.autoLink)
+	ui.History = widget.NewButton("History", ui.showHistory)
 	ui.Status = widget.NewLabel("")
 	ui.Status.Wrapping = fyne.TextWrapWord
 	ui.ConnStatus = newConnStatus(ui)
@@ -154,7 +158,7 @@ func New(w fyne.Window, c *client.Client, store *offline.Store) *UI {
 		container.NewHScroll(ui.backlinkButtons))
 	ui.Backlinks.Hide()
 
-	toolbar := container.NewHBox(ui.NewNote, ui.EditToggle, ui.Save, layout.NewSpacer(), ui.Share, ui.AutoLink, ui.Rename, ui.Delete)
+	toolbar := container.NewHBox(ui.NewNote, ui.EditToggle, ui.Save, layout.NewSpacer(), ui.Share, ui.AutoLink, ui.History, ui.Rename, ui.Delete)
 	split := container.NewHSplit(
 		container.NewBorder(container.NewVBox(ui.Project, ui.Search), nil, nil, nil, ui.List),
 		container.NewBorder(toolbar, ui.Backlinks, nil, nil,
@@ -428,23 +432,36 @@ func parseMarkdownSafe(content string, hooks *codeHooks) (segs []widget.RichText
 	return withCodeBlocks(content, parseMarkdown(content).Segments, hooks), nil
 }
 
+// renderFailed is what to say when renderNote fails.
+const renderFailed = "Failed to render note as Markdown; showing raw text."
+
+// renderNote renders a note's text for a Viewer, with its [[links]] as
+// note:/// links and its #project tags as project:// links. If that fails
+// it returns the raw text and the error. Hook the links (see eachLink)
+// before the viewer sees the segments: hyperlink and table visuals copy
+// OnTapped when created.
+func renderNote(body string, hooks *codeHooks) ([]widget.RichTextSegment, error) {
+	// [[links]] first, or "[[Plan #2]]" would lose its tag to a project
+	// link. Flatten task items so inline formatting does not panic Fyne's
+	// markdown renderer or get cut short.
+	md := notes.FlattenTaskItemsForView(notes.LinkifyProjectsForView(notes.LinkifyForView(body)))
+	segs, err := parseMarkdownSafe(md, hooks)
+	if err != nil {
+		return []widget.RichTextSegment{&widget.TextSegment{Text: body}}, err
+	}
+	return segs, nil
+}
+
 // showView switches to view mode, rendering the editor's text with its
 // [[links]] as links that open the note and its #project tags as links that
 // switch the project filter.
 func (ui *UI) showView() {
-	// [[links]] first, or "[[Plan #2]]" would lose its tag to a project
-	// link. Flatten task items so inline formatting does not panic Fyne's
-	// markdown renderer or get cut short. Parse off-screen and hook the
-	// links before the viewer sees the segments: hyperlink and table
-	// visuals copy OnTapped when created.
-	md := notes.FlattenTaskItemsForView(notes.LinkifyProjectsForView(notes.LinkifyForView(ui.Editor.Text)))
-	segs, err := parseMarkdownSafe(md, &codeHooks{
+	segs, err := renderNote(ui.Editor.Text, &codeHooks{
 		copied:   func() { ui.Status.SetText("Copied code to clipboard") },
 		scrolled: ui.viewScroll.Scrolled,
 	})
 	if err != nil {
-		ui.Status.SetText("Failed to render note as Markdown; showing raw text.")
-		segs = []widget.RichTextSegment{&widget.TextSegment{Text: ui.Editor.Text}}
+		ui.Status.SetText(renderFailed)
 	}
 	ui.hookLinks(segs)
 	ui.Viewer.Segments = segs
@@ -462,31 +479,41 @@ func (ui *UI) showView() {
 }
 
 // hookLinks makes note:/// links open their note and project:// links
-// select their project, instead of asking the OS to open the URL. Lists and
-// tables nest their segments, so it recurses.
+// select their project, instead of asking the OS to open the URL.
 func (ui *UI) hookLinks(segs []widget.RichTextSegment) {
+	eachLink(segs, func(l *widget.HyperlinkSegment) {
+		if title, ok := notes.LinkTitle(l.URL); ok {
+			l.OnTapped = func() { ui.unlessUnsaved(func() { ui.follow(title) }) }
+		} else if isProjectLink(l.URL) {
+			name := l.URL.Host
+			l.OnTapped = func() { ui.selectProject(name) }
+		}
+	})
+}
+
+// isProjectLink reports whether u is a link LinkifyProjectsForView made.
+func isProjectLink(u *url.URL) bool { return u != nil && u.Scheme == "project" }
+
+// eachLink calls f for every link in segs. Lists and tables nest their
+// segments, so it recurses.
+func eachLink(segs []widget.RichTextSegment, f func(*widget.HyperlinkSegment)) {
 	for _, s := range segs {
 		switch s := s.(type) {
 		case *widget.HyperlinkSegment:
-			if title, ok := notes.LinkTitle(s.URL); ok {
-				s.OnTapped = func() { ui.unlessUnsaved(func() { ui.follow(title) }) }
-			} else if s.URL != nil && s.URL.Scheme == "project" {
-				name := s.URL.Host
-				s.OnTapped = func() { ui.selectProject(name) }
-			}
+			f(s)
 		case *widget.TableSegment:
 			for _, cell := range s.Headers {
-				ui.hookLinks(cell)
+				eachLink(cell, f)
 			}
 			for _, row := range s.Rows {
 				for _, cell := range row {
-					ui.hookLinks(cell)
+					eachLink(cell, f)
 				}
 			}
 		case interface {
 			Segments() []widget.RichTextSegment
 		}:
-			ui.hookLinks(s.Segments())
+			eachLink(s.Segments(), f)
 		}
 	}
 }
@@ -527,6 +554,7 @@ func (ui *UI) updateButtons() {
 	setEnabled(ui.Save, ui.hasUnsavedChanges())
 	setEnabled(ui.Rename, ui.canRewrite())
 	setEnabled(ui.AutoLink, ui.canAutoLink())
+	setEnabled(ui.History, ui.canAutoLink())
 	setEnabled(ui.Delete, writable && ui.isSaved())
 	setEnabled(ui.Share, ui.canShare())
 	ui.updateMenu()
@@ -851,6 +879,7 @@ func (ui *UI) synced(r offline.Report, err error) {
 	// The reset may have come with an earlier sync, whose report arrives
 	// after this one: ask the copy.
 	if moved, ok := ui.store.TakeReset(); ok {
+		ui.resets++
 		ui.followReset(moved)
 		ui.Status.SetText(resetNotice)
 	}
@@ -978,7 +1007,7 @@ func (ui *UI) reportOnline(err error) bool {
 	if err == nil {
 		return false
 	}
-	ui.Status.SetText(ui.serverTrouble(err, "The server is unreachable. Renaming, auto-linking, deleting, sharing and overwriting a note, and exporting and importing notes, need it; try again when it is back."))
+	ui.Status.SetText(ui.serverTrouble(err, "The server is unreachable. Renaming, auto-linking, deleting, sharing and overwriting a note, its history, and exporting and importing notes, need it; try again when it is back."))
 	return true
 }
 

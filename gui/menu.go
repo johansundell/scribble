@@ -27,6 +27,7 @@ func (ui *UI) setupMenu() {
 	ui.deleteItem = menuItem("Delete…", nil, ui.whenEnabled(ui.Delete, ui.confirmDelete))
 	ui.shareItem = menuItem("Share note…", nil, ui.whenEnabled(ui.Share, ui.showShare))
 	ui.autoLinkItem = menuItem("Auto-link", nil, ui.whenEnabled(ui.AutoLink, ui.autoLink))
+	ui.historyItem = menuItem("History…", nil, ui.whenEnabled(ui.History, ui.showHistory))
 	ui.pinItem = menuItem("Pin note", nil, ui.unlessDialog(ui.togglePinCurrent))
 	ui.toggleItem = menuItem("Edit note", ctrl(fyne.KeyE), ui.whenEnabled(ui.EditToggle, ui.toggleMode))
 	// Our own Quit asks about unsaved changes; with it last, Fyne adds none.
@@ -46,6 +47,7 @@ func (ui *UI) setupMenu() {
 			ui.shareItem,
 			ui.pinItem,
 			ui.autoLinkItem,
+			ui.historyItem,
 			ui.renameItem,
 			ui.deleteItem,
 			fyne.NewMenuItemSeparator(),
@@ -194,7 +196,7 @@ func (ui *UI) updateMenu() {
 	changed := false
 	for item, b := range map[*fyne.MenuItem]*widget.Button{
 		ui.saveItem: ui.Save, ui.renameItem: ui.Rename, ui.deleteItem: ui.Delete, ui.toggleItem: ui.EditToggle,
-		ui.shareItem: ui.Share, ui.autoLinkItem: ui.AutoLink,
+		ui.shareItem: ui.Share, ui.autoLinkItem: ui.AutoLink, ui.historyItem: ui.History,
 	} {
 		if item.Disabled != b.Disabled() {
 			item.Disabled = b.Disabled()
