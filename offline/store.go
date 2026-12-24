@@ -381,7 +381,9 @@ func (s *Store) Remove(id int64) error {
 func (s *Store) ShareMarks(id int64) notes.ShareMarks {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return s.shared[id].Working(time.Now())
+	m := s.shared[id]
+	m.ID = id // also for a note with none
+	return m.Working(time.Now())
 }
 
 // SetShareMarks records note m.ID's share links as the server just made or
@@ -555,11 +557,11 @@ func (s *Store) Backlinks(id int64) []notes.Note {
 }
 
 // Sync sends the queued edits to the server, then fetches what changed
-// there since the last sync, and which notes are shared. An edit the server refuses is kept with its
-// Err set and listed in the Report; an unreachable server stops the sync
-// with an error and leaves the queue as it was. When the server's database
-// was replaced, the copy is replaced too and unsent edits become new notes
-// (see Report.Reset).
+// there since the last sync, and which notes are shared. An edit the server
+// refuses is kept with its Err set and listed in the Report; an unreachable
+// server stops the sync with an error and leaves the queue as it was. When
+// the server's database was replaced, the copy is replaced too and unsent
+// edits become new notes (see Report.Reset).
 func (s *Store) Sync(ctx context.Context, c *client.Client) (Report, error) {
 	s.syncing.Lock()
 	defer s.syncing.Unlock()

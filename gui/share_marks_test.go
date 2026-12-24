@@ -75,6 +75,31 @@ func TestShareDialogChangesTheMarksAtOnce(t *testing.T) {
 	assertTitles(t, ui, "Ideas")
 }
 
+// Revoking one link leaves the other's mark as the last sync had it, not as
+// it was when the dialog opened.
+func TestRevokeLeavesTheOtherLinksMark(t *testing.T) {
+	ctx := context.Background()
+	c := newSharingServer(t)
+	create(t, c, "# Ideas\nfly")
+	ui, w := open(t, c)
+	ui.List.Select(0)
+	test.Tap(ui.Share)
+	tapDialogButton(t, w, "Create public link")
+	selectTab(t, w, "Edit link")
+	tapDialogButton(t, w, "Create edit link")
+
+	// Revoked in the web app while the dialog is open.
+	if err := c.UnshareEditNote(ctx, byTitle(t, c, "Ideas").ID); err != nil {
+		t.Fatal(err)
+	}
+	ui.Sync()
+	assertTitles(t, ui, "🔗 Ideas")
+
+	selectTab(t, w, "View link")
+	tapDialogButton(t, w, "Revoke link")
+	assertTitles(t, ui, "Ideas")
+}
+
 // A failed revoke leaves the mark: the link still works.
 func TestFailedRevokeKeepsTheMark(t *testing.T) {
 	c := newSharingServer(t)
