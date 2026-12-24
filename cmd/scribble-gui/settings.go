@@ -26,6 +26,12 @@ const (
 	envRefreshExpiry = "SCRIBBLE_REFRESH_EXPIRY"
 )
 
+// The variables the look is saved in (#280). FYNE_THEME is Fyne's own.
+const (
+	envTheme = "FYNE_THEME"
+	envStyle = "SCRIBBLE_STYLE"
+)
+
 // login logs in to s.URL with the authenticator code in s as
 // scribble-gui version ver, and saves the login to the .env file at path.
 func login(path, ver string, s gui.Settings) (client.Tokens, error) {
@@ -93,12 +99,34 @@ func savedLogin(overridden gui.Overridden) client.Tokens {
 	return tok
 }
 
+// takeAppearance is the look saved in the environment, which holds the .env
+// file once it is loaded. It takes FYNE_THEME out of the environment:
+// otherwise Fyne would keep to it, and not know the system's theme once
+// System is picked in the Appearance dialog.
+func takeAppearance() gui.Appearance {
+	ap := gui.NewAppearance(os.Getenv(envTheme), os.Getenv(envStyle))
+	os.Unsetenv(envTheme)
+	return ap
+}
+
+// saveAppearance writes ap to the .env file at path, apart from what the
+// environment overrides: that choice was not made in the dialog.
+func saveAppearance(path string, ap gui.Appearance, overridden gui.Overridden) error {
+	vars := map[string]string{}
+	if !overridden.Theme {
+		vars[envTheme] = ap.Theme
+	}
+	if !overridden.Style {
+		vars[envStyle] = ap.Style
+	}
+	return envfile.Write(path, vars)
+}
+
 // envOverrides marks the settings set in this process's environment. Call
 // it before loading the .env file, which sets the rest.
 func envOverrides() gui.Overridden {
-	_, url := os.LookupEnv("SCRIBBLE_URL")
-	_, token := os.LookupEnv("SCRIBBLE_TOKEN")
-	return gui.Overridden{URL: url, Token: token}
+	set := func(name string) bool { _, ok := os.LookupEnv(name); return ok }
+	return gui.Overridden{URL: set(envURL), Token: set(envToken), Theme: set(envTheme), Style: set(envStyle)}
 }
 
 // setupScreen is the window's content while scribble-gui cannot reach a

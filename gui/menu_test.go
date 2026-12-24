@@ -76,6 +76,7 @@ func TestMainMenuHasItemsWithShortcuts(t *testing.T) {
 		{"Edit", "Select all", &fyne.ShortcutSelectAll{}},
 		{"Edit", "Find", ctrl(fyne.KeyF)},
 		{"View", "Edit note", ctrl(fyne.KeyE)},
+		{"View", "Appearance…", nil},
 		{"Help", "About Scribble", nil},
 	} {
 		item := menuItem(t, w, c.menu, c.label)
@@ -250,7 +251,7 @@ func TestMenuActionsDoNothingWhileADialogIsOpen(t *testing.T) {
 	dialog := w.Canvas().Overlays().Top()
 	for _, item := range []struct{ menu, label string }{
 		{"File", "New note"}, {"File", "Rename…"}, {"File", "Delete…"}, {"File", "Export notes…"}, {"File", "Import notes…"}, {"File", "Settings…"}, {"File", "Quit"},
-		{"Edit", "Find"}, {"View", "Edit note"}, {"Help", "About Scribble"},
+		{"Edit", "Find"}, {"View", "Edit note"}, {"View", "Appearance…"}, {"Help", "About Scribble"},
 	} {
 		menuItem(t, w, item.menu, item.label).Action()
 		if top := w.Canvas().Overlays().Top(); top != dialog || len(w.Canvas().Overlays().List()) != 1 {

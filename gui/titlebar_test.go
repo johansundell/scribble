@@ -63,6 +63,22 @@ func TestMatchTitleBarFollowsThemeVariant(t *testing.T) {
 	}
 }
 
+// A theme picked in the Appearance dialog wins over the system's.
+func TestMatchTitleBarFollowsThePickedTheme(t *testing.T) {
+	a := test.NewTempApp(t)
+	w := &titleBarSpy{spyWindow: spyWindow{Window: a.NewWindow("t")}}
+	s := &fakeSettings{Settings: a.Settings(), variant: theme.VariantLight}
+	gui.NewAppearance(gui.ThemeDark, "rose").Apply(a)
+	gui.MatchTitleBar(w, s)
+	gui.NewAppearance(gui.ThemeLight, "rose").Apply(a)
+	s.change(theme.VariantDark)
+	gui.NewAppearance(gui.ThemeSystem, "rose").Apply(a)
+	s.change(theme.VariantDark)
+	if want := []bool{true, false, true}; !slices.Equal(w.dark, want) {
+		t.Fatalf("dark, light, then the system's dark: got %v, want %v", w.dark, want)
+	}
+}
+
 func TestMatchTitleBarIgnoresNonNativeWindow(t *testing.T) {
 	a := test.NewTempApp(t)
 	s := &fakeSettings{Settings: a.Settings(), variant: theme.VariantDark}

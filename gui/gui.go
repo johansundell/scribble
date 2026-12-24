@@ -77,8 +77,13 @@ type UI struct {
 	// item doing nothing.
 	SaveSettings func(Settings) error
 	// Overridden marks the settings the environment set, for File >
-	// Settings… to say so.
+	// Settings… and View > Appearance… to say so.
 	Overridden Overridden
+	// Appearance is the look the app has, for View > Appearance… to mark.
+	Appearance Appearance
+	// SaveAppearance saves a look picked there for the next start (#280).
+	// Nil leaves it unsaved.
+	SaveAppearance func(Appearance) error
 	// Media is where a paste finds files and pictures (#279), usually
 	// SystemClipboard. Nil pastes only text.
 	Media MediaClipboard
@@ -120,7 +125,7 @@ type UI struct {
 // store, its local copy. It does not wait for the server: call Sync or
 // StartSync to bring the copy up to date.
 func New(w fyne.Window, c *client.Client, store *offline.Store) *UI {
-	ui := &UI{w: w, c: c, store: store, images: newImageLoader()}
+	ui := &UI{w: w, c: c, store: store, images: newImageLoader(), Appearance: NewAppearance("", "")}
 	ui.List = &NoteList{ui: ui, List: widget.List{
 		Length:     func() int { return len(ui.notes) },
 		CreateItem: func() fyne.CanvasObject { return newNoteRow(ui) },
@@ -143,6 +148,7 @@ func New(w fyne.Window, c *client.Client, store *offline.Store) *UI {
 	ui.Editor = newTextField(ui)
 	ui.Editor.MultiLine = true
 	ui.Editor.Wrapping = fyne.TextWrapWord
+	ui.Editor.TextStyle = editorStyle
 	ui.Editor.OnChanged = func(string) { ui.updateButtons() }
 	ui.Editor.markdown = true
 	ui.Format = ui.newFormatBar()

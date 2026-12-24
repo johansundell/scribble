@@ -74,6 +74,37 @@ func CodeColorForTest(tt chroma.TokenType, dark bool) (color.Color, bool) {
 	return fg, fg != nil
 }
 
+// CodeColorsForTest are the text and background colours of code tokens of
+// type tt in theme th; false if they keep the text colour.
+func CodeColorsForTest(tt chroma.TokenType, th fyne.Theme, dark bool) (fg, bg color.Color, ok bool) {
+	fg, bg = codeColors(tt, dark, th, 0)
+	return fg, bg, fg != nil
+}
+
+// LookForTest is the Fyne theme of ap.
+func LookForTest(ap Appearance) fyne.Theme { return newLook(ap) }
+
+// EditorStyleForTest is the text style of the Markdown editor.
+func EditorStyleForTest() fyne.TextStyle { return editorStyle }
+
+// StyleCardForTest is a card in the Appearance dialog.
+type StyleCardForTest struct {
+	fyne.Widget
+	ID                string
+	Current, Disabled bool
+}
+
+// StyleCardsForTest are the cards among objs, in order.
+func StyleCardsForTest(objs []fyne.CanvasObject) []StyleCardForTest {
+	var out []StyleCardForTest
+	for _, o := range objs {
+		if c, ok := o.(*styleCard); ok {
+			out = append(out, StyleCardForTest{c, c.style.ID, c.current(), c.Disabled()})
+		}
+	}
+	return out
+}
+
 // ShareExpiryTextForTest is the Share dialog's expiry line for a link that
 // expires at exp (nil: never), seen at now.
 func ShareExpiryTextForTest(now time.Time, exp *time.Time) string { return shareExpiryText(now, exp) }

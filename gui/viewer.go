@@ -2,6 +2,7 @@ package gui
 
 import (
 	"context"
+	"image/color"
 	"strings"
 	"time"
 	"unicode"
@@ -37,6 +38,8 @@ type Viewer struct {
 	doubleAt      time.Time     // when the last double-click selected a word
 	doublePos     fyne.Position // and where
 
+	tableColors [3]color.Color // those the tables shown were drawn in
+
 	note       renderedNote       // what it shows
 	loading    context.Context    // done once it shows something else
 	stopImages context.CancelFunc // ends loading; nil before the first note
@@ -59,11 +62,33 @@ func (v *Viewer) CreateRenderer() fyne.WidgetRenderer {
 	return v.r
 }
 
-// Refresh redraws the viewer after its Segments changed, dropping the
-// selection.
+// Refresh redraws the viewer after its Segments or the theme changed,
+// dropping the selection.
 func (v *Viewer) Refresh() {
 	v.anchor, v.caret = 0, 0
+	colors := [3]color.Color{theme.Color(theme.ColorNameBackground), theme.Color(theme.ColorNameHeaderBackground), theme.Color(theme.ColorNameInputBorder)}
+	if colors != v.tableColors {
+		v.tableColors = colors
+		renewTables(v.Segments)
+	}
 	v.RichText.Refresh()
+}
+
+// renewTables replaces the tables in segs with copies, so that RichText
+// draws them anew: it keeps what it drew for a segment, and a table's keeps
+// the colours of the theme it was drawn in.
+func renewTables(segs []widget.RichTextSegment) {
+	for i, s := range segs {
+		switch s := s.(type) {
+		case *widget.TableSegment:
+			t := *s
+			segs[i] = &t
+		case *widget.ListSegment:
+			renewTables(s.Items)
+		case *widget.ParagraphSegment:
+			renewTables(s.Texts)
+		}
+	}
 }
 
 // showNote shows n in place of what the viewer showed, and starts loading

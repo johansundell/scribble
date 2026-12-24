@@ -5,6 +5,7 @@ import (
 	"encoding/binary"
 	"errors"
 	"image"
+	"image/color"
 	"image/png"
 	"os"
 	"path/filepath"
@@ -13,20 +14,24 @@ import (
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/test"
+	"fyne.io/fyne/v2/theme"
+	"github.com/johansundell/scribble/gui"
 	"github.com/johansundell/scribble/offline"
 )
 
 func TestNewAppLoadsDotEnvBeforeCreatingTheApp(t *testing.T) {
 	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, ".env"), []byte("FYNE_THEME=dark\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, ".env"), []byte("FYNE_SCALE=1.5\nFYNE_THEME=dark\nSCRIBBLE_STYLE=rose\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("FYNE_THEME", "")
-	os.Unsetenv("FYNE_THEME")
+	for _, name := range []string{"FYNE_SCALE", "FYNE_THEME", "SCRIBBLE_STYLE"} {
+		t.Setenv(name, "")
+		os.Unsetenv(name)
+	}
 
-	var themeAtCreate string
-	a, envErr := newApp(func() error { return loadEnv(dir) }, func() fyne.App {
-		themeAtCreate = os.Getenv("FYNE_THEME")
+	var scaleAtCreate, themeAtCreate string
+	a, appearance, envErr := newApp(func() error { return loadEnv(dir) }, func() fyne.App {
+		scaleAtCreate, themeAtCreate = os.Getenv("FYNE_SCALE"), os.Getenv("FYNE_THEME")
 		return test.NewTempApp(t)
 	})
 	if envErr != nil {
@@ -35,8 +40,19 @@ func TestNewAppLoadsDotEnvBeforeCreatingTheApp(t *testing.T) {
 	if a == nil {
 		t.Fatal("newApp returned no app")
 	}
-	if themeAtCreate != "dark" {
-		t.Errorf("FYNE_THEME when the app was created = %q, want %q", themeAtCreate, "dark")
+	if scaleAtCreate != "1.5" {
+		t.Errorf("FYNE_SCALE when the app was created = %q, want 1.5", scaleAtCreate)
+	}
+	// Fyne would stop following the system if it saw FYNE_THEME.
+	if themeAtCreate != "" {
+		t.Errorf("FYNE_THEME when the app was created = %q, want none", themeAtCreate)
+	}
+	// The saved look is on before any window, so "Not logged in" has it too.
+	if appearance != (gui.Appearance{Theme: gui.ThemeDark, Style: "rose"}) {
+		t.Errorf("the saved look is %+v", appearance)
+	}
+	if got, want := theme.Color(theme.ColorNameBackground), (color.NRGBA{R: 0x25, G: 0x12, B: 0x1b, A: 0xff}); got != want {
+		t.Errorf("the app's background is %v, want rose's dark %v", got, want)
 	}
 }
 
@@ -47,7 +63,7 @@ func TestNewAppStillCreatesTheAppWhenDotEnvIsUnreadable(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	a, envErr := newApp(func() error { return loadEnv(dir) }, func() fyne.App {
+	a, _, envErr := newApp(func() error { return loadEnv(dir) }, func() fyne.App {
 		return test.NewTempApp(t)
 	})
 	if envErr == nil {
@@ -119,7 +135,7 @@ func (a *appWithIcon) Icon() fyne.Resource     { return a.icon }
 func (a *appWithIcon) SetIcon(r fyne.Resource) { a.icon = r }
 
 func TestNewAppSetsTheAppIcon(t *testing.T) {
-	a, _ := newApp(func() error { return nil }, func() fyne.App { return &appWithIcon{App: test.NewTempApp(t)} })
+	a, _, _ := newApp(func() error { return nil }, func() fyne.App { return &appWithIcon{App: test.NewTempApp(t)} })
 	icon := a.Icon()
 	if icon == nil {
 		t.Fatal("the app has no icon")

@@ -91,7 +91,8 @@ sn import notes.zip    # skips titles that exist; --overwrite replaces them
 # GUI: File > Settings… (Ctrl+, / Cmd+,) logs in with the server URL and a
 # code from your authenticator app, and saves the login to a .env next to
 # the scribble-gui binary. Optional SCRIBBLE_HOTKEY (default Ctrl+Alt+N) and
-# SCRIBBLE_SHOW_HOTKEY (default Ctrl+Alt+S) are read from it too; the
+# SCRIBBLE_SHOW_HOTKEY (default Ctrl+Alt+S) are read from it too, and
+# View > Appearance… saves FYNE_THEME and SCRIBBLE_STYLE there; the
 # environment wins.
 make build-gui
 ./scribble-gui
@@ -125,8 +126,16 @@ The window has a menu bar (on macOS, the system menu bar; there Ctrl is Cmd):
 | Edit | Cut / Copy / Paste / Select all | `Ctrl+X` / `Ctrl+C` / `Ctrl+V` / `Ctrl+A` |
 | Edit | Find (focus the search box) | `Ctrl+F` |
 | View | Edit note / View note | `Ctrl+E` |
+| View | Appearance… | none (see below) |
 | Help | About Scribble | none |
 | (editor) | Bold / Italic / Link | `Ctrl+B` / `Ctrl+I` / `Ctrl+K` |
+
+**View > Appearance…** picks System, Light or Dark, and one of the web app's
+15 styles (see [Appearance](#web-app)). A click applies at once and is saved
+in the `.env` next to the program: `FYNE_THEME` is `light`, `dark` or empty
+for the system's, and `SCRIBBLE_STYLE` is the style's ID, such as `rose`. If
+the environment sets one of them, it wins and can't be changed in the dialog.
+Code and the Markdown editor keep their font in every style. (#280)
 
 In edit mode a GitHub-style formatting toolbar sits above the editor:
 heading, bold, italic, quote, code block, link, and bulleted, numbered and task
@@ -407,7 +416,8 @@ limit stays. Never set it on a server with notes of your own.
   system, light and dark. Both choices are saved in the browser, not on the
   server, and `/help` follows them; share links' pages always have the default
   look. The styles are in `assets/css/styles.css`, and their names in
-  `handlers/web_styles.go`. The rounded font is Nunito (SIL Open Font
+  `styles/styles.go`; the desktop app has the same ones, with their colours in
+  `gui/palette.go`. The rounded font is Nunito (SIL Open Font
   License), kept in `assets/fonts/nunito/` and fetched only by the styles
   that use it. The styles need a browser from May 2024 or later (CSS
   `light-dark()`). (#87, #270)
@@ -712,12 +722,13 @@ envfile/                         edits .env files in place (the GUI's settings, 
 replica/                         the FileMaker replica's sync (push, pull, conflicts)
 docs/filemaker/                  the FileMaker tables for the replica, and the layouts and scripts for editing in FileMaker
 tmpl/, assets/                   page templates (web app: app.html), CSS and scripts
+styles/                          names and IDs of the styles, for the web app and the GUI
 notes/                           Note type, [[link]] and #project helpers (no server deps)
 client/                          Go API client
 offline/                         the GUI's local copy of the notes and its sync
 cmd/sn/                          CLI
-gui/                             Fyne GUI: windows and widgets
-cmd/scribble-gui/                GUI entry point (reads SCRIBBLE_URL / SCRIBBLE_TOKEN / SCRIBBLE_REFRESH_TOKEN / SCRIBBLE_HOTKEY / SCRIBBLE_SHOW_HOTKEY)
+gui/                             Fyne GUI: windows and widgets (gui/fonts/: the styles' fonts and their licences)
+cmd/scribble-gui/                GUI entry point (reads SCRIBBLE_URL / SCRIBBLE_TOKEN / SCRIBBLE_REFRESH_TOKEN / SCRIBBLE_HOTKEY / SCRIBBLE_SHOW_HOTKEY / SCRIBBLE_STYLE / FYNE_THEME)
 demo/notes/, scripts/demo-reset.sh  the public demo's sample notes and nightly reset (docs/demo.md)
 docs/service-template.md         the template's own docs
 GLOSSARY.md                      the words used for notes, sync, history and the replica

@@ -17,6 +17,7 @@ import (
 	"github.com/johansundell/scribble/httperror"
 	"github.com/johansundell/scribble/notes"
 	"github.com/johansundell/scribble/store"
+	"github.com/johansundell/scribble/styles"
 )
 
 // The web app at the root (ADR 4, ADR 5, ADR 13, #92). The router only
@@ -382,8 +383,8 @@ var webFuncs = template.FuncMap{
 	"restoreQuestion":   restoreQuestion,
 	"timeTag":           timeTag,
 	"authenticatorApps": func() []authenticatorApp { return authenticatorApps },
-	"webStyles":         func() []webStyle { return webStyles },
-	"styleIDs":          styleIDs,
+	"webStyles":         func() []styles.Style { return styles.All },
+	"styleIDs":          styles.IDs,
 }
 
 // authenticatorApp is an authenticator app and its store pages, which the

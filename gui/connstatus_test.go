@@ -16,7 +16,7 @@ import (
 
 func TestConnectionStatusInitialAndConnected(t *testing.T) {
 	c := newServer(t)
-	test.NewTempApp(t)
+	gui.NewAppearance(gui.ThemeDark, "").Apply(test.NewTempApp(t))
 	w := test.NewWindow(nil)
 	t.Cleanup(func() {
 		if slices.Contains(fyne.CurrentApp().Driver().AllWindows(), w) {
@@ -54,7 +54,7 @@ func TestConnectionStatusInitialAndConnected(t *testing.T) {
 func TestConnectionStatusOfflineSync(t *testing.T) {
 	c := newServer(t)
 	cb := plug(c)
-	test.NewTempApp(t)
+	gui.NewAppearance(gui.ThemeDark, "").Apply(test.NewTempApp(t))
 	w := test.NewWindow(nil)
 	t.Cleanup(func() {
 		if slices.Contains(fyne.CurrentApp().Driver().AllWindows(), w) {
@@ -113,7 +113,7 @@ func TestConnectionStatusImmediateFailureReactivity(t *testing.T) {
 func TestConnectionStatusTapRetry(t *testing.T) {
 	c := newServer(t)
 	cb := plug(c)
-	test.NewTempApp(t)
+	gui.NewAppearance(gui.ThemeDark, "").Apply(test.NewTempApp(t))
 	w := test.NewWindow(nil)
 	t.Cleanup(func() {
 		if slices.Contains(fyne.CurrentApp().Driver().AllWindows(), w) {
@@ -163,7 +163,7 @@ func TestConnectionStatusTapRetry(t *testing.T) {
 
 func TestConnectionStatusLayout(t *testing.T) {
 	c := newServer(t)
-	test.NewTempApp(t)
+	gui.NewAppearance(gui.ThemeDark, "").Apply(test.NewTempApp(t))
 	w := test.NewWindow(nil)
 	t.Cleanup(func() {
 		if slices.Contains(fyne.CurrentApp().Driver().AllWindows(), w) {

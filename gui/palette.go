@@ -1,0 +1,223 @@
+package gui
+
+// shades is a colour in the light and the dark theme, as 0xrrggbb.
+type shades struct{ light, dark uint32 }
+
+// fontKind is which font a style's text is in.
+type fontKind int
+
+const (
+	fontSystem  fontKind = iota // Fyne's sans-serif
+	fontRounded                 // Nunito
+	fontSerif                   // Source Serif
+	fontMono                    // Fyne's monospace
+)
+
+// palette is what a style sets: its colours, font and corner roundness.
+type palette struct {
+	bg, surface, text, muted, border, hover, accent, accentText, err shades
+
+	font   fontKind
+	radius float32
+}
+
+// palettes are the styles' looks by ID, those of assets/css/styles.css; a
+// test checks that they match. Left out are the colours of the web app's
+// alert about wrong login codes, which the desktop app doesn't have.
+var palettes = map[string]palette{
+	"scribble": {
+		bg:         shades{0xf8fafc, 0x0f172a},
+		surface:    shades{0xffffff, 0x1e293b},
+		text:       shades{0x0f172a, 0xe2e8f0},
+		muted:      shades{0x64748b, 0x94a3b8},
+		border:     shades{0xe2e8f0, 0x334155},
+		hover:      shades{0xe2e8f0, 0x334155},
+		accent:     shades{0x2563eb, 0x60a5fa},
+		accentText: shades{0xffffff, 0x0f172a},
+		err:        shades{0xb91c1c, 0xfca5a5},
+		font:       fontSystem,
+		radius:     8,
+	},
+	"rose": {
+		bg:         shades{0xfdf0f5, 0x25121b},
+		surface:    shades{0xfffafc, 0x321a26},
+		text:       shades{0x4a1d31, 0xfbe4ed},
+		muted:      shades{0x8a4a66, 0xd3a2b7},
+		border:     shades{0xf3cddc, 0x5c3346},
+		hover:      shades{0xfbdfe9, 0x4a2838},
+		accent:     shades{0xbe185d, 0xf58ab2},
+		accentText: shades{0xffffff, 0x3a0c20},
+		err:        shades{0xb42318, 0xffa99b},
+		font:       fontRounded,
+		radius:     20,
+	},
+	"bubblegum": {
+		bg:         shades{0xffd6ec, 0x2a0a24},
+		surface:    shades{0xfff0f9, 0x3a1033},
+		text:       shades{0x4a0a3a, 0xffe3f5},
+		muted:      shades{0x8b2a70, 0xf09fd4},
+		border:     shades{0xff8fcf, 0x9c2f83},
+		hover:      shades{0xffc2e3, 0x571a4b},
+		accent:     shades{0x7c22ce, 0xcfa3ff},
+		accentText: shades{0xffffff, 0x2a0a4a},
+		err:        shades{0xb00020, 0xffa59b},
+		font:       fontRounded,
+		radius:     20,
+	},
+	"lavender": {
+		bg:         shades{0xf3eefd, 0x1a1529},
+		surface:    shades{0xfdfbff, 0x251e3a},
+		text:       shades{0x2d2149, 0xebe4fb},
+		muted:      shades{0x675a8a, 0xada0cf},
+		border:     shades{0xdcd0f3, 0x453a66},
+		hover:      shades{0xe8dffa, 0x382e56},
+		accent:     shades{0x6d3fc4, 0xb79cf5},
+		accentText: shades{0xffffff, 0x1f1340},
+		err:        shades{0xb3261e, 0xffa8a0},
+		font:       fontSystem,
+		radius:     12,
+	},
+	"ocean": {
+		bg:         shades{0xe9f6f9, 0x07202b},
+		surface:    shades{0xfbfeff, 0x0e2c3a},
+		text:       shades{0x0b2a3b, 0xdcf1f6},
+		muted:      shades{0x456878, 0x8fb8c5},
+		border:     shades{0xbfdde5, 0x245064},
+		hover:      shades{0xd5ecf1, 0x1a4152},
+		accent:     shades{0x0b6580, 0x4fd0dc},
+		accentText: shades{0xffffff, 0x04222b},
+		err:        shades{0xb42318, 0xffa599},
+		font:       fontSystem,
+		radius:     12,
+	},
+	"forest": {
+		bg:         shades{0xeff4e9, 0x131c12},
+		surface:    shades{0xfbfdf8, 0x1c291a},
+		text:       shades{0x1d2b1a, 0xe2ecdc},
+		muted:      shades{0x55664d, 0xa0b396},
+		border:     shades{0xcbdcbf, 0x3a4f35},
+		hover:      shades{0xdfe9d5, 0x2d3f29},
+		accent:     shades{0x3a6b2a, 0x93c97a},
+		accentText: shades{0xffffff, 0x12240b},
+		err:        shades{0xa8281c, 0xffa598},
+		font:       fontSystem,
+		radius:     4,
+	},
+	"mint": {
+		bg:         shades{0xe2f9ee, 0x0b211a},
+		surface:    shades{0xf9fffc, 0x122c24},
+		text:       shades{0x0d3328, 0xdaf5ea},
+		muted:      shades{0x3f6c5d, 0x8fc0ad},
+		border:     shades{0xb0e5ce, 0x285647},
+		hover:      shades{0xcbf2e0, 0x1e4337},
+		accent:     shades{0x0a7354, 0x5fe0b0},
+		accentText: shades{0xffffff, 0x04261a},
+		err:        shades{0xb3261e, 0xffa599},
+		font:       fontRounded,
+		radius:     12,
+	},
+	"sunset": {
+		bg:         shades{0xffefe5, 0x26130e},
+		surface:    shades{0xfffaf7, 0x341c15},
+		text:       shades{0x43200f, 0xffe8dd},
+		muted:      shades{0x85503a, 0xdba590},
+		border:     shades{0xf7cab3, 0x663a2b},
+		hover:      shades{0xffdfce, 0x4f2b20},
+		accent:     shades{0xb83d12, 0xff9166},
+		accentText: shades{0xffffff, 0x3a1204},
+		err:        shades{0xa3123a, 0xff9fb0},
+		font:       fontSystem,
+		radius:     12,
+	},
+	"honey": {
+		bg:         shades{0xfff6d1, 0x211a08},
+		surface:    shades{0xfffdf3, 0x2e250e},
+		text:       shades{0x3d2c05, 0xfbf0cf},
+		muted:      shades{0x75591a, 0xcdb67b},
+		border:     shades{0xedd488, 0x5b4a1f},
+		hover:      shades{0xfde9a8, 0x463917},
+		accent:     shades{0x8a5a00, 0xfbc63d},
+		accentText: shades{0xffffff, 0x2e2000},
+		err:        shades{0xa8261a, 0xffa48f},
+		font:       fontRounded,
+		radius:     12,
+	},
+	"paper": {
+		bg:         shades{0xf7f0e1, 0x211b14},
+		surface:    shades{0xfdf9ef, 0x2b241b},
+		text:       shades{0x3b2a1a, 0xede1cb},
+		muted:      shades{0x70593f, 0xb8a587},
+		border:     shades{0xddcfb4, 0x4d4132},
+		hover:      shades{0xebe0c8, 0x3e3427},
+		accent:     shades{0x8b4513, 0xdda766},
+		accentText: shades{0xffffff, 0x2a1a08},
+		err:        shades{0xa3241b, 0xf7a08f},
+		font:       fontSerif,
+		radius:     4,
+	},
+	"newsprint": {
+		bg:         shades{0xf4f4f2, 0x121212},
+		surface:    shades{0xffffff, 0x1c1c1c},
+		text:       shades{0x111111, 0xf0f0ee},
+		muted:      shades{0x555555, 0xababa8},
+		border:     shades{0xb5b5b1, 0x4a4a48},
+		hover:      shades{0xe2e2df, 0x333333},
+		accent:     shades{0xb8000f, 0xff7a70},
+		accentText: shades{0xffffff, 0x1c0000},
+		err:        shades{0xb8000f, 0xff7a70},
+		font:       fontSerif,
+		radius:     0,
+	},
+	"terminal": {
+		bg:         shades{0xeaf4e6, 0x000000},
+		surface:    shades{0xf8fcf5, 0x0a120a},
+		text:       shades{0x0b4a1a, 0x3df06e},
+		muted:      shades{0x3d6b46, 0x2fae52},
+		border:     shades{0xa9cdae, 0x1c5c2e},
+		hover:      shades{0xd3e8d1, 0x0f3319},
+		accent:     shades{0x0a6b22, 0xa5ffbb},
+		accentText: shades{0xffffff, 0x00210a},
+		err:        shades{0xa32012, 0xff8f7d},
+		font:       fontMono,
+		radius:     0,
+	},
+	"nordic": {
+		bg:         shades{0xeceff4, 0x1d222b},
+		surface:    shades{0xf8f9fb, 0x262b35},
+		text:       shades{0x2e3440, 0xe5e9f0},
+		muted:      shades{0x566075, 0xa3aec0},
+		border:     shades{0xcdd5e1, 0x414a5a},
+		hover:      shades{0xdde3ec, 0x363e4c},
+		accent:     shades{0x3f6593, 0x88c0d0},
+		accentText: shades{0xffffff, 0x16242b},
+		err:        shades{0xa5333f, 0xf0a3a9},
+		font:       fontSystem,
+		radius:     4,
+	},
+	"coffee": {
+		bg:         shades{0xf1e6d9, 0x1e1511},
+		surface:    shades{0xfcf7f1, 0x2a1e18},
+		text:       shades{0x36231a, 0xf1e4d8},
+		muted:      shades{0x735444, 0xbfa391},
+		border:     shades{0xd9c2ac, 0x503b30},
+		hover:      shades{0xe5d4c1, 0x402e25},
+		accent:     shades{0x7b4a2d, 0xdba97f},
+		accentText: shades{0xffffff, 0x2a1609},
+		err:        shades{0xa3241b, 0xf9a091},
+		font:       fontSerif,
+		radius:     12,
+	},
+	"contrast": {
+		bg:         shades{0xffffff, 0x000000},
+		surface:    shades{0xffffff, 0x000000},
+		text:       shades{0x000000, 0xffffff},
+		muted:      shades{0x333333, 0xcccccc},
+		border:     shades{0x000000, 0xffffff},
+		hover:      shades{0xdddddd, 0x333333},
+		accent:     shades{0x000000, 0xffffff},
+		accentText: shades{0xffffff, 0x000000},
+		err:        shades{0x8a0000, 0xffb0a8},
+		font:       fontSystem,
+		radius:     0,
+	},
+}
