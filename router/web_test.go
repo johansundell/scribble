@@ -710,7 +710,7 @@ func TestWebHeader_BrandAndTagline(t *testing.T) {
 					`<span class="app-tagline">a note is never alone</span>`,
 			)
 			if tc.public {
-				wantNot(t, w.Body.String(), "data-theme-toggle", "Log out", "header-actions")
+				wantNot(t, w.Body.String(), "data-appearance-open", "Log out", "header-actions")
 			}
 		})
 	}

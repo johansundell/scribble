@@ -68,5 +68,5 @@ func (h *Handler) Help(c *gin.Context) error {
 	if err != nil {
 		return httperror.ReturnWithHTTPStatus(err, http.StatusInternalServerError)
 	}
-	return h.renderPublic(c, http.StatusOK, helpPage{HTML: out, Languages: codeLanguages()}, "tmpl/help.html")
+	return h.renderPublic(c, http.StatusOK, helpPage{HTML: out, Languages: codeLanguages()}, "tmpl/help.html", "tmpl/look.html")
 }

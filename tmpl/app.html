@@ -9,19 +9,7 @@
 	on-screen keyboard. */}}
 	<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
 	<meta name="color-scheme" content="light dark" />
-	<meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" />
-	<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#1e293b" />
-	{{/* The saved theme (#87), set before app.css loads so a pinned theme
-	never flashes the other one. theme.js does the rest. */}}
-	<script>
-		(function () {
-			try {
-				var theme = localStorage.getItem("theme");
-				if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme;
-			} catch (e) {}
-		})();
-	</script>
-	<link rel="stylesheet" href="/assets/css/app.css" />
+	{{template "look"}}
 	<link rel="icon" type="image/svg+xml" href="/assets/img/icon.svg" />
 	<link rel="icon" type="image/png" sizes="64x64" href="/assets/img/favicon.png" />
 	{{/* Add to home screen (#65). Online only, so no service worker. */}}
@@ -32,7 +20,6 @@
 	<meta name="apple-mobile-web-app-title" content="Scribble" />
 	<meta name="apple-mobile-web-app-status-bar-style" content="default" />
 	<title>{{.Title}} – Scribble</title>
-	<script src="/assets/js/theme.js" defer></script>
 	{{- if .LoggedIn}}
 	<script src="/assets/js/copy.js" defer></script>
 	<script type="module" src="/assets/js/app.js"></script>
@@ -44,8 +31,8 @@
 	<header class="app-header">
 		{{template "brand"}}
 		<div class="header-actions">
-			{{/* theme.js shows it and sets its icon and label. */}}
-			<button type="button" class="button theme-toggle" data-theme-toggle data-shortcut="theme" aria-label="Theme: System (click to switch)" title="Theme: System (click to switch)" hidden>💻</button>
+			{{/* theme.js shows it and opens the Appearance dialog. */}}
+			<button type="button" class="button appearance-open" data-appearance-open aria-label="Appearance" title="Appearance" hidden>🎨</button>
 			{{- if .LoggedIn}}
 			<form method="post" action="/logout" class="logout-form">
 				<button type="submit" class="button">Log out</button>
@@ -65,6 +52,30 @@
 		<button type="button" class="link-button" data-import-open hidden>Import notes</button>
 		{{- end}}
 	</footer>
+	{{/* The Appearance dialog (#270). theme.js marks the current choices and
+	applies a click at once. A preview's data-style gives it that style's
+	colours (styles.css). */}}
+	<dialog id="appearance" class="shortcuts appearance" aria-labelledby="appearance-heading">
+		<div class="shortcuts-body">
+			<h2 id="appearance-heading">Appearance</h2>
+			<div class="theme-choices" role="group" aria-label="Theme">
+				<button type="button" class="choice" data-theme-choice="system" aria-pressed="false">💻 System</button>
+				<button type="button" class="choice" data-theme-choice="light" aria-pressed="false">☀️ Light</button>
+				<button type="button" class="choice" data-theme-choice="dark" aria-pressed="false">🌙 Dark</button>
+			</div>
+			<div class="style-choices" role="group" aria-label="Style">
+				{{- range webStyles}}
+				<button type="button" class="choice" data-style-choice="{{.ID}}" aria-pressed="false">
+					<span class="style-preview" data-style="{{.ID}}" aria-hidden="true"><span class="style-preview-note">Aa</span><span class="style-preview-accent"></span></span>
+					{{.Name}}
+				</button>
+				{{- end}}
+			</div>
+			<form method="dialog">
+				<button type="submit" class="button">Close</button>
+			</form>
+		</div>
+	</dialog>
 	{{- if .LoggedIn}}
 	{{/* The shortcuts overlay (#52). shortcuts.js opens it with ? or the
 	footer link, and writes ⌘ for Ctrl and ⌥ for Alt on macOS. */}}
