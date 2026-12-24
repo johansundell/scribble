@@ -494,14 +494,15 @@ func parseMarkdownSafe(content, baseURL string, hooks *codeHooks) (n renderedNot
 const renderFailed = "Failed to render note as Markdown; showing raw text."
 
 // renderNote renders a note's text for a Viewer, with its [[links]] as
-// note:/// links and its #project tags as project:// links. If that fails
+// note:/// links, its #project tags as project:// links and its bare web and
+// email addresses as links. If that fails
 // it returns the raw text and the error. Hook the links (see eachLink)
 // before the viewer sees the segments: hyperlink and table visuals copy
 // OnTapped when created.
 func renderNote(body, baseURL string, hooks *codeHooks) (renderedNote, error) {
 	// [[links]] first, or "[[Plan #2]]" would lose its tag to a project
-	// link.
-	md := notes.LinkifyProjectsForView(notes.LinkifyForView(body))
+	// link. Addresses last, as in the web app.
+	md := notes.LinkifyAddressesForView(notes.LinkifyProjectsForView(notes.LinkifyForView(body)))
 	n, err := parseMarkdownSafe(md, baseURL, hooks)
 	if err != nil {
 		return renderedNote{segs: []widget.RichTextSegment{&widget.TextSegment{Text: body}}}, err

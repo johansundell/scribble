@@ -303,23 +303,25 @@ func TestHistoryTime(t *testing.T) {
 
 func TestHistoryLinksAndCopy(t *testing.T) {
 	c := newServer(t)
-	body := "# Beta\n[[Missing]] #home [web](https://example.com)\n\n| t |\n| --- |\n| [[Gone]] |\n\n```\ncode\n```"
+	body := "# Beta\n[[Missing]] #home [web](https://example.com) www.example.com\n\n| t |\n| --- |\n| [[Gone]] |\n\n```\ncode\n```"
 	create(t, c, body)
 	ui, w := openCached(t, c, "")
 	ui.List.Select(0)
 	test.Tap(ui.History)
 	v := historyViewer(t, w)
 
-	tapped := 0
+	webLinks := map[string]string{"web": "https://example.com", "www.example.com": "http://www.example.com"}
+	tapped, web := 0, 0
 	for _, o := range test.LaidOutObjects(v) {
 		h, ok := o.(*widget.Hyperlink)
 		if !ok {
 			continue
 		}
-		if h.Text == "web" {
-			if h.OnTapped != nil || h.URL.String() != "https://example.com" {
-				t.Errorf("the web link does not open %v in the browser", h.URL)
+		if want, ok := webLinks[h.Text]; ok {
+			if h.OnTapped != nil || h.URL.String() != want {
+				t.Errorf("%q does not open %s in the browser, but %v", h.Text, want, h.URL)
 			}
+			web++
 			continue
 		}
 		test.TapAt(h, fyne.NewPos(h.MinSize().Width/2, h.Size().Height/2))
@@ -327,6 +329,9 @@ func TestHistoryLinksAndCopy(t *testing.T) {
 			t.Errorf("%q would open %v", h.Text, h.URL)
 		}
 		tapped++
+	}
+	if web != len(webLinks) {
+		t.Errorf("found %d web links, want %d", web, len(webLinks))
 	}
 	if tapped != 3 {
 		t.Errorf("tapped %d note and project links, want 3", tapped)

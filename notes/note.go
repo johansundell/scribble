@@ -17,6 +17,7 @@ import (
 	"github.com/yuin/goldmark/extension"
 	east "github.com/yuin/goldmark/extension/ast"
 	"github.com/yuin/goldmark/text"
+	"github.com/yuin/goldmark/util"
 )
 
 // Note is a single Markdown note. The title is not stored separately by
@@ -508,6 +509,63 @@ func LinkTitle(u *url.URL) (string, bool) {
 		return "", false
 	}
 	return u.Path[1:], true
+}
+
+// webParser finds bare addresses as the web app does: goldmark's GFM is the
+// markdown parser above plus Linkify.
+var webParser = goldmark.New(goldmark.WithExtensions(extension.GFM)).Parser()
+
+// LinkifyAddressesForView rewrites bare web and email addresses, and email
+// addresses in <>, into Markdown links, since Fyne's parser doesn't link the
+// first and gives the second no mailto:. It links what the web app links, to
+// the same targets, so not ftp:// (#284). <https://…> stays, as Fyne links it,
+// and so do addresses in task items Fyne draws with a checkbox, where it
+// can't show a link. Run it after LinkifyForView, or a
+// [[link]] to a title with an address in it would break. Used by GUI clients.
+func LinkifyAddressesForView(body string) string {
+	source := []byte(body)
+	var b strings.Builder
+	last := 0
+	_ = ast.Walk(webParser.Parse(text.NewReader(source)), func(n ast.Node, entering bool) (ast.WalkStatus, error) {
+		if !entering {
+			return ast.WalkContinue, nil
+		}
+		switch n := n.(type) {
+		case *ast.Link, *ast.Image:
+			return ast.WalkSkipChildren, nil
+		case *ast.TextBlock:
+			if _, isTask := n.FirstChild().(*east.TaskCheckBox); isTask {
+				return ast.WalkSkipChildren, nil
+			}
+		case *ast.AutoLink:
+			address := string(n.Label(source))
+			// The node may start at the character before the address.
+			start := n.Pos() + strings.Index(body[n.Pos():], address)
+			end := start + len(address)
+			target := string(util.URLEscape(n.URL(source), false))
+			inAngles := start > 0 && body[start-1] == '<'
+			if n.AutoLinkType == ast.AutoLinkEmail {
+				target = "mailto:" + target
+				if inAngles {
+					start, end = start-1, end+1
+				}
+			} else if u, err := url.Parse(string(n.URL(source))); inAngles || err != nil || u.Scheme != "http" && u.Scheme != "https" {
+				return ast.WalkContinue, nil
+			}
+			before := body[last:start]
+			if rest, ok := strings.CutSuffix(before, "!"); ok && (len(rest)-len(strings.TrimRight(rest, `\`)))%2 == 0 {
+				// "![" would start an image, unless the "!" is escaped.
+				before = rest + "&#33;"
+			}
+			b.WriteString(before)
+			// Not linkTextEscaper: an address can hold brackets.
+			b.WriteString("[" + taskTextEscaper.Replace(address) + "](<" + target + ">)")
+			last = end
+		}
+		return ast.WalkContinue, nil
+	})
+	b.WriteString(body[last:])
+	return b.String()
 }
 
 // taskTextEscaper writes characters Markdown would parse as inline syntax

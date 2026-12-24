@@ -200,6 +200,29 @@ func TestLinkifyProjectsForViewLinksTagsInPlainText(t *testing.T) {
 	}
 }
 
+func TestLinkifyAddressesForViewLeavesTheRestAlone(t *testing.T) {
+	for _, body := range []string{
+		"",
+		"T\nno address, a@b or #home",
+		"T\n`https://example.com`",
+		"T\n\n```\nhttps://example.com\n```",
+		"T\n\n    https://example.com",
+		"T\n[https://example.com](https://example.org)",
+		"T\n[<me@example.com>](https://example.org)",
+		"T\n![https://example.com](/images/a.png) ![b](https://example.com/b.png)",
+		"T\n\n[a]: https://example.com",
+		"T\n<https://example.com>",
+		"T\nftp://example.com",
+		"T\n[https://example.com](note:///https:%2F%2Fexample.com)",
+		// Fyne can't show a link in a task item.
+		"T\n- [ ] see https://example.com/a_b\n- [x] <me@example.com>",
+	} {
+		if got := LinkifyAddressesForView(body); got != body {
+			t.Errorf("LinkifyAddressesForView(%q) = %q, want it unchanged", body, got)
+		}
+	}
+}
+
 func TestAutoLink(t *testing.T) {
 	titles := []string{"Go", "Go Tips", "Shopping", "C++", "Self"}
 	cases := map[string]struct{ in, want string }{
