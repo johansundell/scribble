@@ -1,6 +1,7 @@
 package gui
 
 import (
+	"context"
 	"strings"
 	"time"
 	"unicode"
@@ -35,6 +36,10 @@ type Viewer struct {
 	dragging      bool
 	doubleAt      time.Time     // when the last double-click selected a word
 	doublePos     fyne.Position // and where
+
+	note       renderedNote       // what it shows
+	loading    context.Context    // done once it shows something else
+	stopImages context.CancelFunc // ends loading; nil before the first note
 }
 
 // newViewer returns an empty viewer for ui that wraps words.
@@ -59,6 +64,78 @@ func (v *Viewer) CreateRenderer() fyne.WidgetRenderer {
 func (v *Viewer) Refresh() {
 	v.anchor, v.caret = 0, 0
 	v.RichText.Refresh()
+}
+
+// showNote shows n in place of what the viewer showed, and starts loading
+// its images. Pictures still in memory show at once.
+func (v *Viewer) showNote(n renderedNote) {
+	if v.stopImages != nil {
+		v.stopImages()
+	}
+	v.loading, v.stopImages = context.WithCancel(context.Background())
+	shown := map[string]*picture{}
+	for _, i := range v.note.images() {
+		if i.pic != nil {
+			shown[i.src.key()] = i.pic
+		}
+	}
+	v.note = n
+	for _, i := range n.images() {
+		i.v = v
+		if i.src == nil {
+			continue
+		}
+		if i.pic = shown[i.src.key()]; i.pic == nil {
+			i.pic = v.ui.images.recent(i.src)
+		}
+		if i.pic != nil {
+			v.ui.images.viewed(i.src)
+		}
+	}
+	v.Segments = n.segs
+	v.loadImages(func(i *noteImage) bool { return i.pic == nil })
+	v.Refresh()
+}
+
+// retryUploads loads the uploaded images again that failed to.
+func (v *Viewer) retryUploads() {
+	v.loadImages(func(i *noteImage) bool { return i.failed && i.src.file != "" })
+}
+
+// loadImages loads the images that which picks in the background, each
+// source once, and shows them as they arrive.
+func (v *Viewer) loadImages(which func(*noteImage) bool) {
+	bySource := map[string][]*noteImage{}
+	var sources []*imageSource // in the order of the note
+	for _, i := range v.note.images() {
+		if i.src == nil || !which(i) {
+			continue
+		}
+		i.failed = false
+		key := i.src.key()
+		if bySource[key] == nil {
+			sources = append(sources, i.src)
+		}
+		bySource[key] = append(bySource[key], i)
+	}
+	ctx := v.loading
+	for _, src := range sources {
+		imgs := bySource[src.key()]
+		go func() {
+			pic, err := v.ui.images.load(ctx, src)
+			onUI(func() {
+				if ctx.Err() != nil {
+					return // the viewer shows something else now
+				}
+				for _, i := range imgs {
+					i.pic, i.failed = pic, err != nil
+				}
+				if err == nil {
+					v.RichText.Refresh() // keeps the selection
+				}
+			})
+		}()
+	}
 }
 
 // SelectedText returns the selected text, "" if there is none.
@@ -648,6 +725,11 @@ func (c *runCollector) cellRuns(t *widget.RichText, pos fyne.Position, sep strin
 			}
 			run.text, run.style, align = []rune(s.Text), s.Style.TextStyle, s.Style.Alignment
 		case *widget.HyperlinkSegment:
+			if c.v.note.found != nil && c.v.note.found.cellLinks[s] {
+				total += fyne.MeasureText(s.Text, run.size, s.TextStyle).Width
+				align = s.Alignment
+				continue // it stands for an image, which has no text
+			}
 			run.text, run.style, align = []rune(s.Text), s.TextStyle, s.Alignment
 		default:
 			continue

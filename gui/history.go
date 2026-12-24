@@ -64,7 +64,12 @@ func (ui *UI) showHistory() {
 	h.d = dialog.NewCustom("History of "+h.versions[0].Title, "Close", h.content, ui.w)
 	// The Edit menu must not go on acting on the closed dialog's viewer.
 	lastFocus := ui.lastFocus
-	h.d.SetOnClosed(func() { ui.lastFocus = lastFocus })
+	h.d.SetOnClosed(func() {
+		ui.lastFocus = lastFocus
+		ui.history = nil
+		h.viewer.showNote(renderedNote{}) // stops loading its images
+	})
+	ui.history = h.viewer
 	window := ui.w.Canvas().Size()
 	h.d.Resize(fyne.NewSize(window.Width*0.9, window.Height*0.9))
 	h.d.Show()
@@ -138,11 +143,11 @@ func (h *historyDialog) choose(i widget.ListItemID) {
 // show puts version v on show.
 func (h *historyDialog) show(v notes.Version) {
 	h.shown = v
-	segs, err := renderNote(v.Body, &codeHooks{scrolled: h.scroll.Scrolled})
+	n, err := renderNote(v.Body, h.ui.c.BaseURL, &codeHooks{scrolled: h.scroll.Scrolled})
 	if err != nil {
 		h.say(renderFailed)
 	}
-	eachLink(segs, func(l *widget.HyperlinkSegment) {
+	eachLink(n.segs, func(l *widget.HyperlinkSegment) {
 		_, isNote := notes.LinkTitle(l.URL)
 		if isNote || isProjectLink(l.URL) {
 			// They would act on the notes as they are now, and a link to
@@ -150,8 +155,7 @@ func (h *historyDialog) show(v notes.Version) {
 			l.OnTapped = func() {}
 		}
 	})
-	h.viewer.Segments = segs
-	h.viewer.Refresh()
+	h.viewer.showNote(n)
 	h.scroll.ScrollToTop()
 	if v.Revision == h.versions[0].Revision {
 		h.restore.Hide()

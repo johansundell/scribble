@@ -82,6 +82,29 @@ func ShareExpiryTextForTest(now time.Time, exp *time.Time) string { return share
 // at now.
 func HistoryTimeForTest(now, at time.Time) string { return historyTime(now, at) }
 
+// SetOnUIForTest swaps how a loaded image gets to the UI thread. The test
+// driver would run it in the goroutine that loaded it.
+func SetOnUIForTest(fn func(func())) func() {
+	old := onUI
+	onUI = fn
+	return func() { onUI = old }
+}
+
+// SetImageCacheForTest swaps where uploaded images are kept on disk and how
+// many bytes of them.
+func SetImageCacheForTest(dir string, limit int64) func() {
+	oldDir, oldLimit := imageCacheDir, imageDiskLimit
+	imageCacheDir, imageDiskLimit = func() (string, error) { return dir, nil }, limit
+	return func() { imageCacheDir, imageDiskLimit = oldDir, oldLimit }
+}
+
+// SetImageTimeoutForTest swaps how long loading an image may take.
+func SetImageTimeoutForTest(d time.Duration) func() {
+	old := imageTimeout
+	imageTimeout = d
+	return func() { imageTimeout = old }
+}
+
 // SetAfterFuncForTest swaps how the code blocks' Copy buttons wait to say
 // Copy again.
 func SetAfterFuncForTest(fn func(time.Duration, func()) func() bool) func() {
