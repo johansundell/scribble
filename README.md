@@ -115,6 +115,7 @@ The window has a menu bar (on macOS, the system menu bar; there Ctrl is Cmd):
 |------|------|----------|
 | File | New note | `Ctrl+N` |
 | File | Save | `Ctrl+S` (saves and stays in the editor; the Save button returns to view mode) |
+| File | Auto-link | none (see [Auto-link](#web-app); also a toolbar button) |
 | File | Rename… | `F2` (when the note list or nothing has focus) |
 | File | Delete… | none |
 | File | Export notes… / Import notes… | none (a ZIP archive of Markdown files, see [Export and import](#export-and-import)) |
@@ -455,7 +456,11 @@ limit stays. Never set it on a server with notes of your own.
   "Auto-linked"; History is the undo. The page then says "Linked N
   mention(s)." or "No mentions to link.", and with none nothing is saved.
   If the note changed since the page was loaded, nothing is linked. Edit
-  links don't get it. (#239)
+  links don't get it. (#239) The desktop app has the same in its
+  **Auto-link** button and File → Auto-link, with the result in the status
+  line. It needs the server, and a note without unsaved or unsent changes.
+  If the note changed elsewhere, nothing is linked and the latest version
+  opens. Undo it with History in the web app or `sn restore`. (#241)
 - **History:** a note shows its revision and how many changes its history
   keeps ("Revision 4 (3 edits)"), and **History (r4)** opens the note's
   kept versions ([ADR 7](docs/adr/0007-note-history.md)), newest first, each
@@ -737,6 +742,7 @@ librsvg imagemagick`). Older distributions ship ImageMagick 6, which has
 - [x] Opt-in auto-linking: `sn autolink <title>` turns mentions of
       other notes' titles into `[[links]]` (`notes.AutoLink`)
 - [x] Web: an Auto-link button on the open note (#239)
+- [x] GUI: an Auto-link button and menu item (#241)
 - [x] GUI: clickable `[[links]]` (a link to a missing note creates it), a
       "Linked from" backlinks panel, and rename that rewrites incoming links
 - [x] GUI: a local cache synced through `/changes`, with offline edits

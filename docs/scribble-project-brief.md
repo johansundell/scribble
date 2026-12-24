@@ -96,7 +96,7 @@ docs/service-template.md
    - Handle 412 (stale revision) with a clear choice: reload, or overwrite with `base_revision` 0.
 2. **Instant new note:** tray icon plus global hotkey.
 3. **Import** from Tomboy `.note` XML (the files are easy to parse and convert to Markdown).
-4. Opt-in **auto-linking** in the GUI, once `[[links]]` are clickable there (`notes.AutoLink` and `scribble autolink` already exist).
+4. **Done (#241):** opt-in **auto-linking** in the GUI, with an Auto-link button and menu item. The server does the linking (`notes.AutoLink`), as for the web app and `sn autolink`.
 5. Not yet done: nothing has been run on Windows, and the server hasn't been deployed (the Dockerfile and compose file from the template are untouched apart from renaming).
 
 ## 6. Open questions
