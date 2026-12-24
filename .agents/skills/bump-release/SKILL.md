@@ -1,77 +1,26 @@
 ---
 name: bump-release
-description: Bump version number, run tests, commit and push directly to master, and run make release. Use when asked to bump version, cut a release, publish a release, or /bump-release.
+description: Bumps the version, runs the tests, commits and pushes to the default branch, and publishes a GitHub release with make release. Use when asked to bump the version, cut or publish a release, or /bump-release.
 ---
 
-# Bump and Release
+# Bump and release
 
-Workflow for bumping the application version, committing directly to `master`, and publishing a new release via `make release`.
+`make bump-release` does the whole release through `scripts/bump-release.sh`. The user asking for a release is the go-ahead for its commit and push to the default branch.
 
-## Prerequisites
+1. **Pick the bump.** Patch unless the user names `minor`, `major` or a version.
+2. **Check what the script does not.** It looks only for `gox`, `github-release` and `GITHUB_TOKEN`. Done when `docker info` succeeds and `fyne-cross` is on `PATH` (`make deps` installs it): `make release` builds the Windows `scribble-gui.exe` with it, in Docker.
+3. **Release.** Run it in the background, since the builds are slow:
 
-1. Working directory must be on `master` branch. In this repo's worktree layout that is the `scribble/master` worktree; a session isolated in another worktree cannot release, so hand the command to the user to run there.
-2. Working tree must be clean (no uncommitted or untracked changes).
-3. Local `master` must be up to date with `origin/master`.
-4. Release tools installed (`make deps` if `github-release`, `gox` or `fyne-cross` are missing).
-5. Docker running: `make release` cross-compiles the Windows `scribble-gui.exe` with `fyne-cross` in Docker (the macOS app is built and uploaded afterwards by the "Release macOS GUI" workflow) and pushes the `johansundell/scribble-server` image (`docker login` first).
-6. GitHub credentials available for `github-release` (e.g., `GITHUB_TOKEN` environment variable).
-
-## Quick Execution
-
-The release workflow is automated via [`scripts/bump-release.sh`](../../../scripts/bump-release.sh) and the `make bump-release` target:
-
-```bash
-# Default: bump patch version (e.g. v0.0.8 -> v0.0.9)
-make bump-release
-
-# Specify bump level or explicit version:
-make bump-release BUMP=minor
-make bump-release BUMP=major
-make bump-release BUMP=v0.1.0
-
-# Dry-run verification (verifies tests and prints planned actions without pushing or releasing):
-make bump-release DRY_RUN=1
-```
-
-## Step-by-Step Procedure
-
-If executing manually or troubleshooting, follow these steps in order:
-
-1. **Verify branch and working tree**:
    ```bash
-   git checkout master
-   git pull origin master
-   git status --porcelain
+   make bump-release              # patch
+   make bump-release BUMP=minor   # or major, or v1.2.3
+   make bump-release DRY_RUN=1    # checks and tests only, on any branch
    ```
-   *Completion criterion*: Output of `git status --porcelain` is empty, and branch is `master`.
 
-2. **Determine target version**:
-   - Inspect `VERSION` in [`Makefile`](../../../Makefile) (e.g. `VERSION := v0.0.8`).
-   - Increment the patch segment by default (or minor/major as requested).
+   Done when it prints `Released <version>`. Releases are made in the `scribble/master` worktree; from a session isolated in another worktree, hand the command to the user to run there. The script refuses a dirty tree, any branch but the default one, and failing tests; report the refusal and let the user decide.
+4. **Verify.** Publishing the release starts two workflows; watch their runs for the new tag at the same time. Done when all of these hold, or you have reported what failed:
+   - `Deploy` succeeded, and its log ends with `deployed <version>` (it installs the release on the VPS, see `docs/deploy-vps.md`).
+   - `Release macOS GUI` succeeded.
+   - `gh release view <version>` lists the archives, with `scribble-gui_<version>_darwin_*` from that workflow among them.
 
-3. **Update Makefile**:
-   - Edit `VERSION := <new-version>` in `Makefile`.
-
-4. **Verify tests**:
-   ```bash
-   go test ./...
-   ```
-   *Completion criterion*: All tests pass. If any test fails, revert `Makefile` and abort.
-
-5. **Commit and push directly to master**:
-   ```bash
-   git add Makefile
-   git commit -m "chore: bump version to <new-version>"
-   git push origin master
-   ```
-   *Completion criterion*: Commit is pushed to `origin/master`. Note: `AGENTS.md` explicitly permits direct commits to `master` for release version bumps.
-
-6. **Execute release**:
-   ```bash
-   make release
-   ```
-   *Completion criterion*: `make release` builds cross-platform binaries (server, CLI and GUI), generates checksums, pushes the Docker image, publishes the GitHub Release on `johansundell/scribble` with notes via `github-release`, and pulls the created release tag.
-
-7. **Verify deployment**:
-   - Check GitHub release: `gh release view <new-version>`
-   - Publishing the release triggers the `Deploy` workflow (`.github/workflows/deploy.yml`), which installs it on the VPS (`docs/deploy-vps.md`). Check its run under Actions; the log ends with `deployed <new-version>`.
+**If `make release` fails**, the version commit is already pushed. Fix the cause and run `make release` alone; `make bump-release` again would skip a version.
