@@ -49,6 +49,7 @@ func GetRoutes(handler *handlers.Handler) Routes {
 		Route{Name: "NoteBacklinks", Method: "GET", Pattern: "/notes/:id/backlinks", HandlerFunc: handler.NoteBacklinks, UseAuth: true, CheckClient: true},
 		Route{Name: "PinNote", Method: "POST", Pattern: "/notes/:id/pin", HandlerFunc: handler.PinNote, UseAuth: true, CheckClient: true},
 		Route{Name: "RenameNote", Method: "POST", Pattern: "/notes/:id/rename", HandlerFunc: handler.RenameNote, UseAuth: true, CheckClient: true},
+		Route{Name: "AutoLinkNote", Method: "POST", Pattern: "/notes/:id/autolink", HandlerFunc: handler.AutoLinkNote, UseAuth: true, CheckClient: true},
 		// Share links (#142, ADR 11); POST answers 501 while the web app,
 		// which serves the links, is off.
 		Route{Name: "GetShare", Method: "GET", Pattern: "/notes/:id/share", HandlerFunc: handler.GetShare, UseAuth: true, CheckClient: true},

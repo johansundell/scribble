@@ -207,7 +207,7 @@ func TestWeb_OffWithoutTOTPSecret(t *testing.T) {
 	if w.Code != http.StatusOK {
 		t.Errorf("/healthz = %d", w.Code)
 	}
-	if body := w.Body.String(); !strings.Contains(body, "API level 8 · schema ") {
+	if body := w.Body.String(); !strings.Contains(body, "API level 9 · schema ") {
 		t.Errorf("/healthz wants the API level and the schema version:\n%s", body)
 	}
 }

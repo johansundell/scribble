@@ -231,6 +231,7 @@ func TestGetRoutes(t *testing.T) {
 		"AppPin":        {method: "POST", pattern: "/note/:id/pin", web: true, useSession: true},
 		"AppAutoLink":   {method: "POST", pattern: "/note/:id/autolink", web: true, useSession: true},
 		"PinNote":       {method: "POST", pattern: "/notes/:id/pin", useLogger: false, useAuth: true, checkClient: true},
+		"AutoLinkNote":  {method: "POST", pattern: "/notes/:id/autolink", useLogger: false, useAuth: true, checkClient: true},
 		"NoteChanges":   {method: "GET", pattern: "/changes", useLogger: false, useAuth: true, checkClient: true},
 		"ListProjects":  {method: "GET", pattern: "/projects", useLogger: false, useAuth: true, checkClient: true},
 		// Note history (#55): the same rules.

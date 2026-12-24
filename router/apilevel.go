@@ -17,8 +17,9 @@ import (
 // (ADR 8). Level 2 added note history (#55), level 3 export and import (#117),
 // level 4 share links (#142), level 5 pinned notes (#140), level 6 the
 // database ID in /changes (#167), level 7 OAuth2 login at /oauth/token
-// (#184), level 8 share link expiry and the edit link over the API (#157).
-const APILevel = 8
+// (#184), level 8 share link expiry and the edit link over the API (#157),
+// level 9 Auto-link (#240).
+const APILevel = 9
 
 // minClientAPI is the lowest client API level the note endpoints accept.
 // It is raised only by a breaking change: a field renamed or removed, or a

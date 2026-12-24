@@ -24,7 +24,7 @@ import (
 // APILevel is the server API level this client is written for. The CLI and
 // the GUI share it. Raise it with the server's when the client starts using
 // what a new level adds (ADR 8).
-const APILevel = 8
+const APILevel = 9
 
 // ReleasesURL is where the latest release can be downloaded.
 const ReleasesURL = "https://github.com/johansundell/scribble/releases/latest"
@@ -255,6 +255,23 @@ func (c *Client) Pin(ctx context.Context, id int64, pinned bool) (*notes.Note, e
 		return nil, err
 	}
 	return &n, nil
+}
+
+// AutoLink turns bare mentions of other notes' titles in note id into
+// [[links]] on the server (#240). It returns the note as the server now has
+// it and how many mentions were linked; with none nothing was saved.
+// baseRevision works as in Update. It needs server API level 9.
+func (c *Client) AutoLink(ctx context.Context, id, baseRevision int64) (*notes.Note, int, error) {
+	var out struct {
+		Note   notes.Note `json:"note"`
+		Linked int        `json:"linked"`
+	}
+	err := c.do(ctx, "POST", notePath(id, "/autolink"), nil,
+		map[string]any{"base_revision": baseRevision}, &out)
+	if err != nil {
+		return nil, 0, err
+	}
+	return &out.Note, out.Linked, nil
 }
 
 // GetShare returns note id's live share link (#142), or the zero Share

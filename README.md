@@ -203,8 +203,8 @@ storage does not respond.
 ### API level and old clients
 
 Every response carries `X-Version` (the release, such as `v0.0.12`) and
-`X-Scribble-API` (the API level, an integer; 8 since share link expiry and
-edit links over the API, #157). The policy
+`X-Scribble-API` (the API level, an integer; 9 since Auto-link over the API,
+#240). The policy
 ([ADR 8](docs/adr/0008-api-level-and-minimum-client-level.md)):
 
 - **The API only grows.** Adding endpoints or fields raises the API level by
@@ -246,6 +246,7 @@ available".
 | GET | `/notes/:id/backlinks` | notes containing `[[Title]]` for this note |
 | POST | `/notes/:id/rename` | `{"title": "New"}`; rewrites `[[links]]` in other notes in one transaction |
 | POST | `/notes/:id/pin` | `{"pinned": true}` pins the note, `false` unpins it, and no body toggles; returns the note, with `"pinned": true` while pinned. Takes a new seq, so it reaches `/changes`, but keeps the revision, `updated_at` and history |
+| POST | `/notes/:id/autolink` | `{"base_revision": 3}` (**412** as for `PUT`); turns bare mentions of other notes' titles in the note into `[[links]]` and returns `{"note": {…}, "linked": 2}`. The new version's `reason` is `autolink`; with `"linked": 0` nothing is saved (#240, API level 9) |
 | GET | `/notes/:id/share` | the note's live [share link](#web-app): `{"token": "…", "url": "https://…/s/<token>", "expires_at": "…"}` (`expires_at` left out for never), and its [edit link](#web-app) as `edit_url` and `edit_expires_at` (#195); empty `token`, `url` and `edit_url` while the note has no such link, the link has expired, or the web app is off |
 | POST | `/notes/:id/share` | body (optional) `{"ttl": "1h"\|"1d"\|"7d"\|"30d"\|"never"}`; shares the note with a view link that expires after `ttl` (no body: never, #157, API level 8), keeping a live link's token, and returns both links as for `GET`. **400** for another `ttl`; **501** while the web app is off (`WEB_TOTP_SECRET` unset), since it serves the links |
 | DELETE | `/notes/:id/share` | 204; revokes the view link, which answers 404 at once; the edit link stays |
