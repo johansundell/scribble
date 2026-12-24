@@ -242,28 +242,29 @@ func (s *SQLStore) UpdateEditSharedNote(ctx context.Context, token, body string,
 	return n, tx.Commit()
 }
 
-// ShareFlags says which of a note's two links work, for the web list (#208).
-type ShareFlags struct {
-	View, Edit bool
-}
-
-func (s *SQLStore) SharedNotes(ctx context.Context) (map[int64]ShareFlags, error) {
+func (s *SQLStore) SharedNotes(ctx context.Context) (map[int64]notes.ShareMarks, error) {
 	now := timeArg(time.Now())
 	view, edit := viewLink.working(), editLink.working()
-	rows, err := s.db.QueryContext(ctx, `SELECT id, `+view+`, `+edit+` FROM notes
+	rows, err := s.db.QueryContext(ctx, `SELECT id, `+view+`, `+viewLink.expires+`, `+edit+`, `+editLink.expires+` FROM notes
 		WHERE deleted = 0 AND ((`+view+`) OR (`+edit+`))`, now, now, now, now)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	out := map[int64]ShareFlags{}
+	out := map[int64]notes.ShareMarks{}
 	for rows.Next() {
-		var id int64
-		var sh ShareFlags
-		if err := rows.Scan(&id, &sh.View, &sh.Edit); err != nil {
+		var m notes.ShareMarks
+		var viewExp, editExp sql.NullString
+		if err := rows.Scan(&m.ID, &m.View, &viewExp, &m.Edit, &editExp); err != nil {
 			return nil, err
 		}
-		out[id] = sh
+		if m.View {
+			m.ViewExpiresAt = parseExpiry(viewExp)
+		}
+		if m.Edit {
+			m.EditExpiresAt = parseExpiry(editExp)
+		}
+		out[m.ID] = m
 	}
 	return out, rows.Err()
 }

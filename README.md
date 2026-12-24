@@ -266,7 +266,7 @@ available".
 | DELETE | `/notes/:id/share` | 204; revokes the view link, which answers 404 at once; the edit link stays |
 | POST | `/notes/:id/share/edit` | as `POST /notes/:id/share`, for the [edit link](#web-app) (#157, API level 8) |
 | DELETE | `/notes/:id/share/edit` | 204; revokes the edit link; the view link stays |
-| GET | `/changes?since=N` | everything changed after seq N (deleted ones flagged) plus `latest_seq` to use next time, and `database_id`, which changes when the database is replaced (#167) |
+| GET | `/changes?since=N` | everything changed after seq N (deleted ones flagged) plus `latest_seq` to use next time, and `database_id`, which changes when the database is replaced (#167). `shared` lists every note with a working share link, whatever N is: `{"id": 1, "view": true, "view_expires_at": "…", "edit": true, "edit_expires_at": "…"}`, each field left out when it doesn't apply (no expiry: never), and never the links themselves; empty while the web app is off (#282, API level 11) |
 | GET | `/notes/:id/versions` | the note's kept versions, newest first, without bodies: `revision, title, reason, deleted, created_at, updated_at`. Works for deleted notes too |
 | GET | `/notes/:id/versions/:rev` | one version with its `body`. **404** if that revision wasn't kept |
 | POST | `/notes/:id/versions/:rev/restore` | optional `{"base_revision": 3}` (**412** as for `PUT`); sets the note's text to that version as a new revision and returns the note. **409** if the old title now belongs to another note, or if the note is deleted (undelete it first) |
@@ -447,7 +447,8 @@ limit stays. Never set it on a server with notes of your own.
   public link, Copy link, a QR code and Revoke link. (#142) Against a
   server at API level 8 its dialog has a **View link** tab and an **Edit
   link** tab, each with an expiry picker, and a tab's label is marked ●
-  while its link is live. (#157)
+  while its link is live. (#157) Both note lists mark a note with a working
+  view link 🔗 and one with a working edit link ✏️. (#208, #282)
 - **Edit links:** the Share pane has a second section, **Edit link**, with
   its own expiry (1 day by default; #157), Copy link, QR code and Revoke. Anyone with an edit link
   (`/e/<token>`) can, without logging in, read the note, edit it in the web

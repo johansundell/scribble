@@ -14,8 +14,10 @@ import (
 	"sync/atomic"
 	"testing"
 	"testing/fstest"
+	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/johansundell/scribble/auth"
 	"github.com/johansundell/scribble/client"
 	"github.com/johansundell/scribble/handlers"
 	"github.com/johansundell/scribble/notes"
@@ -86,7 +88,12 @@ func newResettableServer(t *testing.T) (*client.Client, *network, func()) {
 			t.Fatal(err)
 		}
 		t.Cleanup(func() { s.Close() })
-		h, err := handlers.NewHandler(s, false, fstest.MapFS{}, "test", "dev")
+		// The web app serves share links, so none is listed without it.
+		a, err := auth.New(auth.Config{TOTPKey: []byte("abcdefghij0123456789"), Secret: []byte("0123456789abcdef0123456789abcdef"), SessionTTL: time.Hour})
+		if err != nil {
+			t.Fatal(err)
+		}
+		h, err := handlers.NewHandler(s, false, fstest.MapFS{}, "test", "dev", handlers.WithAuth(a))
 		if err != nil {
 			t.Fatal(err)
 		}

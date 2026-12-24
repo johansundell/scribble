@@ -12,6 +12,7 @@ The desktop app keeps a copy of the notes on disk, so it starts instantly and wo
 - Every note has a **`seq`**, taken from one counter for the whole database. Every write (create, edit, rename, link rewrite, delete, pin or unpin) gives the note the next `seq`.
 - `GET /changes?since=N` returns every note with a `seq` above N, deleted ones included, plus `latest_seq` for the next call.
 - Each database has a **database ID**, random and made once when the database is created (#167). `/changes` returns it as `database_id`. A seq or note ID only means something together with it.
+- `/changes` also returns **`shared`** (#282, API level 11): every live note with a working view or edit link ([ADR 11](0011-public-share-links.md)), with which of the two work and when each expires, but no token or URL. It is always the complete list, whatever N is, because sharing doesn't change `seq` and an expiry changes no row. It is empty while the web app, which serves the links, is off.
 - **Deleting leaves a tombstone:** the row stays, with `deleted = 1` and a new `seq`, so a client that syncs later learns about the delete. Tombstones are never removed.
 
 ## Consequences

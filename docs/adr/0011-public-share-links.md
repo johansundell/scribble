@@ -1,7 +1,7 @@
 # 11. Public, read-only share links
 
 - **Status:** Accepted (built in #83; amended by [ADR 15](0015-share-links-can-grant-edit.md), which adds edit links)
-- **Tickets:** #83, #142, #145, #160, #210, #213, #227
+- **Tickets:** #83, #142, #145, #160, #210, #213, #227, #282
 
 ## Context
 
@@ -20,4 +20,4 @@ Reading one note on someone else's phone, or on your own without logging in, mea
 ## Consequences
 
 - Whoever has a link can read that note until it expires or is revoked; the token is the only key, so it is treated like a password (no-store, no referrer, not request-logged).
-- Sharing is not an edit: it changes neither revision nor seq, so synced clients and note history ignore it.
+- Sharing is not an edit: it changes neither revision nor seq, so synced clients and note history ignore it. (Update, #282: note history still does, but the desktop app now marks shared notes in its list. Revision and seq stay as they are; `GET /changes` lists every shared note each time instead, see [ADR 2](0002-sync-with-seq-and-tombstones.md).)

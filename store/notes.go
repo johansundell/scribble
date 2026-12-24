@@ -72,8 +72,9 @@ type NoteStore interface {
 	// UpdateNote; a body with another title gives ErrTitleChanged.
 	UpdateEditSharedNote(ctx context.Context, token, body string, baseRev int64) (*notes.Note, error)
 	// SharedNotes returns, by note id, which live notes have a working view
-	// or edit link (#208). Notes with neither are left out.
-	SharedNotes(ctx context.Context) (map[int64]ShareFlags, error)
+	// or edit link (#208), and when each expires. Notes with neither are
+	// left out.
+	SharedNotes(ctx context.Context) (map[int64]notes.ShareMarks, error)
 
 	// History (#55, ADR 7). Every write above records a version.
 	// NoteVersions lists note id's versions, newest first, without bodies.

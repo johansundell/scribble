@@ -48,6 +48,28 @@ type Share struct {
 	EditExpiresAt *time.Time `json:"edit_expires_at,omitempty"`
 }
 
+// ShareMarks says which of note ID's two share links work and when each
+// expires (nil for never), for the marks in the note lists (#208, #282). It
+// never holds the links themselves.
+type ShareMarks struct {
+	ID            int64      `json:"id"`
+	View          bool       `json:"view,omitempty"`
+	ViewExpiresAt *time.Time `json:"view_expires_at,omitempty"`
+	Edit          bool       `json:"edit,omitempty"`
+	EditExpiresAt *time.Time `json:"edit_expires_at,omitempty"`
+}
+
+// Working is m without the links that have expired by now.
+func (m ShareMarks) Working(now time.Time) ShareMarks {
+	if m.ViewExpiresAt != nil && !m.ViewExpiresAt.After(now) {
+		m.View, m.ViewExpiresAt = false, nil
+	}
+	if m.EditExpiresAt != nil && !m.EditExpiresAt.After(now) {
+		m.Edit, m.EditExpiresAt = false, nil
+	}
+	return m
+}
+
 // Version is one kept state of a note in its history: a full copy of its
 // text at Revision, and why it was written (ADR 7). Merged saves leave gaps
 // in the revisions. Body is empty in a list of versions.

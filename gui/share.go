@@ -19,12 +19,20 @@ import (
 // each of the open note's two links, the public, read-only view link and
 // the edit link. Each tab makes its link with an expiry, shows it as text
 // and a QR code, and revokes it. It works the same as the web app's share
-// pane, through the same server.
+// pane, through the same server. The note list marks a note whose links
+// work viewMark and editMark (#282), as the web app's list does.
 
 const shareExplanation = "Anyone with this public link can read the note without credentials."
 
 // shareEditWarning is the edit tab's warning, worded as the web app's.
 const shareEditWarning = "Anyone with the edit link can change the note, without logging in. They can't rename or delete it, and they only see the versions made since the link was."
+
+// viewMark and editMark come before the title, and any pinMark, of a note
+// with a working view or edit link in the list.
+const (
+	viewMark = "🔗 "
+	editMark = "✏️ "
+)
 
 // shareAPILevel is the server API level that added share links.
 const shareAPILevel = 4
@@ -74,6 +82,7 @@ type shareLink struct {
 	url        func(notes.Share) string
 	expires    func(notes.Share) *time.Time
 	clear      func(*notes.Share)
+	unmark     func(*notes.ShareMarks)
 	share      func(*client.Client, context.Context, int64, string) (notes.Share, error)
 	unshare    func(*client.Client, context.Context, int64) error
 }
@@ -85,6 +94,7 @@ var (
 		url:     func(sh notes.Share) string { return sh.URL },
 		expires: func(sh notes.Share) *time.Time { return sh.ExpiresAt },
 		clear:   func(sh *notes.Share) { sh.Token, sh.URL, sh.ExpiresAt = "", "", nil },
+		unmark:  func(m *notes.ShareMarks) { m.View, m.ViewExpiresAt = false, nil },
 		share:   (*client.Client).ShareNote,
 		unshare: (*client.Client).UnshareNote,
 	}
@@ -93,6 +103,7 @@ var (
 		url:     func(sh notes.Share) string { return sh.EditURL },
 		expires: func(sh notes.Share) *time.Time { return sh.EditExpiresAt },
 		clear:   func(sh *notes.Share) { sh.EditURL, sh.EditExpiresAt = "", nil },
+		unmark:  func(m *notes.ShareMarks) { m.Edit, m.EditExpiresAt = false, nil },
 		share:   (*client.Client).ShareEditNote,
 		unshare: (*client.Client).UnshareEditNote,
 	}
@@ -226,6 +237,11 @@ func (s *shareDialog) create(tab *shareTab) {
 		return
 	}
 	s.show(sh, nil, "")
+	s.mark(notes.ShareMarks{
+		ID:   s.id,
+		View: sh.URL != "", ViewExpiresAt: sh.ExpiresAt,
+		Edit: sh.EditURL != "", EditExpiresAt: sh.EditExpiresAt,
+	})
 }
 
 // revoke clears tab's link, so it stops working.
@@ -239,6 +255,17 @@ func (s *shareDialog) revoke(tab *shareTab) {
 	sh := s.sh
 	tab.link.clear(&sh)
 	s.show(sh, nil, "")
+	// Only this link's mark: a sync may know more of the other link than
+	// the dialog, which shows it as it was when it opened.
+	m := s.ui.store.ShareMarks(s.id)
+	tab.link.unmark(&m)
+	s.mark(m)
+}
+
+// mark shows m as the note's marks in the list.
+func (s *shareDialog) mark(m notes.ShareMarks) {
+	s.ui.report(s.ui.store.SetShareMarks(m))
+	s.ui.List.Refresh()
 }
 
 // failed says why a share request failed, for the dialog, after noting

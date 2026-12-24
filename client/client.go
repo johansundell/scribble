@@ -24,7 +24,7 @@ import (
 // APILevel is the server API level this client is written for. The CLI and
 // the GUI share it. Raise it with the server's when the client starts using
 // what a new level adds (ADR 8).
-const APILevel = 10
+const APILevel = 11
 
 // ReleasesURL is where the latest release can be downloaded.
 const ReleasesURL = "https://github.com/johansundell/scribble/releases/latest"
@@ -328,6 +328,9 @@ type ChangeSet struct {
 	// replaced and the cursor and note IDs mean nothing any more. "" from
 	// older servers.
 	DatabaseID string `json:"database_id"`
+	// Shared is every note with a working share link, whatever the cursor
+	// (API level 11, #282). Empty while the server's web app is off.
+	Shared []notes.ShareMarks `json:"shared"`
 }
 
 // Changes returns everything modified after sequence number since.

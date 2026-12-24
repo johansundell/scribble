@@ -1,11 +1,14 @@
 package handlers
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
 	"io"
+	"maps"
 	"net/http"
+	"slices"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -50,6 +53,22 @@ func (h *Handler) shareJSON(c *gin.Context, ns store.NoteStore, id int64) error 
 	}
 	c.JSON(http.StatusOK, resp)
 	return nil
+}
+
+// sharedNotes is every note with a working link, by ID: none while the web
+// app is off, as in shareJSON.
+func (h *Handler) sharedNotes(ctx context.Context) ([]notes.ShareMarks, error) {
+	out := []notes.ShareMarks{} // [] in JSON, not null
+	if !h.webOn() {
+		return out, nil
+	}
+	shared, err := h.store.SharedNotes(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out = slices.AppendSeq(out, maps.Values(shared))
+	slices.SortFunc(out, func(a, b notes.ShareMarks) int { return cmp.Compare(a.ID, b.ID) })
+	return out, nil
 }
 
 // GetShare handles GET /notes/:id/share: the note's live links, empty when
