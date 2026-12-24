@@ -42,9 +42,12 @@ type UI struct {
 	Project *ProjectSelect // allNotes or a #project the list is narrowed to
 	Search  *TextField
 	List    *NoteList
-	Viewer  *Viewer         // view mode: the open note rendered as Markdown
-	Editor  *TextField      // edit mode: the open note's raw Markdown
-	Format  *widget.Toolbar // edit mode: the Markdown formatting toolbar above Editor
+	Viewer  *Viewer // view mode: the open note rendered as Markdown
+	// Revision is the line above Viewer: the open note's revision and when
+	// it was last updated, hidden over unsaved text (#283).
+	Revision *widget.Label
+	Editor   *TextField      // edit mode: the open note's raw Markdown
+	Format   *widget.Toolbar // edit mode: the Markdown formatting toolbar above Editor
 
 	EditToggle *widget.Button // switches between view and edit mode
 	Save       *widget.Button
@@ -89,7 +92,7 @@ type UI struct {
 	Media MediaClipboard
 
 	backlinkButtons *fyne.Container   // inside Backlinks
-	viewScroll      *container.Scroll // scrolls Viewer
+	viewScroll      *container.Scroll // scrolls Revision and Viewer
 
 	menu                                                    *fyne.MainMenu
 	saveItem, renameItem, deleteItem, toggleItem, shareItem *fyne.MenuItem // greyed out like their toolbar buttons
@@ -151,7 +154,8 @@ func New(w fyne.Window, c *client.Client, store *offline.Store) *UI {
 	ui.Search.SetPlaceHolder("Search")
 	ui.Search.OnChanged = func(string) { ui.refresh() }
 	ui.Viewer = newViewer(ui)
-	ui.viewScroll = container.NewVScroll(ui.Viewer)
+	ui.Revision = newRevisionLine()
+	ui.viewScroll = container.NewVScroll(container.NewBorder(ui.Revision, nil, nil, nil, ui.Viewer))
 	ui.Editor = newTextField(ui)
 	ui.Editor.MultiLine = true
 	ui.Editor.Wrapping = fyne.TextWrapWord
@@ -612,6 +616,7 @@ func (ui *UI) updateButtons() {
 	setEnabled(ui.Delete, writable && ui.isSaved())
 	setEnabled(ui.Share, ui.canShare())
 	ui.updateMenu()
+	ui.showRevision()
 }
 
 // canRewrite reports whether the server may rewrite the open note, as
@@ -1013,6 +1018,7 @@ func (ui *UI) followOpenNote() {
 		ui.open(n)
 	default:
 		ui.loadBacklinks()
+		ui.showRevision()
 	}
 }
 

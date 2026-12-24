@@ -490,7 +490,10 @@ limit stays. Never set it on a server with notes of your own.
   left and the selected one on the right, where `[[links]]` and `#project`
   tags do nothing. It needs the server, and a note without unsaved or unsent
   changes. If the note changed elsewhere, nothing is restored and the list
-  is loaded again. (#277)
+  is loaded again. (#277) Above an open note it shows the revision and when
+  it was updated ("Revision 7 · Updated Dec 24, 14:30"), and says so when
+  changes are waiting to be sent. That comes from the local copy, so it
+  works offline too, and leaves out the number of edits. (#283)
 - **Add to Home Screen:** in Safari on iPhone, Share → *Add to Home Screen*;
   in Chrome on Android, ⋮ → *Add to Home screen* (or *Install app*). The
   Scribble icon then opens the web app without the browser bars. The app is
@@ -782,6 +785,7 @@ librsvg imagemagick`). Older distributions ship ImageMagick 6, which has
 - [x] Web: an Auto-link button on the open note (#239)
 - [x] GUI: an Auto-link button and menu item (#241)
 - [x] GUI: a note's history, with restore (#277)
+- [x] GUI: revision and last updated above a note (#283)
 - [x] GUI: add images with a button, by dropping files or by pasting (#279)
 - [x] GUI: Markdown help and keyboard shortcuts in the Help menu (#281)
 - [x] GUI: clickable `[[links]]` (a link to a missing note creates it), a
