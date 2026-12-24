@@ -233,7 +233,9 @@ EDITOR="code --wait" sn edit Ideas
 ```
 
 If someone else changed the note while you were editing, the save is refused
-and your edit stays in the temporary file. The error message gives its path.
+and your edit stays in the temporary file. If the editor exits with an error,
+the note is not saved either, and the file is kept if you changed the text.
+The error message gives its path.
 
 ### append
 

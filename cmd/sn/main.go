@@ -155,8 +155,10 @@ func runWith(stdout io.Writer, args []string) error {
 			}
 		}
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
-	defer cancel()
+	// No time limit on the whole command: it may wait for a person, as edit,
+	// restore and login do, or for piped input (#267). The client limits
+	// each request.
+	ctx := context.Background()
 	switch args[0] {
 	case "version":
 		return cmdVersion(ctx, c, stdout, cfg.Source) // /healthz needs no token
@@ -784,11 +786,18 @@ func cmdEdit(ctx context.Context, c *client.Client, args []string) error {
 		parts := strings.Fields(editorCommand())
 		cmd := exec.Command(parts[0], append(parts[1:], path)...)
 		cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
-		if err := cmd.Run(); err != nil {
-			os.Remove(path)
-			return fmt.Errorf("editor failed: %w", err)
-		}
+		runErr := cmd.Run()
 		edited, err := os.ReadFile(path)
+		if runErr != nil {
+			if err != nil {
+				return fmt.Errorf("editor failed: %w (cannot read your edit: %v)", runErr, err)
+			}
+			if string(edited) != n.Body {
+				return fmt.Errorf("editor failed: %w (your edit is saved in %s)", runErr, path)
+			}
+			os.Remove(path)
+			return fmt.Errorf("editor failed: %w", runErr)
+		}
 		if err != nil {
 			return err
 		}
