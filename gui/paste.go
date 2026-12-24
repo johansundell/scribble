@@ -82,6 +82,24 @@ func (f *TextField) hold(do func()) bool {
 	return true
 }
 
+// holdTyped is hold for typed input, which a hidden field no longer gets.
+func (f *TextField) holdTyped(do func()) bool {
+	return f.hold(func() {
+		if f.Visible() {
+			do()
+		}
+	})
+}
+
+// afterPaste runs do once the note editor has made the paste it is waiting
+// for, if any, so that saving or closing the note doesn't lose it. A paste
+// that is uploading has its dialog, and do doesn't wait for that.
+func (ui *UI) afterPaste(do func()) {
+	if ui.dialogOpen() || !ui.Editor.hold(do) {
+		do()
+	}
+}
+
 // paste pastes copied files if any is an image, else text, else a picture.
 // The clipboard is read off the UI thread: when the copy was made in this
 // app, the UI thread is what answers.

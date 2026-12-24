@@ -95,9 +95,17 @@ func readImageFile(path string) ([]byte, error) {
 	return readImage(f)
 }
 
+// otherImages are the extensions of common image types that can't be added
+// and that http.DetectContentType doesn't know.
+var otherImages = []string{".svg", ".heic", ".heif", ".avif", ".tif", ".tiff"}
+
 // looksLikeImage reports whether the file at path holds a picture of any
-// type, going by its first bytes.
+// type, one that can be added or not, going by its first bytes or its
+// extension.
 func looksLikeImage(path string) bool {
+	if slices.Contains(otherImages, strings.ToLower(filepath.Ext(path))) {
+		return true
+	}
 	f, err := openRegular(path)
 	if err != nil {
 		return false
@@ -123,7 +131,13 @@ func (ui *UI) askImage() {
 
 // dropped adds files dropped on the window to the note, at the text cursor.
 func (ui *UI) dropped(_ fyne.Position, uris []fyne.URI) {
-	if ui.dialogOpen() || ui.current == nil || len(uris) == 0 {
+	if !ui.dialogOpen() && len(uris) > 0 {
+		ui.afterPaste(func() { ui.addDropped(uris) })
+	}
+}
+
+func (ui *UI) addDropped(uris []fyne.URI) {
+	if ui.current == nil {
 		return
 	}
 	if !ui.Editor.Visible() {
@@ -227,14 +241,14 @@ func (ui *UI) uploadImage(ctx context.Context, img newImage) (string, error) {
 	if !images.IsPath(path) {
 		return "", errors.New("the server didn't say where it is")
 	}
-	ui.images.disk.write(ready.FileName(), ready.Data)
+	ui.images.keep(ready)
 	return "![" + img.alt + "](" + path + ")", nil
 }
 
 // showAdded puts the uploaded images in the editor, which held before when
 // the upload began, and says which failed.
 func (ui *UI) showAdded(before string, added []string, failed []imageFailure) {
-	status := ui.failedText(failed)
+	status := ui.imageTrouble(failed)
 	if len(added) > 0 {
 		if !ui.Editor.Visible() || ui.Editor.Text != before {
 			// A sync closed the note, or brought a refused edit back.
@@ -247,9 +261,10 @@ func (ui *UI) showAdded(before string, added []string, failed []imageFailure) {
 	ui.Status.SetText(status)
 }
 
-// failedText names the images that failed and says why, "" for none. Those
-// that failed for the same reason share a sentence.
-func (ui *UI) failedText(failed []imageFailure) string {
+// imageTrouble is serverTrouble for images that failed: it names them and
+// says why, "" for none. Those that failed for the same reason share a
+// sentence.
+func (ui *UI) imageTrouble(failed []imageFailure) string {
 	var whys []string
 	names := map[string][]string{}
 	for _, f := range failed {

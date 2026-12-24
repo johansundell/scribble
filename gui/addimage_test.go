@@ -359,6 +359,85 @@ func TestPasteFromTheMenus(t *testing.T) {
 	a.assertText(ref(t, "image", pic))
 }
 
+// Copied images of a type that can't be added are refused, not ignored.
+func TestPasteUnsupportedImageFiles(t *testing.T) {
+	a := newAdding(t, "a")
+	for _, name := range []string{"x.svg", "x.HEIC"} {
+		a.media.files = []string{a.file(name, []byte("not a type Go knows"))}
+		a.paste(name)
+		a.arrive(1)
+		a.assertText("a")
+		a.assertStatus(name + " wasn't added: " + images.ErrUnsupported.Error() + ".")
+	}
+}
+
+// Text typed after an image is undone before it.
+func TestUndoAfterTypingBehindAnImage(t *testing.T) {
+	a := newAdding(t, "see ")
+	pic := pngOf(t, picture(3, 3))
+	a.media.pic = pic
+	a.paste("")
+	a.arrive(1)
+	test.Type(a.ui.Editor, "abc")
+	undo := menuItem(t, a.w, "Edit", "Undo").Action
+	undo()
+	a.assertText("see " + ref(t, "image", pic))
+	undo()
+	a.assertText("see ")
+}
+
+// Saving, toggling, dropping and leaving the note wait for a paste.
+func TestActionsWaitForAPaste(t *testing.T) {
+	start := func(t *testing.T) *adding {
+		a := newAdding(t, "# Ideas\nfly") // nothing to save yet
+		clip := test.NewClipboard()
+		clip.SetContent(" high")
+		a.ui.Editor.TypedShortcut(&fyne.ShortcutPaste{Clipboard: clip})
+		return a
+	}
+	t.Run("save", func(t *testing.T) {
+		a := start(t)
+		menuItem(t, a.w, "File", "Save").Action()
+		a.arrive(1)
+		if n := byTitle(t, a.c, "Ideas"); n.Body != "# Ideas\nfly high" {
+			t.Errorf("saved %q", n.Body)
+		}
+	})
+	t.Run("view", func(t *testing.T) {
+		a := start(t)
+		test.Tap(a.ui.EditToggle)
+		test.Type(a.ui.Editor, "x") // typed at a hidden editor
+		a.arrive(1)
+		a.assertText("# Ideas\nfly high")
+		if a.ui.Editor.Visible() || !shows(a.ui, "fly high") {
+			t.Error("the view doesn't show the paste")
+		}
+	})
+	t.Run("drop", func(t *testing.T) {
+		a := start(t)
+		pic := pngOf(t, picture(1, 1))
+		a.drop(a.file("one.png", pic))
+		a.arrive(2)
+		a.assertText("# Ideas\nfly high" + ref(t, "one.png", pic))
+	})
+	t.Run("new note", func(t *testing.T) {
+		a := start(t)
+		test.Tap(a.ui.NewNote)
+		a.arrive(1)
+		a.assertText("# Ideas\nfly high")
+		tapDialogButton(t, a.w, "Cancel")
+	})
+	t.Run("shift enter", func(t *testing.T) {
+		a := newAdding(t, "- a")
+		a.ui.Editor.TypedShortcut(&fyne.ShortcutPaste{Clipboard: test.NewClipboard()})
+		a.ui.Editor.KeyDown(shiftKey)
+		a.ui.Editor.TypedKey(&fyne.KeyEvent{Name: fyne.KeyReturn})
+		a.ui.Editor.KeyUp(shiftKey)
+		a.arrive(1)
+		a.assertText("- a\n")
+	})
+}
+
 // What is typed while the clipboard is read goes after the paste.
 func TestTypingWhileAPasteWaits(t *testing.T) {
 	a := newAdding(t, "")

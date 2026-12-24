@@ -126,6 +126,10 @@ func (l *imageLoader) viewed(src *imageSource) {
 	}
 }
 
+// keep puts img, just uploaded, in the disk cache, to show it without a
+// download.
+func (l *imageLoader) keep(img images.Image) { l.disk.write(img.FileName(), img.Data) }
+
 // load returns the picture of src, waiting for its turn. It blocks: call it
 // off the UI thread.
 func (l *imageLoader) load(ctx context.Context, src *imageSource) (*picture, error) {

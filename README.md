@@ -262,7 +262,7 @@ available".
 | POST | `/notes/:id/undelete` | brings a deleted note back with its last text and returns it. **409** if a live note has its title, **404** if the id isn't a deleted note |
 | GET | `/export` | every live note as a ZIP archive (`application/zip`, `scribble-notes-YYYY-MM-DD.zip`); see [Export and import](#export-and-import) |
 | POST | `/import` | `multipart/form-data` with the archive as `file` and optional `overwrite=true`; returns `{"imported": 2, "skipped": 1}`. **400** if it isn't a ZIP archive, a note in it is over 4 MB or an image in it is refused (see [Images](#images)), **413** over 512 MB |
-| POST | `/images` | stores an [image](#images) for a note: `multipart/form-data` with the image as `file`; returns `{"url": "/images/<sha256>.<ext>"}`. **415** if it isn't PNG, JPEG, GIF or WebP, **413** over 10 MB, each with `{"error": "…"}` (#279, API level 10). The web app serves the image |
+| POST | `/images` | stores an [image](#images) for a note: `multipart/form-data` with the image as `file`; returns `{"url": "/images/<sha256>.<ext>"}`. **415** if it isn't PNG, JPEG, GIF or WebP, **413** over 10 MB, **400** without a file, each with `{"error": "…"}`, as the editors' uploads below, instead of plain text (#279, API level 10). The web app serves the image |
 
 The web app adds these, which are 404 while it is off (#201, see
 [Images](#images)):
@@ -513,7 +513,7 @@ placeholder goes and the editor says why.
   A click on one opens it in the browser, or follows the link the note puts
   around it. In a table cell it is a link with the alt text, and in a task
   item it shows below the item. Uploaded images
-  you have looked at are kept on the computer, up to 500 MB in the user's
+  you have looked at or added are kept on the computer, up to 500 MB in the user's
   cache folder (`scribble/images`), so they show offline too. SVG and
   animated WebP, images over 10 MB or 50 megapixels, and any that can't be
   loaded show their alt text.
