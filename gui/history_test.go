@@ -119,7 +119,7 @@ func restoreShown(t *testing.T, w fyne.Window) {
 	tapDialogButton(t, w, "Restore")
 }
 
-func TestHistorySitsBetweenAutoLinkAndRename(t *testing.T) {
+func TestAutoLinkAndHistorySitBetweenShareAndRename(t *testing.T) {
 	c := newServer(t)
 	_, w := openBeta(t, c)
 
@@ -140,8 +140,10 @@ func TestHistorySitsBetweenAutoLinkAndRename(t *testing.T) {
 	if got := strings.Join(items, ","); !strings.Contains(got, ",Auto-link,History…,Rename…,") {
 		t.Errorf("File menu %s", got)
 	}
-	if s := menuItem(t, w, "File", "History…").Shortcut; s != nil {
-		t.Errorf("History… has shortcut %v, want none", s)
+	for _, label := range []string{"Auto-link", "History…"} {
+		if s := menuItem(t, w, "File", label).Shortcut; s != nil {
+			t.Errorf("%s has shortcut %v, want none", label, s)
+		}
 	}
 }
 

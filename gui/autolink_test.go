@@ -7,7 +7,6 @@ import (
 
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/test"
-	"fyne.io/fyne/v2/widget"
 	"github.com/johansundell/scribble/client"
 	"github.com/johansundell/scribble/gui"
 )
@@ -99,32 +98,6 @@ func TestAutoLinkWithNothingToLink(t *testing.T) {
 	assertStatus(t, ui, `No mentions to link in "Ideas".`)
 	if got := byTitle(t, c, "Ideas").Revision; got != 1 {
 		t.Errorf("revision %d, want no new version", got)
-	}
-}
-
-func TestAutoLinkSitsBetweenShareAndHistory(t *testing.T) {
-	c := newServer(t)
-	_, w := openPlans(t, c)
-
-	var buttons []string
-	for _, o := range shownObjects(w.Content()) {
-		if b, ok := o.(*widget.Button); ok {
-			buttons = append(buttons, b.Text)
-		}
-	}
-	if got := strings.Join(buttons, ","); !strings.Contains(got, "Share,Auto-link,History,Rename,Delete") {
-		t.Errorf("buttons %s", got)
-	}
-
-	var items []string
-	for _, item := range w.MainMenu().Items[0].Items {
-		items = append(items, item.Label)
-	}
-	if got := strings.Join(items, ","); !strings.Contains(got, ",Auto-link,History…,Rename…,") {
-		t.Errorf("File menu %s", got)
-	}
-	if s := menuItem(t, w, "File", "Auto-link").Shortcut; s != nil {
-		t.Errorf("Auto-link has shortcut %v, want none", s)
 	}
 }
 

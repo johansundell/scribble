@@ -185,10 +185,11 @@ func (h *historyDialog) trouble(err error) string {
 
 // askRestore asks before restoring the version on show.
 func (h *historyDialog) askRestore() {
-	if h.lostNote() {
+	if h.closeIfLost() {
 		return
 	}
-	d := dialog.NewConfirm("Restore version", h.describe("Restore revision r%d of \"%s\"?"), func(ok bool) {
+	question := fmt.Sprintf("Restore revision r%d of \"%s\"?", h.shown.Revision, h.versions[0].Title)
+	d := dialog.NewConfirm("Restore version", question, func(ok bool) {
 		if ok {
 			h.restoreShown()
 		}
@@ -198,17 +199,11 @@ func (h *historyDialog) askRestore() {
 	d.Show()
 }
 
-// describe fills in format with the revision on show and the note's title
-// as of the list on show.
-func (h *historyDialog) describe(format string) string {
-	return fmt.Sprintf(format, h.shown.Revision, h.versions[0].Title)
-}
-
 // restoreShown makes the version on show the note's text again and opens
 // the note. It goes by the newest version in the list, which is what the
 // user saw; the open note can be behind the server.
 func (h *historyDialog) restoreShown() {
-	if h.lostNote() { // a sync may have run while the question was open
+	if h.closeIfLost() { // a sync may have run while the question was open
 		return
 	}
 	rev := h.shown.Revision
@@ -220,7 +215,7 @@ func (h *historyDialog) restoreShown() {
 		h.d.Hide()
 		h.ui.openFromServer(*n)
 		if h.ui.Status.Text == "" { // else the sync's trouble matters more
-			h.ui.Status.SetText(h.describe("Restored revision r%d of \"%s\"."))
+			h.ui.Status.SetText(fmt.Sprintf("Restored revision r%d of \"%s\".", rev, h.versions[0].Title))
 		}
 	case client.IsStale(err):
 		msg := "The note was changed elsewhere. Nothing was restored; look at its history again."
@@ -232,7 +227,7 @@ func (h *historyDialog) restoreShown() {
 		// Or the note is deleted, or the database replaced: a sync tells.
 		if syncErr := h.ui.syncNow(); syncErr != nil {
 			err = syncErr
-		} else if h.lostNote() {
+		} else if h.closeIfLost() {
 			return
 		}
 		h.say(h.trouble(err))
@@ -241,10 +236,10 @@ func (h *historyDialog) restoreShown() {
 	}
 }
 
-// lostNote reports whether a sync has closed the note the dialog was opened
-// for: it was deleted, or its ID now names a note of another database. It
-// then closes the dialog and says so.
-func (h *historyDialog) lostNote() bool {
+// closeIfLost closes the dialog and says why if a sync has closed the note
+// it was opened for: the note was deleted, or its ID now names a note of
+// another database. It reports whether it did.
+func (h *historyDialog) closeIfLost() bool {
 	replaced := h.ui.resets != h.resets
 	if !replaced && h.ui.current != nil && h.ui.current.ID == h.id {
 		return false
