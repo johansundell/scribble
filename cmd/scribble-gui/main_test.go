@@ -30,7 +30,7 @@ func TestNewAppLoadsDotEnvBeforeCreatingTheApp(t *testing.T) {
 	}
 
 	var scaleAtCreate, themeAtCreate string
-	a, look, envErr := newApp(func() error { return loadEnv(dir) }, func() fyne.App {
+	a, appearance, envErr := newApp(func() error { return loadEnv(dir) }, func() fyne.App {
 		scaleAtCreate, themeAtCreate = os.Getenv("FYNE_SCALE"), os.Getenv("FYNE_THEME")
 		return test.NewTempApp(t)
 	})
@@ -48,8 +48,8 @@ func TestNewAppLoadsDotEnvBeforeCreatingTheApp(t *testing.T) {
 		t.Errorf("FYNE_THEME when the app was created = %q, want none", themeAtCreate)
 	}
 	// The saved look is on before any window, so "Not logged in" has it too.
-	if look != (gui.Appearance{Theme: gui.ThemeDark, Style: "rose"}) {
-		t.Errorf("the saved look is %+v", look)
+	if appearance != (gui.Appearance{Theme: gui.ThemeDark, Style: "rose"}) {
+		t.Errorf("the saved look is %+v", appearance)
 	}
 	if got, want := theme.Color(theme.ColorNameBackground), (color.NRGBA{R: 0x25, G: 0x12, B: 0x1b, A: 0xff}); got != want {
 		t.Errorf("the app's background is %v, want rose's dark %v", got, want)

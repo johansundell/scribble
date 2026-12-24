@@ -100,18 +100,18 @@ var editorStyle = fyne.TextStyle{TabWidth: 4}
 // sizes are Fyne's own.
 type look struct {
 	fyne.Theme
-	palette palette
-	pinned  string // Appearance.Theme
+	palette   palette
+	themeName string // Appearance.Theme
 }
 
 func newLook(ap Appearance) *look {
-	return &look{Theme: theme.DefaultTheme(), palette: palettes[ap.Style], pinned: ap.Theme}
+	return &look{Theme: theme.DefaultTheme(), palette: palettes[ap.Style], themeName: ap.Theme}
 }
 
 // variant is the variant l is drawn in while Fyne's settings say v. Fyne
 // has no way to pin its own.
 func (l *look) variant(v fyne.ThemeVariant) fyne.ThemeVariant {
-	switch l.pinned {
+	switch l.themeName {
 	case ThemeLight:
 		return theme.VariantLight
 	case ThemeDark:
@@ -155,6 +155,11 @@ func (l *look) Color(name fyne.ThemeColorName, v fyne.ThemeVariant) color.Color 
 		c.A = alpha
 		return c
 	}
+	// For the colours of text that styles with different fonts share, such
+	// as white on the accent. Fyne caches drawn text by its colour but not
+	// its font, so the text would keep the last style's font. Each font's
+	// colour is see-through by a hair of its own instead.
+	shared := func(s shades) color.Color { return over(s, 0xff-uint8(p.font)) }
 	switch name {
 	case theme.ColorNameBackground, theme.ColorNameDisabledButton, theme.ColorNameScrollBarBackground:
 		return p.bg.in(v)
@@ -172,15 +177,15 @@ func (l *look) Color(name fyne.ThemeColorName, v fyne.ThemeVariant) color.Color 
 	case theme.ColorNamePrimary, theme.ColorNameHyperlink:
 		return p.accent.in(v)
 	case theme.ColorNameForegroundOnPrimary:
-		return p.accentText.in(v)
+		return shared(p.accentText)
 	case theme.ColorNameError:
-		return p.err.in(v)
+		return shared(p.err)
 	case theme.ColorNameSuccess:
-		return successShades.in(v)
+		return shared(successShades)
 	case theme.ColorNameWarning:
-		return warningShades.in(v)
+		return shared(warningShades)
 	case theme.ColorNameForegroundOnError, theme.ColorNameForegroundOnSuccess, theme.ColorNameForegroundOnWarning:
-		return p.bg.in(v)
+		return shared(p.bg)
 	case theme.ColorNameHover:
 		return over(p.text, 0x12)
 	case theme.ColorNamePressed:

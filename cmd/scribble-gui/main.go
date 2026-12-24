@@ -61,7 +61,7 @@ func pngIcon() fyne.Resource {
 
 func main() {
 	overridden := envOverrides() // before the .env file sets the rest
-	a, look, envErr := newApp(loadEnvNextToExecutable, app.New)
+	a, appearance, envErr := newApp(loadEnvNextToExecutable, app.New)
 	ver := Version
 	if (ver == "" || ver == "dev") && a.Metadata().Version != "" {
 		ver = "v" + a.Metadata().Version
@@ -97,7 +97,7 @@ func main() {
 		case tok.Access == "":
 			w.SetContent(setupScreen(w, "Not logged in. Choose Settings… and enter the server's address and a code from the authenticator app you set up for the web app.", current, overridden, save, retry))
 		default:
-			cleanup = append(cleanup, startUI(a, w, ver, current.URL, tok, look, overridden)...)
+			cleanup = append(cleanup, startUI(a, w, ver, current.URL, tok, appearance, overridden)...)
 		}
 	}
 	start(envErr)
@@ -109,10 +109,10 @@ func main() {
 }
 
 // startUI opens the local copy of the notes on the server at url and shows
-// them, syncing in the background with the login tok. look is the look the
+// them, syncing in the background with the login tok. appearance is the one the
 // app has. File > Settings… and View > Appearance… note what the environment
 // overrides. It returns what to undo when the app quits.
-func startUI(a fyne.App, w fyne.Window, ver, url string, tok client.Tokens, look gui.Appearance, overridden gui.Overridden) []func() {
+func startUI(a fyne.App, w fyne.Window, ver, url string, tok client.Tokens, appearance gui.Appearance, overridden gui.Overridden) []func() {
 	cache, err := openCache(url)
 	if err != nil {
 		var locked *offline.LockedError
@@ -146,7 +146,7 @@ func startUI(a fyne.App, w fyne.Window, ver, url string, tok client.Tokens, look
 		return err
 	}
 	ui.Overridden = overridden
-	ui.Appearance = look
+	ui.Appearance = appearance
 	ui.SaveAppearance = func(ap gui.Appearance) error {
 		path, err := envPathNextToExecutable()
 		if err != nil {
@@ -192,11 +192,11 @@ func newClient(url, ver string, tok client.Tokens, envPath func() (string, error
 // show in the title bar and taskbar.
 func newApp(readEnv func() error, create func() fyne.App) (fyne.App, gui.Appearance, error) {
 	err := readEnv()
-	look := takeAppearance()
+	appearance := takeAppearance()
 	a := create()
 	a.SetIcon(pngIcon())
-	look.Apply(a)
-	return a, look, err
+	appearance.Apply(a)
+	return a, appearance, err
 }
 
 // newWindow creates the main window with the app icon set on it directly,

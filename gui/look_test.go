@@ -209,6 +209,28 @@ func TestLookFollowsTheSystemUnlessPinned(t *testing.T) {
 	}
 }
 
+// Fyne's window driver caches drawn text by its colour and not its font, so
+// two styles with different fonts must not have a text colour in common.
+func TestTextColoursDifferBetweenFonts(t *testing.T) {
+	test.NewTempApp(t)
+	fontOf := map[color.Color]string{}
+	for _, id := range styles.IDs() {
+		for _, v := range variants {
+			l := lookOf(v, id)
+			font := l.Font(fyne.TextStyle{}).Name()
+			for _, n := range []fyne.ThemeColorName{theme.ColorNameForeground, theme.ColorNamePlaceHolder, theme.ColorNameDisabled,
+				theme.ColorNameHyperlink, theme.ColorNamePrimary, theme.ColorNameError, theme.ColorNameSuccess, theme.ColorNameWarning,
+				theme.ColorNameForegroundOnPrimary, theme.ColorNameForegroundOnError, theme.ColorNameForegroundOnSuccess, theme.ColorNameForegroundOnWarning} {
+				c := l.Color(n, theme.VariantDark)
+				if other, ok := fontOf[c]; ok && other != font {
+					t.Errorf("%s %s: %s is %v, which is drawn in %s and %s", id, v, n, c, font, other)
+				}
+				fontOf[c] = font
+			}
+		}
+	}
+}
+
 // Each weight has a font of its own, that Fyne can read; code and the
 // Markdown editor keep Fyne's fonts in every style.
 func TestLookFonts(t *testing.T) {
