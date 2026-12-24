@@ -394,8 +394,19 @@ limit stays. Never set it on a server with notes of your own.
   | `Ctrl+B` / `Ctrl+I` / `Ctrl+K` | | Bold / italic / link, in the editor |
   | `Ctrl+Shift+P` | | Switch Write / Preview, in the editor |
   | `Ctrl+Shift+K` | Right-click, "Link to note…" | Link to another note, in the editor |
+  | `Alt+T`, or `t` | | Switch theme: system, light, dark |
   | `?` | | Show the shortcuts |
   | `Esc` | | Close the shortcuts, or leave the search box |
+- **Appearance:** 🎨 at the top of the app and the login page picks System,
+  Light or Dark, and one of 15 styles. A style sets the colours, the font and
+  the corner roundness, and works in light and dark. `t` or `Alt+T` cycles
+  system, light and dark. Both choices are saved in the browser, not on the
+  server, and `/help` follows them; share links' pages always have the default
+  look. The styles are in `assets/css/styles.css`, and their names in
+  `handlers/web_styles.go`. The rounded font is Nunito (SIL Open Font
+  License), kept in `assets/fonts/nunito/` and fetched only by the styles
+  that use it. The styles need a browser from May 2024 or later (CSS
+  `light-dark()`). (#87, #270)
 - **On a phone** (below 700 px wide) the app shows one screen at a time: the
   list, or the open note with "← Notes" to go back (the search and project
   filter stay). New and Edit are at the top; History, Pin note, Auto-link, Share,

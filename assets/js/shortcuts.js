@@ -27,6 +27,12 @@ function press(name) {
 	return !!el;
 }
 
+// cycleTheme asks theme.js for the next theme: system, light, dark.
+function cycleTheme() {
+	document.dispatchEvent(new Event("cycle-theme"));
+	return true;
+}
+
 function openOverlay() {
 	var d = overlay();
 	if (d && !d.open) d.showModal();
@@ -54,7 +60,7 @@ function run(e) {
 	// Option+T on macOS types †, so outside a text field it goes by the
 	// key's place.
 	if (e.altKey && !mod && (key === "t" || (e.code === "KeyT" && !typing(e.target)))) {
-		return press("theme");
+		return cycleTheme();
 	}
 	if (mod || e.altKey) return false;
 	if (e.key === "Escape" && e.target === shortcutEl("search")) {
@@ -67,7 +73,7 @@ function run(e) {
 		case "n":
 			return press("new");
 		case "t":
-			return press("theme");
+			return cycleTheme();
 		case "/":
 			el = shortcutEl("search");
 			if (!el) return false;
@@ -85,7 +91,7 @@ function run(e) {
 
 document.addEventListener("keydown", function (e) {
 	if (e.defaultPrevented || e.isComposing) return;
-	// An open overlay or import dialog keeps the keys; Esc closes it.
+	// An open dialog keeps the keys; Esc closes it.
 	if (document.querySelector("dialog[open]")) return;
 	if (run(e)) e.preventDefault();
 });

@@ -1,0 +1,311 @@
+/* The styles to pick from in the Appearance dialog (#270). A style sets the
+   colours, the font and the corner roundness, and nothing else. Each colour
+   is light-dark(light, dark): color-scheme picks one, which follows the
+   system unless theme.js pins it with data-theme (app.css).
+
+   A data-style on <html> dresses the page; on any other element, only that
+   element, which is how the dialog shows its previews. So every style sets
+   every token, or a preview would show some of the active style's.
+
+   The code colours are shared (app.css). For them to stay readable, keep
+   --surface near white in light and near black in dark; the tests check it.
+
+   Share pages don't load this file: they keep the default look. */
+
+/* Scribble, the default. A page in it has no data-style and gets app.css's
+   colours; these, for its preview, must match them. */
+:root[data-style="scribble"],
+[data-style="scribble"] {
+	--bg: light-dark(#f8fafc, #0f172a);
+	--surface: light-dark(#ffffff, #1e293b);
+	--text: light-dark(#0f172a, #e2e8f0);
+	--muted: light-dark(#64748b, #94a3b8);
+	--border: light-dark(#e2e8f0, #334155);
+	--hover: light-dark(#e2e8f0, #334155);
+	--accent: light-dark(#2563eb, #60a5fa);
+	--accent-text: light-dark(#ffffff, #0f172a);
+	--error: light-dark(#b91c1c, #fca5a5);
+	--alert-bg: light-dark(#fef3c7, #422006);
+	--alert-text: light-dark(#78350f, #fde68a);
+	--font: var(--font-system);
+	--radius: 8px;
+}
+
+:root[data-style="rose"],
+[data-style="rose"] {
+	--bg: light-dark(#fdf0f5, #25121b);
+	--surface: light-dark(#fffafc, #321a26);
+	--text: light-dark(#4a1d31, #fbe4ed);
+	--muted: light-dark(#8a4a66, #d3a2b7);
+	--border: light-dark(#f3cddc, #5c3346);
+	--hover: light-dark(#fbdfe9, #4a2838);
+	--accent: light-dark(#be185d, #f58ab2);
+	--accent-text: light-dark(#ffffff, #3a0c20);
+	--error: light-dark(#b42318, #ffa99b);
+	--alert-bg: light-dark(#fef3c7, #422006);
+	--alert-text: light-dark(#78350f, #fde68a);
+	--font: var(--font-rounded);
+	--radius: 20px;
+}
+
+:root[data-style="bubblegum"],
+[data-style="bubblegum"] {
+	--bg: light-dark(#ffd6ec, #2a0a24);
+	--surface: light-dark(#fff0f9, #3a1033);
+	--text: light-dark(#4a0a3a, #ffe3f5);
+	--muted: light-dark(#8b2a70, #f09fd4);
+	--border: light-dark(#ff8fcf, #9c2f83);
+	--hover: light-dark(#ffc2e3, #571a4b);
+	--accent: light-dark(#7c22ce, #cfa3ff);
+	--accent-text: light-dark(#ffffff, #2a0a4a);
+	--error: light-dark(#b00020, #ffa59b);
+	--alert-bg: light-dark(#fef3c7, #422006);
+	--alert-text: light-dark(#78350f, #fde68a);
+	--font: var(--font-rounded);
+	--radius: 20px;
+}
+
+:root[data-style="lavender"],
+[data-style="lavender"] {
+	--bg: light-dark(#f3eefd, #1a1529);
+	--surface: light-dark(#fdfbff, #251e3a);
+	--text: light-dark(#2d2149, #ebe4fb);
+	--muted: light-dark(#675a8a, #ada0cf);
+	--border: light-dark(#dcd0f3, #453a66);
+	--hover: light-dark(#e8dffa, #382e56);
+	--accent: light-dark(#6d3fc4, #b79cf5);
+	--accent-text: light-dark(#ffffff, #1f1340);
+	--error: light-dark(#b3261e, #ffa8a0);
+	--alert-bg: light-dark(#fef3c7, #422006);
+	--alert-text: light-dark(#78350f, #fde68a);
+	--font: var(--font-system);
+	--radius: 12px;
+}
+
+:root[data-style="ocean"],
+[data-style="ocean"] {
+	--bg: light-dark(#e9f6f9, #07202b);
+	--surface: light-dark(#fbfeff, #0e2c3a);
+	--text: light-dark(#0b2a3b, #dcf1f6);
+	--muted: light-dark(#456878, #8fb8c5);
+	--border: light-dark(#bfdde5, #245064);
+	--hover: light-dark(#d5ecf1, #1a4152);
+	--accent: light-dark(#0b6580, #4fd0dc);
+	--accent-text: light-dark(#ffffff, #04222b);
+	--error: light-dark(#b42318, #ffa599);
+	--alert-bg: light-dark(#fef3c7, #422006);
+	--alert-text: light-dark(#78350f, #fde68a);
+	--font: var(--font-system);
+	--radius: 12px;
+}
+
+:root[data-style="forest"],
+[data-style="forest"] {
+	--bg: light-dark(#eff4e9, #131c12);
+	--surface: light-dark(#fbfdf8, #1c291a);
+	--text: light-dark(#1d2b1a, #e2ecdc);
+	--muted: light-dark(#55664d, #a0b396);
+	--border: light-dark(#cbdcbf, #3a4f35);
+	--hover: light-dark(#dfe9d5, #2d3f29);
+	--accent: light-dark(#3a6b2a, #93c97a);
+	--accent-text: light-dark(#ffffff, #12240b);
+	--error: light-dark(#a8281c, #ffa598);
+	--alert-bg: light-dark(#fef3c7, #422006);
+	--alert-text: light-dark(#78350f, #fde68a);
+	--font: var(--font-system);
+	--radius: 4px;
+}
+
+:root[data-style="mint"],
+[data-style="mint"] {
+	--bg: light-dark(#e2f9ee, #0b211a);
+	--surface: light-dark(#f9fffc, #122c24);
+	--text: light-dark(#0d3328, #daf5ea);
+	--muted: light-dark(#3f6c5d, #8fc0ad);
+	--border: light-dark(#b0e5ce, #285647);
+	--hover: light-dark(#cbf2e0, #1e4337);
+	--accent: light-dark(#0a7354, #5fe0b0);
+	--accent-text: light-dark(#ffffff, #04261a);
+	--error: light-dark(#b3261e, #ffa599);
+	--alert-bg: light-dark(#fef3c7, #422006);
+	--alert-text: light-dark(#78350f, #fde68a);
+	--font: var(--font-rounded);
+	--radius: 12px;
+}
+
+:root[data-style="sunset"],
+[data-style="sunset"] {
+	--bg: light-dark(#ffefe5, #26130e);
+	--surface: light-dark(#fffaf7, #341c15);
+	--text: light-dark(#43200f, #ffe8dd);
+	--muted: light-dark(#85503a, #dba590);
+	--border: light-dark(#f7cab3, #663a2b);
+	--hover: light-dark(#ffdfce, #4f2b20);
+	--accent: light-dark(#b83d12, #ff9166);
+	--accent-text: light-dark(#ffffff, #3a1204);
+	--error: light-dark(#a3123a, #ff9fb0);
+	--alert-bg: light-dark(#fef3c7, #422006);
+	--alert-text: light-dark(#78350f, #fde68a);
+	--font: var(--font-system);
+	--radius: 12px;
+}
+
+:root[data-style="honey"],
+[data-style="honey"] {
+	--bg: light-dark(#fff6d1, #211a08);
+	--surface: light-dark(#fffdf3, #2e250e);
+	--text: light-dark(#3d2c05, #fbf0cf);
+	--muted: light-dark(#75591a, #cdb67b);
+	--border: light-dark(#edd488, #5b4a1f);
+	--hover: light-dark(#fde9a8, #463917);
+	--accent: light-dark(#8a5a00, #fbc63d);
+	--accent-text: light-dark(#ffffff, #2e2000);
+	--error: light-dark(#a8261a, #ffa48f);
+	--alert-bg: light-dark(#fde3c8, #4a1d06);
+	--alert-text: light-dark(#7a2e0a, #ffd9b8);
+	--font: var(--font-rounded);
+	--radius: 12px;
+}
+
+:root[data-style="paper"],
+[data-style="paper"] {
+	--bg: light-dark(#f7f0e1, #211b14);
+	--surface: light-dark(#fdf9ef, #2b241b);
+	--text: light-dark(#3b2a1a, #ede1cb);
+	--muted: light-dark(#70593f, #b8a587);
+	--border: light-dark(#ddcfb4, #4d4132);
+	--hover: light-dark(#ebe0c8, #3e3427);
+	--accent: light-dark(#8b4513, #dda766);
+	--accent-text: light-dark(#ffffff, #2a1a08);
+	--error: light-dark(#a3241b, #f7a08f);
+	--alert-bg: light-dark(#fde9b8, #422006);
+	--alert-text: light-dark(#78350f, #fde68a);
+	--font: var(--font-serif);
+	--radius: 4px;
+}
+
+/* Black, white and one red, for links and errors alike. */
+:root[data-style="newsprint"],
+[data-style="newsprint"] {
+	--bg: light-dark(#f4f4f2, #121212);
+	--surface: light-dark(#ffffff, #1c1c1c);
+	--text: light-dark(#111111, #f0f0ee);
+	--muted: light-dark(#555555, #ababa8);
+	--border: light-dark(#b5b5b1, #4a4a48);
+	--hover: light-dark(#e2e2df, #333333);
+	--accent: light-dark(#b8000f, #ff7a70);
+	--accent-text: light-dark(#ffffff, #1c0000);
+	--error: light-dark(#b8000f, #ff7a70);
+	--alert-bg: light-dark(#111111, #f0f0ee);
+	--alert-text: light-dark(#ffffff, #121212);
+	--font: var(--font-serif);
+	--radius: 0px;
+}
+
+:root[data-style="terminal"],
+[data-style="terminal"] {
+	--bg: light-dark(#eaf4e6, #000000);
+	--surface: light-dark(#f8fcf5, #0a120a);
+	--text: light-dark(#0b4a1a, #3df06e);
+	--muted: light-dark(#3d6b46, #2fae52);
+	--border: light-dark(#a9cdae, #1c5c2e);
+	--hover: light-dark(#d3e8d1, #0f3319);
+	--accent: light-dark(#0a6b22, #a5ffbb);
+	--accent-text: light-dark(#ffffff, #00210a);
+	--error: light-dark(#a32012, #ff8f7d);
+	--alert-bg: light-dark(#fef3c7, #332b00);
+	--alert-text: light-dark(#78350f, #ffe45c);
+	--font: var(--font-mono);
+	--radius: 0px;
+}
+
+:root[data-style="nordic"],
+[data-style="nordic"] {
+	--bg: light-dark(#eceff4, #1d222b);
+	--surface: light-dark(#f8f9fb, #262b35);
+	--text: light-dark(#2e3440, #e5e9f0);
+	--muted: light-dark(#566075, #a3aec0);
+	--border: light-dark(#cdd5e1, #414a5a);
+	--hover: light-dark(#dde3ec, #363e4c);
+	--accent: light-dark(#3f6593, #88c0d0);
+	--accent-text: light-dark(#ffffff, #16242b);
+	--error: light-dark(#a5333f, #f0a3a9);
+	--alert-bg: light-dark(#fef3c7, #422006);
+	--alert-text: light-dark(#78350f, #fde68a);
+	--font: var(--font-system);
+	--radius: 4px;
+}
+
+:root[data-style="coffee"],
+[data-style="coffee"] {
+	--bg: light-dark(#f1e6d9, #1e1511);
+	--surface: light-dark(#fcf7f1, #2a1e18);
+	--text: light-dark(#36231a, #f1e4d8);
+	--muted: light-dark(#735444, #bfa391);
+	--border: light-dark(#d9c2ac, #503b30);
+	--hover: light-dark(#e5d4c1, #402e25);
+	--accent: light-dark(#7b4a2d, #dba97f);
+	--accent-text: light-dark(#ffffff, #2a1609);
+	--error: light-dark(#a3241b, #f9a091);
+	--alert-bg: light-dark(#fde9b8, #422006);
+	--alert-text: light-dark(#78350f, #fde68a);
+	--font: var(--font-serif);
+	--radius: 12px;
+}
+
+/* High contrast. Its own colours meet WCAG AAA (7:1). */
+:root[data-style="contrast"],
+[data-style="contrast"] {
+	--bg: light-dark(#ffffff, #000000);
+	--surface: light-dark(#ffffff, #000000);
+	--text: light-dark(#000000, #ffffff);
+	--muted: light-dark(#333333, #cccccc);
+	--border: light-dark(#000000, #ffffff);
+	--hover: light-dark(#dddddd, #333333);
+	--accent: light-dark(#000000, #ffffff);
+	--accent-text: light-dark(#ffffff, #000000);
+	--error: light-dark(#8a0000, #ffb0a8);
+	--alert-bg: light-dark(#000000, #ffffff);
+	--alert-text: light-dark(#ffffff, #000000);
+	--font: var(--font-system);
+	--radius: 0px;
+}
+
+/* What app.css leaves to the browser, whose colours don't suit every style.
+   :where() lets any colour app.css does set win. */
+:where(:root[data-style] a) {
+	color: var(--accent);
+}
+
+:root[data-style] ::placeholder {
+	color: var(--muted);
+	opacity: 1;
+}
+
+/* Nunito, the rounded font (SIL Open Font License, its LICENSE is beside
+   it). Only the active style asks for it, so a browser fetches it only
+   then: the previews make do with the device's rounded font. */
+:root[data-style="rose"],
+:root[data-style="bubblegum"],
+:root[data-style="mint"],
+:root[data-style="honey"] {
+	--font: "Nunito", var(--font-rounded);
+}
+
+@font-face {
+	font-family: "Nunito";
+	font-style: normal;
+	font-weight: 200 1000;
+	font-display: swap;
+	src: url("/assets/fonts/nunito/nunito-latin-wght-normal.woff2") format("woff2");
+	unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+	font-family: "Nunito";
+	font-style: normal;
+	font-weight: 200 1000;
+	font-display: swap;
+	src: url("/assets/fonts/nunito/nunito-latin-ext-wght-normal.woff2") format("woff2");
+	unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}

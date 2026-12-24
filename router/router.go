@@ -228,7 +228,7 @@ func NewRouter(cfg Config) (*gin.Engine, error) {
 	if err != nil {
 		return nil, err
 	}
-	router.StaticFS("/assets", fsys)
+	router.Group("/assets", cacheFonts).StaticFS("/", fsys)
 
 	return router, nil
 }
@@ -286,6 +286,15 @@ func AuthMiddleware(tokens TokenValidator, l Logger) func(HandlerFuncWithError) 
 			}
 			return inner(c)
 		}
+	}
+}
+
+// cacheFonts lets browsers keep the fonts (#270) for a week, so a page
+// doesn't show the device's font first each time. A new font file needs a new
+// name. The other assets change with releases and are fetched every time.
+func cacheFonts(c *gin.Context) {
+	if strings.HasSuffix(c.Request.URL.Path, ".woff2") {
+		c.Header("Cache-Control", "public, max-age=604800")
 	}
 }
 

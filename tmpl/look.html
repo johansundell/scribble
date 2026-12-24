@@ -1,0 +1,22 @@
+{{/* look is the <head> part of the pages that follow the saved style (#270)
+and theme (#87): the app's (app.html) and the help page. The script sets them
+on <html> before the stylesheets load, so another look never flashes; theme.js
+does the rest. The share links' public pages don't have it: they keep the
+default look. */}}
+{{define "look"}}<meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" />
+	<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#1e293b" />
+	<script>
+		(function () {
+			try {
+				var root = document.documentElement;
+				var theme = localStorage.getItem("theme");
+				if (theme === "light" || theme === "dark") root.dataset.theme = theme;
+				var style = localStorage.getItem("style");
+				if (style && style !== "scribble") root.dataset.style = style;
+			} catch (e) {}
+		})();
+	</script>
+	<link rel="stylesheet" href="/assets/css/app.css" />
+	<link rel="stylesheet" href="/assets/css/styles.css" />
+	<script src="/assets/js/theme.js" defer></script>
+{{- end}}
