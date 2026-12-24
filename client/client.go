@@ -24,7 +24,7 @@ import (
 // APILevel is the server API level this client is written for. The CLI and
 // the GUI share it. Raise it with the server's when the client starts using
 // what a new level adds (ADR 8).
-const APILevel = 9
+const APILevel = 10
 
 // ReleasesURL is where the latest release can be downloaded.
 const ReleasesURL = "https://github.com/johansundell/scribble/releases/latest"
@@ -442,6 +442,46 @@ func (c *Client) Import(ctx context.Context, archive io.Reader, overwrite bool) 
 	return res, json.NewDecoder(resp.Body).Decode(&res)
 }
 
+// UploadImage stores data, a PNG, JPEG, GIF or WebP file called name, on the
+// server and returns its path, for a note to show it with ![…](<path>). It
+// needs server API level 10.
+func (c *Client) UploadImage(ctx context.Context, name string, data []byte) (string, error) {
+	var body bytes.Buffer
+	mw := multipart.NewWriter(&body)
+	fw, err := mw.CreateFormFile("file", name)
+	if err == nil {
+		_, err = fw.Write(data)
+	}
+	if err = errors.Join(err, mw.Close()); err != nil {
+		return "", err
+	}
+	req, err := http.NewRequestWithContext(ctx, "POST", c.BaseURL+"/images", &body)
+	if err != nil {
+		return "", err
+	}
+	req.Header.Set("Content-Type", mw.FormDataContentType())
+	resp, err := c.sendAuthed(req)
+	if err != nil {
+		// A refused image is answered with {"error": why}.
+		var e *Error
+		var refusal struct {
+			Error string `json:"error"`
+		}
+		if errors.As(err, &e) && json.Unmarshal([]byte(e.Message), &refusal) == nil && refusal.Error != "" {
+			e.Message = refusal.Error
+		}
+		return "", err
+	}
+	defer resp.Body.Close()
+	var out struct {
+		URL string `json:"url"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
+		return "", err
+	}
+	return out.URL, nil
+}
+
 // sendAuthed sends req with the token and turns a non-2xx answer into an
 // *Error. The caller closes the body of a 2xx answer. With a refresh token,
 // an access token about to expire is renewed first, and a 401 renews it and
@@ -485,7 +525,8 @@ func (c *Client) sendAuthed(req *http.Request) (*http.Response, error) {
 }
 
 // send adds X-Scribble-Client to req, sends it and notes the server's
-// version and API level from the answer.
+// version and API level from the answer. A deadline of req's own takes the
+// place of c.HTTP's timeout: an upload may need longer.
 func (c *Client) send(req *http.Request) (*http.Response, error) {
 	level, version := c.APILevel, c.Version
 	if level == 0 {
@@ -495,7 +536,11 @@ func (c *Client) send(req *http.Request) (*http.Response, error) {
 		version = "dev"
 	}
 	req.Header.Set("X-Scribble-Client", fmt.Sprintf("%s/%d %s", c.Name, level, version))
-	resp, err := c.HTTP.Do(req)
+	hc := *c.HTTP
+	if _, ok := req.Context().Deadline(); ok {
+		hc.Timeout = 0
+	}
+	resp, err := hc.Do(req)
 	if err != nil {
 		return nil, err
 	}

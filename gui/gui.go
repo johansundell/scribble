@@ -79,6 +79,9 @@ type UI struct {
 	// Overridden marks the settings the environment set, for File >
 	// Settings… to say so.
 	Overridden Overridden
+	// Media is where a paste finds files and pictures (#279), usually
+	// SystemClipboard. Nil pastes only text.
+	Media MediaClipboard
 
 	backlinkButtons *fyne.Container   // inside Backlinks
 	viewScroll      *container.Scroll // scrolls Viewer
@@ -171,6 +174,7 @@ func New(w fyne.Window, c *client.Client, store *offline.Store) *UI {
 	statusBar := container.NewBorder(nil, nil, container.NewHBox(ui.Upgrade, ui.NewRelease), ui.ConnStatus, ui.Status)
 	w.SetContent(container.NewBorder(nil, statusBar, nil, nil, split))
 	w.SetCloseIntercept(ui.Close)
+	w.SetOnDropped(ui.dropped)
 	ui.setupMenu()
 	ui.showView()
 	ui.reload()

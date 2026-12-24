@@ -260,6 +260,8 @@ type TextField struct {
 	// undo holds the Markdown changes that took Entry more than one undo
 	// step, newest last, and redo the ones undone. See applyEdit.
 	undo, redo []undoGroup
+	// pending is the paste waiting for the clipboard, nil if none.
+	pending *pendingPaste
 }
 
 // undoGroup is a Markdown change that Ctrl+Z undoes as one: the text

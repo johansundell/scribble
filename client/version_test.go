@@ -21,10 +21,10 @@ func TestClientSaysWhoItIs(t *testing.T) {
 	c := client.New(srv.URL, "tok")
 	c.Name, c.Version = "cli", "v0.0.9"
 	c.List(context.Background(), "")
-	c.Name, c.Version, c.APILevel = "gui", "", 10
+	c.Name, c.Version, c.APILevel = "gui", "", 11
 	c.List(context.Background(), "")
 
-	want := []string{"cli/9 v0.0.9", "gui/10 dev"}
+	want := []string{"cli/10 v0.0.9", "gui/11 dev"}
 	if len(got) != 2 || got[0] != want[0] || got[1] != want[1] {
 		t.Errorf("X-Scribble-Client = %q, want %q", got, want)
 	}

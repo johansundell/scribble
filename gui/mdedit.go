@@ -99,6 +99,24 @@ func insertNoteLink(start, end int, title string) mdEdit {
 	return mdEdit{ops: []mdOp{{at: start, n: end - start, s: link}}, selStart: at, selEnd: at}
 }
 
+// insertImages puts the images refs, as Markdown, in place of the selection
+// [start, end), or at the cursor, with the cursor after them. Several go on
+// lines of their own.
+func insertImages(text string, start, end int, refs []string) mdEdit {
+	s := strings.Join(refs, "\n")
+	tail := ""
+	if r := []rune(text); len(refs) > 1 {
+		if start > 0 && r[start-1] != '\n' {
+			s = "\n" + s
+		}
+		if end < len(r) && r[end] != '\n' {
+			tail = "\n"
+		}
+	}
+	at := start + runeLen(s)
+	return mdEdit{ops: []mdOp{{at: start, n: end - start, s: s + tail}}, selStart: at, selEnd: at}
+}
+
 // The line prefixes of the toolbar. Each takes the line's index in the
 // selection.
 func headingPrefix(int) string  { return "### " }

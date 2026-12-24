@@ -69,6 +69,8 @@ func GetRoutes(handler *handlers.Handler) Routes {
 		// Export and import as a ZIP of Markdown files (#117).
 		Route{Name: "ExportNotes", Method: "GET", Pattern: "/export", HandlerFunc: handler.ExportNotes, UseAuth: true, CheckClient: true},
 		Route{Name: "ImportNotes", Method: "POST", Pattern: "/import", HandlerFunc: handler.ImportNotes, UseAuth: true, CheckClient: true},
+		// An image for a note (#279, ADR 16).
+		Route{Name: "UploadImage", Method: "POST", Pattern: handlers.APIImagesPath, HandlerFunc: handler.UploadImage, UseAuth: true, CheckClient: true},
 		// The web app (Web: registered only when WEB_TOTP_SECRET is set). It
 		// logs in with an authenticator code, not a static token, and is never
 		// request-logged: the log would copy codes, tokens and note bodies.
@@ -110,8 +112,9 @@ func GetRoutes(handler *handlers.Handler) Routes {
 		Route{Name: "EditSharedPreview", Method: "POST", Pattern: handlers.EditSharedPreviewPath(":token"), HandlerFunc: handler.EditSharedPreview, Web: true, AllowCrossOrigin: true},
 		Route{Name: "EditSharedHistory", Method: "GET", Pattern: handlers.EditSharedHistoryPath(":token"), HandlerFunc: handler.EditSharedHistory, Web: true},
 		// Images in notes (#201, ADR 16): fetched with no login, as the
-		// SHA-256 in the name is the key; uploaded by the web app, or
-		// through an edit link with its token as the key.
+		// SHA-256 in the name is the key; uploaded by the web app,
+		// through an edit link with its token as the key, or over the
+		// API (UploadImage above).
 		Route{Name: "Image", Method: "GET", Pattern: handlers.ImagePath, HandlerFunc: handler.ServeImage, Web: true},
 		Route{Name: "AppUploadImage", Method: "POST", Pattern: handlers.ImagesUploadPath, HandlerFunc: handler.AppUploadImage, Web: true, UseSession: true},
 		Route{Name: "EditSharedUploadImage", Method: "POST", Pattern: handlers.EditSharedImagesPath(":token"), HandlerFunc: handler.EditSharedUploadImage, Web: true, AllowCrossOrigin: true},

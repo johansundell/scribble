@@ -11,12 +11,15 @@ import (
 	"github.com/johansundell/scribble/store"
 )
 
-// Images in notes (#201, ADR 16). The web app and an edit link upload them;
+// Images in notes (#201, ADR 16). The web app, an edit link and the API upload them;
 // anyone with an image's URL can fetch it, since its name is the SHA-256 of
 // its bytes and can't be guessed.
 
 // ImagesUploadPath is where the web app's editor uploads an image.
 const ImagesUploadPath = "/app/images"
+
+// APIImagesPath is where an API client uploads an image.
+const APIImagesPath = "/images"
 
 // ImagePath is the pattern of an image's URL.
 const ImagePath = images.PathPrefix + ":file"
@@ -54,6 +57,11 @@ func (h *Handler) ServeImage(c *gin.Context) error {
 	c.Header("Content-Security-Policy", "sandbox")
 	c.Data(http.StatusOK, img.MIME, img.Data)
 	return nil
+}
+
+// UploadImage handles an API client's upload (#279).
+func (h *Handler) UploadImage(c *gin.Context) error {
+	return h.uploadImage(c)
 }
 
 // AppUploadImage handles the web app editor's upload.
