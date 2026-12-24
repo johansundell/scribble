@@ -30,6 +30,14 @@ const refreshMargin = time.Minute
 // the server doesn't say (servers before #193): the server's default.
 const defaultRefreshTTL = 365 * 24 * time.Hour
 
+// Another process sharing the login saves what it renewed a moment after the
+// server removes the old tokens. savedWait is how long a refused refresh
+// waits for that, reading the saved login every savedPoll.
+const (
+	savedWait = 2 * time.Second
+	savedPoll = 50 * time.Millisecond
+)
+
 // Tokens is an OAuth2 login: the access token sent with each request, the
 // refresh token that renews it, when the access token expires and when the
 // refresh token does (zero when unknown).
@@ -149,7 +157,7 @@ func (c *Client) tokenRequest(ctx context.Context, form url.Values) (Tokens, err
 func (c *Client) bearer(ctx context.Context) (string, error) {
 	c.authMu.Lock()
 	defer c.authMu.Unlock()
-	if c.RefreshToken != "" && !c.Expiry.IsZero() && time.Now().Add(refreshMargin).After(c.Expiry) {
+	if c.RefreshToken != "" && c.expiringLocked() {
 		if err := c.refreshLocked(ctx); err != nil {
 			return "", err
 		}
@@ -157,8 +165,15 @@ func (c *Client) bearer(ctx context.Context) (string, error) {
 	return c.Token, nil
 }
 
+// expiringLocked reports whether the access token has expired or is about
+// to. Call with authMu held.
+func (c *Client) expiringLocked() bool {
+	return !c.Expiry.IsZero() && time.Now().Add(refreshMargin).After(c.Expiry)
+}
+
 // Refresh trades the refresh token for new tokens now, whether or not the
-// access token has expired, and hands them to TokensChanged. Without a
+// access token has expired, and hands them to TokensChanged. If another
+// process already did, its tokens are used (see SavedTokens). Without a
 // refresh token, or when the server refuses it, the error is a 401 *Error,
 // which IsUnauthorized accepts.
 func (c *Client) Refresh(ctx context.Context) error {
@@ -188,10 +203,53 @@ func (c *Client) renew(ctx context.Context, used string) (string, bool, error) {
 	return c.Token, true, nil
 }
 
-// refreshLocked trades the refresh token for new tokens and hands them to
+// refreshLocked gets new tokens: by trading the refresh token or, when the
+// server refuses it because another process did that first, from SavedTokens
+// (#268). Saved ones that have expired as well are traded in turn. Call with
+// authMu held.
+func (c *Client) refreshLocked(ctx context.Context) error {
+	for {
+		err := c.tradeLocked(ctx)
+		if !IsUnauthorized(err) || !c.useSavedLocked(ctx) {
+			return err
+		}
+		if !c.expiringLocked() {
+			return nil
+		}
+	}
+}
+
+// useSavedLocked switches to the saved login when it is another than the one
+// in use, waiting up to savedWait for that, and reports whether it did. Call
+// with authMu held.
+func (c *Client) useSavedLocked(ctx context.Context) bool {
+	if c.SavedTokens == nil {
+		return false
+	}
+	for deadline := time.Now().Add(savedWait); ; {
+		tok := c.SavedTokens()
+		if tok.Access == "" || tok.Refresh == "" {
+			return false // logged out, or nothing that can be used
+		}
+		if tok.Refresh != c.RefreshToken {
+			c.Token, c.RefreshToken, c.Expiry, c.RefreshExpiry = tok.Access, tok.Refresh, tok.Expiry, tok.RefreshExpiry
+			return true
+		}
+		if time.Now().After(deadline) {
+			return false
+		}
+		select {
+		case <-ctx.Done():
+			return false
+		case <-time.After(savedPoll):
+		}
+	}
+}
+
+// tradeLocked trades the refresh token for new tokens and hands them to
 // TokensChanged. A refused refresh token is a 401 *Error, so
 // IsUnauthorized tells the caller to log in again. Call with authMu held.
-func (c *Client) refreshLocked(ctx context.Context) error {
+func (c *Client) tradeLocked(ctx context.Context) error {
 	tok, err := c.tokenRequest(ctx, url.Values{"grant_type": {"refresh_token"}, "refresh_token": {c.RefreshToken}})
 	var le *LoginError
 	if errors.As(err, &le) && le.Status >= 400 && le.Status < 500 {
