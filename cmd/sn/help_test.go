@@ -16,12 +16,7 @@ func TestHelpAfterASubcommand(t *testing.T) {
 	t.Setenv("SCRIBBLE_URL", c.BaseURL)
 	for _, token := range []string{"tok", ""} {
 		t.Setenv("SCRIBBLE_TOKEN", token)
-		for _, cmd := range []string{
-			"new", "show", "edit", "append", "appendcode", "ls", "search", "links", "backlinks",
-			"projects", "pin", "unpin", "rename", "autolink", "export", "import",
-			"rm", "history", "diff", "restore", "deleted", "undelete",
-			"completion", "version", "login", "logout",
-		} {
+		for _, cmd := range commands {
 			for _, flag := range []string{"-h", "--help"} {
 				var out bytes.Buffer
 				if err := runWith(&out, []string{cmd, flag, "text"}); err != nil {

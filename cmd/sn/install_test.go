@@ -19,7 +19,12 @@ import (
 // The installer (#130) against a fake GitHub that serves one release,
 // v1.2.3, laid out as make dist lays it out.
 
-const fakeSn = "#!/bin/sh\necho sn v1.2.3\n"
+const (
+	fakeMan = ".TH SN 1"
+	fakeSn  = "#!/bin/sh\n[ \"$1\" = man ] && echo '" + fakeMan + "'\n"
+	// fakeOldSn is a release from before sn man (#264).
+	fakeOldSn = "#!/bin/sh\necho \"sn: unknown command\" >&2\nexit 1\n"
+)
 
 type fakeRelease struct {
 	srv     *httptest.Server
@@ -29,6 +34,12 @@ type fakeRelease struct {
 
 func newFakeRelease(t *testing.T) *fakeRelease {
 	t.Helper()
+	return newFakeReleaseOf(t, fakeSn)
+}
+
+// newFakeReleaseOf is a release whose sn is the script sn.
+func newFakeReleaseOf(t *testing.T, sn string) *fakeRelease {
+	t.Helper()
 	if runtime.GOOS != "linux" && runtime.GOOS != "darwin" {
 		t.Skip("the installer is for Linux and macOS")
 	}
@@ -36,7 +47,7 @@ func newFakeRelease(t *testing.T) *fakeRelease {
 		t.Skip("no sh")
 	}
 	name := "scribble_v1.2.3_" + runtime.GOOS + "_" + runtime.GOARCH
-	archive := tarGz(t, map[string]string{"sn": fakeSn, "scribble-server": "server"})
+	archive := tarGz(t, map[string]string{"sn": sn, "scribble-server": "server"})
 	sum := sha512.Sum512(archive)
 
 	script, err := filepath.Abs("../../scripts/install-sn.sh")
@@ -146,6 +157,124 @@ func TestInstallRelativeDir(t *testing.T) {
 		t.Fatalf("%v:\n%s", err, out)
 	}
 	wantSn(t, filepath.Join(cwd, "bin"), fakeSn)
+}
+
+// wantMan checks the man page under prefix; body "" means there is none.
+func wantMan(t *testing.T, prefix, body string) {
+	t.Helper()
+	p := filepath.Join(prefix, "share/man/man1/sn.1")
+	b, err := os.ReadFile(p)
+	if body == "" {
+		if err == nil {
+			t.Errorf("%s was installed", p)
+		}
+		return
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(b) != body {
+		t.Errorf("%s holds %q, want %q", p, b, body)
+	}
+	if _, err := os.Stat(p + ".new"); err == nil {
+		t.Errorf("%s.new was left behind", p)
+	}
+}
+
+func TestInstallManPage(t *testing.T) {
+	f := newFakeRelease(t)
+	for _, bin := range []string{"bin", "bin/"} {
+		prefix := t.TempDir()
+		out, err := f.install(t, prefix+"/"+bin, nil)
+		if err != nil {
+			t.Fatalf("%v:\n%s", err, out)
+		}
+		wantSn(t, filepath.Join(prefix, "bin"), fakeSn)
+		wantMan(t, prefix, fakeMan+"\n")
+		if strings.Contains(out, "man page not installed") {
+			t.Errorf("output says the page was not installed:\n%s", out)
+		}
+	}
+}
+
+// Without a man page, sn is still installed, one line says so, and a page
+// already there is kept.
+func TestInstallSkipsManPage(t *testing.T) {
+	const oldPage = "old page\n"
+	for _, tc := range []struct {
+		name, sn, bin string
+		prepare       func(t *testing.T, prefix string)
+		wantPage      string
+	}{
+		{"not a bin directory", fakeSn, "tools", nil, ""},
+		{"sn without man", fakeOldSn, "bin", nil, ""},
+		{"sn without man, with a page", fakeOldSn, "bin", func(t *testing.T, prefix string) {
+			dir := filepath.Join(prefix, "share/man/man1")
+			if err := os.MkdirAll(dir, 0o755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(filepath.Join(dir, "sn.1"), []byte(oldPage), 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}, oldPage},
+		// A file where a directory is needed stops root and sudo too.
+		{"man directory cannot be made", fakeSn, "bin", func(t *testing.T, prefix string) {
+			if err := os.WriteFile(filepath.Join(prefix, "share"), nil, 0o644); err != nil {
+				t.Fatal(err)
+			}
+		}, ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newFakeReleaseOf(t, tc.sn)
+			prefix := t.TempDir()
+			if tc.prepare != nil {
+				tc.prepare(t, prefix)
+			}
+			dir := filepath.Join(prefix, tc.bin)
+			out, err := f.install(t, dir, nil)
+			if err != nil {
+				t.Fatalf("%v:\n%s", err, out)
+			}
+			wantSn(t, dir, tc.sn)
+			wantMan(t, prefix, tc.wantPage)
+			lines := strings.Split(strings.TrimSpace(out), "\n")
+			if len(lines) != 2 || !strings.HasPrefix(lines[1], "man page not installed: ") {
+				t.Errorf("want the installed line and one about the man page, got:\n%s", out)
+			}
+		})
+	}
+}
+
+// sudo is used for the man directory alone when only that needs it.
+func TestInstallManPageWithSudo(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("root can write anywhere")
+	}
+	f := newFakeRelease(t)
+	prefix, tools := t.TempDir(), t.TempDir()
+	share, log := filepath.Join(prefix, "share"), filepath.Join(tools, "log")
+	if err := os.Mkdir(share, 0o555); err != nil {
+		t.Fatal(err)
+	}
+	sudo := "#!/bin/sh\necho \"$*\" >>'" + log + "'\nchmod u+w '" + share + "'\nexec \"$@\"\n"
+	if err := os.WriteFile(filepath.Join(tools, "sudo"), []byte(sudo), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", tools+string(os.PathListSeparator)+os.Getenv("PATH"))
+	dir := filepath.Join(prefix, "bin")
+	out, err := f.install(t, dir, nil)
+	if err != nil {
+		t.Fatalf("%v:\n%s", err, out)
+	}
+	wantSn(t, dir, fakeSn)
+	wantMan(t, prefix, fakeMan+"\n")
+	b, err := os.ReadFile(log)
+	if err != nil {
+		t.Fatalf("sudo was not used: %v", err)
+	}
+	if strings.Contains(string(b), dir) {
+		t.Errorf("sudo was used for %s:\n%s", dir, b)
+	}
 }
 
 func TestInstallVersionReplacesSn(t *testing.T) {

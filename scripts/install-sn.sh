@@ -6,7 +6,8 @@
 #
 # A version (vX.Y.Z) as the first argument or in VERSION picks that release
 # instead of the latest. INSTALL_DIR (default /usr/local/bin) is where sn
-# goes; sudo is used when you can't write there.
+# goes; sudo is used when you can't write there. When INSTALL_DIR ends in
+# /bin, the man page goes in the share/man/man1 beside it (#264).
 set -eu
 
 GITHUB_URL=${GITHUB_URL:-https://github.com}
@@ -25,6 +26,44 @@ valid_tag() {
 	*[!v0-9.]*) return 1 ;;
 	esac
 	printf '%s\n' "$1" | grep -Eqx 'v[0-9]+\.[0-9]+\.[0-9]+'
+}
+
+# writable succeeds when the directory $1 or, if it doesn't exist yet, its
+# nearest existing parent is writable.
+writable() {
+	dir=$1
+	while [ ! -d "$dir" ]; do
+		dir=$(dirname "$dir")
+	done
+	[ -w "$dir" ]
+}
+
+# install_man installs the man page the new sn prints. sn works without it,
+# so any failure only prints why, and leaves an existing page as it was.
+install_man() {
+	BIN=${INSTALL_DIR%/}
+	case $BIN in
+	*/bin) MAN_DIR=${BIN%/bin}/share/man/man1 ;;
+	*)
+		echo "man page not installed: $INSTALL_DIR does not end in /bin"
+		return 0
+		;;
+	esac
+	if ! "$INSTALL_DIR/sn" man </dev/null >sn.1 2>/dev/null; then
+		echo "man page not installed: sn $TAG has none"
+		return 0
+	fi
+	SUDO=
+	if ! writable "$MAN_DIR" && command -v sudo >/dev/null 2>&1; then
+		SUDO=sudo
+	fi
+	if $SUDO mkdir -p "$MAN_DIR" 2>/dev/null &&
+		$SUDO install -m 0644 sn.1 "$MAN_DIR/sn.1.new" 2>/dev/null &&
+		$SUDO mv -f "$MAN_DIR/sn.1.new" "$MAN_DIR/sn.1" 2>/dev/null; then
+		echo "installed the man page to $MAN_DIR/sn.1"
+	else
+		echo "man page not installed: cannot write to $MAN_DIR"
+	fi
 }
 
 # Everything runs from main, called on the last line, so a download cut
@@ -72,14 +111,8 @@ main() {
 	fi
 	tar -xzf "$NAME.tar.gz" sn || fail "no sn in $NAME.tar.gz"
 
-	# sudo only when neither INSTALL_DIR nor, if it doesn't exist yet, its
-	# nearest existing parent is writable.
-	dir=$INSTALL_DIR
-	while [ ! -d "$dir" ]; do
-		dir=$(dirname "$dir")
-	done
 	SUDO=
-	if [ ! -w "$dir" ]; then
+	if ! writable "$INSTALL_DIR"; then
 		command -v sudo >/dev/null 2>&1 || fail "cannot write to $INSTALL_DIR; set INSTALL_DIR or run as root"
 		SUDO=sudo
 	fi
@@ -87,6 +120,7 @@ main() {
 	$SUDO install -m 0755 sn "$INSTALL_DIR/sn.new"
 	$SUDO mv -f "$INSTALL_DIR/sn.new" "$INSTALL_DIR/sn"
 	echo "installed sn $TAG to $INSTALL_DIR/sn"
+	install_man
 }
 
 main "$@"
