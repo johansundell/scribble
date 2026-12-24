@@ -222,6 +222,18 @@ if [[ "${COMPREPLY[*]}" != 'Work\ Notes' ]]; then
     echo "pinned title completion failed: expected 'Work\\ Notes', got '${COMPREPLY[*]}'"
     exit 17
 fi
+
+# 16. appendcode completes as a command, and titles after it
+run_comp "sn" "appendc"
+if [[ "${COMPREPLY[*]}" != 'appendcode' ]]; then
+    echo "appendcode completion failed: expected 'appendcode', got '${COMPREPLY[*]}'"
+    exit 18
+fi
+run_comp "sn" "appendcode" "groc"
+if [[ "${COMPREPLY[*]}" != 'Groceries' ]]; then
+    echo "title after appendcode failed: expected 'Groceries', got '${COMPREPLY[*]}'"
+    exit 19
+fi
 `
 
 	cmd := exec.Command("bash", "-c", bashTest)

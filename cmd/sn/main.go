@@ -47,6 +47,8 @@ Usage:
   sn show <title> [-r <rev>]   print a note's Markdown, or that of an old version
   sn edit <title>              edit in $EDITOR
   sn append <title> [text...]  add text at the end (creates the note if missing; pipe-friendly)
+  sn appendcode <title> [text...]
+                               the same, with the text in a code block
   sn ls                        list all notes, pinned ones first (📌)
   sn search <text>             find notes containing text
   sn links <title>             notes this note links to
@@ -179,8 +181,8 @@ func runWith(stdout io.Writer, args []string) error {
 		return cmdShow(ctx, c, stdout, rest)
 	case "edit":
 		return cmdEdit(ctx, c, rest)
-	case "append":
-		return cmdAppend(ctx, c, rest)
+	case "append", "appendcode":
+		return cmdAppend(ctx, c, cmd, rest)
 	case "ls":
 		return cmdLs(ctx, c, stdout)
 	case "search":
@@ -695,9 +697,20 @@ func cmdNew(ctx context.Context, c *client.Client, args []string) error {
 	return nil
 }
 
-func cmdAppend(ctx context.Context, c *client.Client, args []string) error {
+// codeBlock puts text between code fences long enough that no run of
+// backticks in it can close the block.
+func codeBlock(text string) string {
+	fence := "```"
+	for strings.Contains(text, fence) {
+		fence += "`"
+	}
+	return fence + "\n" + text + "\n" + fence
+}
+
+// cmdAppend runs append, and appendcode, which puts the text in a code block.
+func cmdAppend(ctx context.Context, c *client.Client, cmd string, args []string) error {
 	if len(args) == 0 {
-		return fmt.Errorf("usage: sn append <title> [text...]")
+		return fmt.Errorf("usage: sn %s <title> [text...]", cmd)
 	}
 	title := args[0]
 	text, err := textFrom(args[1:])
@@ -706,6 +719,9 @@ func cmdAppend(ctx context.Context, c *client.Client, args []string) error {
 	}
 	if text == "" {
 		return fmt.Errorf("nothing to append (give text or pipe it in)")
+	}
+	if cmd == "appendcode" {
+		text = codeBlock(text)
 	}
 	// Re-read and retry if someone else saves between our read and write.
 	for attempt := 0; attempt < 3; attempt++ {

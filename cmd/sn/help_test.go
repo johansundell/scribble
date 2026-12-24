@@ -17,7 +17,7 @@ func TestHelpAfterASubcommand(t *testing.T) {
 	for _, token := range []string{"tok", ""} {
 		t.Setenv("SCRIBBLE_TOKEN", token)
 		for _, cmd := range []string{
-			"new", "show", "edit", "append", "ls", "search", "links", "backlinks",
+			"new", "show", "edit", "append", "appendcode", "ls", "search", "links", "backlinks",
 			"projects", "pin", "unpin", "rename", "autolink", "export", "import",
 			"rm", "history", "diff", "restore", "deleted", "undelete",
 			"completion", "version", "login", "logout",
