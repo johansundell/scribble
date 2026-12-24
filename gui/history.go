@@ -66,10 +66,10 @@ func (ui *UI) showHistory() {
 	lastFocus := ui.lastFocus
 	h.d.SetOnClosed(func() {
 		ui.lastFocus = lastFocus
-		ui.history = nil
+		ui.historyViewer = nil
 		h.viewer.showNote(renderedNote{}) // stops loading its images
 	})
-	ui.history = h.viewer
+	ui.historyViewer = h.viewer
 	window := ui.w.Canvas().Size()
 	h.d.Resize(fyne.NewSize(window.Width*0.9, window.Height*0.9))
 	h.d.Show()

@@ -68,8 +68,13 @@ func Prepare(data []byte) (Image, error) {
 			return Image{}, err
 		}
 	}
+	return Image{ID: IDOf(data), MIME: mime, Data: data}, nil
+}
+
+// IDOf is the ID of the image stored as data.
+func IDOf(data []byte) string {
 	sum := sha256.Sum256(data)
-	return Image{ID: hex.EncodeToString(sum[:]), MIME: mime, Data: data}, nil
+	return hex.EncodeToString(sum[:])
 }
 
 // stripJPEG drops the APP1 segments before the image data. The result is

@@ -98,7 +98,7 @@ func SetImageCacheForTest(dir string, limit int64) func() {
 	return func() { imageCacheDir, imageDiskLimit = oldDir, oldLimit }
 }
 
-// SetImageTimeoutForTest swaps how long loading an image may take.
+// SetImageTimeoutForTest swaps how long downloading an image may take.
 func SetImageTimeoutForTest(d time.Duration) func() {
 	old := imageTimeout
 	imageTimeout = d

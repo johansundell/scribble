@@ -3,6 +3,7 @@ package gui
 import (
 	"html"
 	"net/url"
+	"regexp"
 	"strconv"
 	"strings"
 
@@ -26,7 +27,8 @@ import (
 // loaded it, and the alt text until then.
 type noteImage struct {
 	alt     string              // "Image" if the note gives none
-	src     *imageSource        // nil if the note may not show it
+	dest    string              // where the note says it is
+	src     *imageSource        // nil if the note may not show that
 	quoting int                 // how many blockquotes it is in
 	bullet  *widget.TextSegment // the list bullet before it on its row, nil if none
 	// link is what a click opens, nil for nothing: the author's link
@@ -37,6 +39,7 @@ type noteImage struct {
 	v      *Viewer  // what shows it
 	pic    *picture // nil until loaded
 	failed bool     // loading it failed
+	again  bool     // load it once more if it fails
 
 	visual *fyne.Container
 	drawn  *canvas.Image
@@ -180,28 +183,38 @@ func (t *imageTarget) Cursor() desktop.Cursor { return desktop.PointerCursor }
 type foundImages struct {
 	images []*noteImage
 	links  []imageLink
-	// cellLinks are the links placed for images in table cells. Their
+	// cellAlts are the segments placed for images in table cells. Their
 	// text is not the note's, so it is not selected.
-	cellLinks map[*widget.HyperlinkSegment]bool
+	cellAlts map[widget.RichTextSegment]bool
 }
 
 // imageLink is a link to place where one with an image in it was, or, in a
 // table cell, an image.
 type imageLink struct {
-	text      string
-	url       *url.URL
-	imageOnly bool // text is nothing but alt text
+	text  string
+	url   *url.URL // nil if it leads nowhere
+	isAlt bool     // text is an image's alt text
 }
 
 // linkPlaceholder is the URL scheme of the links takeImages leaves.
 const linkPlaceholder = "scribble-image-link"
+
+// In a task item, which only holds text, the placeholders are a number
+// between two of Unicode's private characters.
+const (
+	taskImage = "\uE000"
+	taskText  = "\uE001"
+	taskEnd   = "\uE002"
+)
+
+var taskPlaceholder = regexp.MustCompile("([" + taskImage + taskText + "])([0-9]+)" + taskEnd)
 
 // takeImages returns md with its images, and the links with an image in
 // them, replaced by numbered placeholders for place to find in what Fyne
 // makes of it. Fyne itself keeps only the alt text of a linked image, and
 // no alt text of any other. baseURL is the server's address.
 func takeImages(md, baseURL string) (string, *foundImages) {
-	found := &foundImages{cellLinks: map[*widget.HyperlinkSegment]bool{}}
+	found := &foundImages{cellAlts: map[widget.RichTextSegment]bool{}}
 	source := []byte(md)
 	links := &endingLinkParser{InlineParser: parser.NewLinkParser(), ends: map[ast.Node]int{}}
 	inline := parser.DefaultInlineParsers()
@@ -266,16 +279,26 @@ func hasImage(n ast.Node) bool {
 	return false
 }
 
+// linkPiece is an image, or the text between images, in a link.
+type linkPiece struct {
+	image *noteImage // nil for text
+	text  string
+}
+
 // take records n, an image or a link with images in it, and returns the
 // Markdown to put in its place.
 func (f *foundImages) take(n ast.Node, source []byte, baseURL string) string {
-	quoting, inCell := 0, false
+	quoting, inCell, inTask := 0, false, false
 	for p := n.Parent(); p != nil; p = p.Parent() {
 		switch p.Kind() {
 		case ast.KindBlockquote:
 			quoting++
 		case extast.KindTableCell:
 			inCell = true
+		case ast.KindTextBlock:
+			if c := p.FirstChild(); c != nil && c.Kind() == extast.KindTaskCheckBox {
+				inTask = true
+			}
 		}
 	}
 	var around *url.URL // the author's link
@@ -283,12 +306,50 @@ func (f *foundImages) take(n ast.Node, source []byte, baseURL string) string {
 		around = linkURL(destination(l.Destination))
 	}
 
-	// The link's pieces: its images, and the text between them.
-	var pieces []any
+	var out []string
+	for _, p := range pieces(n, source) {
+		l := imageLink{text: p.text, url: around}
+		if i := p.image; i != nil {
+			i.quoting = quoting
+			i.src = newImageSource(i.dest, baseURL)
+			if l.url == nil && i.src != nil {
+				l.url = i.src.url
+			}
+			if l.url != nil {
+				i.link = &widget.HyperlinkSegment{Text: i.alt, URL: l.url}
+			}
+			l.text, l.isAlt = i.alt, true
+		}
+		switch {
+		case p.image != nil && !inCell:
+			number := strconv.Itoa(len(f.images))
+			f.images = append(f.images, p.image)
+			if inTask {
+				out = append(out, taskImage+number+taskEnd)
+			} else {
+				out = append(out, `![](image "`+number+`")`)
+			}
+		default:
+			number := strconv.Itoa(len(f.links))
+			f.links = append(f.links, l)
+			if inTask {
+				out = append(out, taskText+number+taskEnd)
+			} else {
+				out = append(out, "[link]("+linkPlaceholder+":"+number+")")
+			}
+		}
+	}
+	return strings.Join(out, " ")
+}
+
+// pieces splits n, an image or a link, into its images and the text between
+// them.
+func pieces(n ast.Node, source []byte) []linkPiece {
+	var out []linkPiece
 	var words strings.Builder
 	endText := func() {
 		if t := cleanText(words.String()); t != "" {
-			pieces = append(pieces, t)
+			out = append(out, linkPiece{text: t})
 		}
 		words.Reset()
 	}
@@ -298,64 +359,18 @@ func (f *foundImages) take(n ast.Node, source []byte, baseURL string) string {
 		}
 		if img, ok := n.(*ast.Image); ok {
 			endText()
-			i := &noteImage{alt: plainText(img, source), src: newImageSource(destination(img.Destination), baseURL), quoting: quoting}
+			i := &noteImage{alt: plainText(img, source), dest: destination(img.Destination)}
 			if i.alt == "" {
 				i.alt = "Image"
 			}
-			if around != nil {
-				i.link = &widget.HyperlinkSegment{Text: i.alt, URL: around}
-			} else if i.src != nil {
-				i.link = &widget.HyperlinkSegment{Text: i.alt, URL: i.src.url}
-			}
-			pieces = append(pieces, i)
+			out = append(out, linkPiece{image: i})
 			return ast.WalkSkipChildren, nil
 		}
 		writeText(&words, n, source)
 		return ast.WalkContinue, nil
 	})
 	endText()
-
-	if inCell {
-		return f.takeCell(pieces, around)
-	}
-	var out strings.Builder
-	for _, p := range pieces {
-		switch p := p.(type) {
-		case *noteImage:
-			out.WriteString(`![](image "` + strconv.Itoa(len(f.images)) + `")`)
-			f.images = append(f.images, p)
-		case string:
-			out.WriteString(f.placeholder(imageLink{text: p, url: around}))
-		}
-	}
-	return out.String()
-}
-
-// takeCell is take in a table cell, which only holds text and links: the
-// pieces become one link, to where the author's leads or else to the first
-// image.
-func (f *foundImages) takeCell(pieces []any, around *url.URL) string {
-	l := imageLink{url: around, imageOnly: true}
-	var words []string
-	for _, p := range pieces {
-		switch p := p.(type) {
-		case *noteImage:
-			words = append(words, p.alt)
-			if l.url == nil && p.src != nil {
-				l.url = p.src.url
-			}
-		case string:
-			words = append(words, p)
-			l.imageOnly = false
-		}
-	}
-	l.text = strings.Join(words, " ")
-	return f.placeholder(l)
-}
-
-func (f *foundImages) placeholder(l imageLink) string {
-	f.links = append(f.links, l)
-	return "[link](" + linkPlaceholder + ":" + strconv.Itoa(len(f.links)-1) + ")"
+	return out
 }
 
 // destination is a link's or image's destination without its escapes, as
@@ -428,12 +443,15 @@ func (f *foundImages) place(segs []widget.RichTextSegment) []widget.RichTextSegm
 			}
 		case *widget.HyperlinkSegment:
 			if l := f.link(s); l != nil {
-				s.Text, s.URL = l.text, l.url
-				if l.url == nil {
-					out = append(out, linkText(s))
-					continue
-				}
+				out = append(out, l.fill(s))
+				continue
 			}
+		case *widget.CheckBoxSegment:
+			out = append(out, s)
+			for _, i := range f.takeTask(s) {
+				out = append(endRow(out), i)
+			}
+			continue
 		case *widget.ImageSegment:
 			i, err := strconv.Atoi(s.Title)
 			if err != nil || i < 0 || i >= len(f.images) {
@@ -461,25 +479,45 @@ func (f *foundImages) place(segs []widget.RichTextSegment) []widget.RichTextSegm
 	return out
 }
 
-// placeInCell is place for a table cell.
+// placeInCell is place for a table cell, which only holds text and links.
 func (f *foundImages) placeInCell(segs []widget.RichTextSegment) []widget.RichTextSegment {
 	for i, s := range segs {
 		s, ok := s.(*widget.HyperlinkSegment)
 		if !ok {
 			continue
 		}
-		l := f.link(s)
-		if l == nil {
-			continue
-		}
-		s.Text, s.URL = l.text, l.url
-		if l.url == nil {
-			segs[i] = linkText(s)
-		} else if l.imageOnly {
-			f.cellLinks[s] = true
+		if l := f.link(s); l != nil {
+			segs[i] = l.fill(s)
+			f.cellAlts[segs[i]] = l.isAlt
 		}
 	}
 	return segs
+}
+
+// takeTask puts the text it holds the place of in the task item s, and
+// returns the images to show below it.
+func (f *foundImages) takeTask(s *widget.CheckBoxSegment) []*noteImage {
+	var imgs []*noteImage
+	found := false
+	text := taskPlaceholder.ReplaceAllStringFunc(s.Text, func(mark string) string {
+		m := taskPlaceholder.FindStringSubmatch(mark)
+		i, err := strconv.Atoi(m[2])
+		switch {
+		case err != nil:
+		case m[1] == taskImage && i < len(f.images):
+			found = true
+			imgs = append(imgs, f.images[i])
+			return " "
+		case m[1] == taskText && i < len(f.links):
+			found = true
+			return f.links[i].text
+		}
+		return mark // the note's own text
+	})
+	if found {
+		s.Text = strings.Join(strings.Fields(text), " ")
+	}
+	return imgs
 }
 
 // link returns the link s holds the place of, nil if it is an ordinary one.
@@ -494,8 +532,13 @@ func (f *foundImages) link(s *widget.HyperlinkSegment) *imageLink {
 	return &f.links[i]
 }
 
-// linkText is the text of s, for a link that leads nowhere.
-func linkText(s *widget.HyperlinkSegment) *widget.TextSegment {
+// fill turns s, the placeholder of l, into l, or into its text if it leads
+// nowhere.
+func (l *imageLink) fill(s *widget.HyperlinkSegment) widget.RichTextSegment {
+	s.Text, s.URL = l.text, l.url
+	if l.url != nil {
+		return s
+	}
 	t := &widget.TextSegment{Style: widget.RichTextStyleInline, Text: s.Text}
 	t.Style.TextStyle = s.TextStyle
 	if s.SizeName != "" {

@@ -89,14 +89,15 @@ type UI struct {
 	pinItem                                                 *fyne.MenuItem // pins or unpins the open note (#140)
 	lastFocus                                               editable       // the text field or viewer that had focus last, nil if another widget did
 
-	w       fyne.Window
-	c       *client.Client
-	store   *offline.Store // the local copy all reads come from
-	images  *imageLoader
-	history *Viewer // the open history dialog's, nil if none
-	hasTray bool
-	offline bool // the last sync could not reach the server
-	resets  int  // how many times a sync found the server's database replaced
+	w      fyne.Window
+	c      *client.Client
+	store  *offline.Store // the local copy all reads come from
+	images *imageLoader
+	// historyViewer is the open history dialog's viewer, nil if none.
+	historyViewer *Viewer
+	hasTray       bool
+	offline       bool // the last sync could not reach the server
+	resets        int  // how many times a sync found the server's database replaced
 	// outdated is set once the server refuses this version as too old
 	// (426): syncing stops for good. The sync goroutine reads it too.
 	outdated   atomic.Bool
@@ -429,12 +430,17 @@ type renderedNote struct {
 	found *foundImages // the images in segs; nil if none were looked for
 }
 
-// images returns the images in n, in no table cell.
+// images returns the images in n, except those in table cells.
 func (n renderedNote) images() []*noteImage {
 	if n.found == nil {
 		return nil
 	}
 	return n.found.images
+}
+
+// isAltText reports whether s, in a table cell, is there for an image.
+func (n renderedNote) isAltText(s widget.RichTextSegment) bool {
+	return n.found != nil && n.found.cellAlts[s]
 }
 
 // parseMarkdownSafe parses markdown content into RichText segments,
@@ -448,6 +454,10 @@ func parseMarkdownSafe(content, baseURL string, hooks *codeHooks) (n renderedNot
 		}
 	}()
 	content, found := takeImages(content, baseURL)
+	// Flatten task items so inline formatting does not panic Fyne's
+	// markdown renderer or get cut short; without the images, which would
+	// be lost.
+	content = notes.FlattenTaskItemsForView(content)
 	segs := withCodeBlocks(content, parseMarkdown(content).Segments, hooks)
 	return renderedNote{found.place(segs), found}, nil
 }
@@ -462,9 +472,8 @@ const renderFailed = "Failed to render note as Markdown; showing raw text."
 // OnTapped when created.
 func renderNote(body, baseURL string, hooks *codeHooks) (renderedNote, error) {
 	// [[links]] first, or "[[Plan #2]]" would lose its tag to a project
-	// link. Flatten task items so inline formatting does not panic Fyne's
-	// markdown renderer or get cut short.
-	md := notes.FlattenTaskItemsForView(notes.LinkifyProjectsForView(notes.LinkifyForView(body)))
+	// link.
+	md := notes.LinkifyProjectsForView(notes.LinkifyForView(body))
 	n, err := parseMarkdownSafe(md, baseURL, hooks)
 	if err != nil {
 		return renderedNote{segs: []widget.RichTextSegment{&widget.TextSegment{Text: body}}}, err
@@ -926,8 +935,8 @@ func (ui *UI) synced(r offline.Report, err error) {
 	ui.followOpenNote()
 	if wasOffline && !ui.offline {
 		ui.Viewer.retryUploads()
-		if ui.history != nil {
-			ui.history.retryUploads()
+		if ui.historyViewer != nil {
+			ui.historyViewer.retryUploads()
 		}
 	}
 }

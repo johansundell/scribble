@@ -510,7 +510,8 @@ placeholder goes and the editor says why.
   source is shown as its text. Images are never wider than the note.
 - **The desktop app** shows the images in its notes and their history (#278).
   A click on one opens it in the browser, or follows the link the note puts
-  around it. In a table cell it is a link with the alt text. Uploaded images
+  around it. In a table cell it is a link with the alt text, and in a task
+  item it shows below the item. Uploaded images
   you have looked at are kept on the computer, up to 500 MB in the user's
   cache folder (`scribble/images`), so they show offline too. SVG and
   animated WebP, images over 10 MB or 50 megapixels, and any that can't be

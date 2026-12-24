@@ -199,7 +199,7 @@ func walkViewer(v *gui.Viewer, f func(fyne.CanvasObject, fyne.Position)) {
 func drawnImages(v *gui.Viewer) []drawnImage {
 	var out []drawnImage
 	walkViewer(v, func(o fyne.CanvasObject, pos fyne.Position) {
-		if i, ok := o.(*canvas.Image); ok && i.Image != nil {
+		if i, ok := o.(*canvas.Image); ok && i.Image != nil && i.Resource == nil { // not an icon
 			out = append(out, drawnImage{i, pos})
 		}
 	})
@@ -481,7 +481,7 @@ func TestImageAmongTheTextOfALink(t *testing.T) {
 func TestImagesInTableCells(t *testing.T) {
 	it := newImageTest(t)
 	pic := it.site.upload(t, pngOf(t, picture(50, 40)))
-	it.open("# Note\n\n| a | b |\n| --- | --- |\n| x ![cell one](" + pic + ") y | [![two](" + pic + ")](https://example.com) |\n| ![](" + pic + ") | ![bad](file:///x) |\n\nend")
+	it.open("# Note\n\n| a | b |\n| --- | --- |\n| x ![cell one](" + pic + ") y | [![two](" + pic + ")](https://example.com) |\n| ![](" + pic + ") | ![bad](file:///x) |\n| [![three](" + pic + ") more](https://example.com/3) | z |\n\nend")
 	it.assertImages()
 	links := map[string]string{}
 	for _, o := range test.LaidOutObjects(it.ui.Viewer) {
@@ -490,12 +490,12 @@ func TestImagesInTableCells(t *testing.T) {
 		}
 	}
 	full := it.site.URL + pic
-	for text, want := range map[string]string{"cell one": full, "two": "https://example.com", "Image": full} {
+	for text, want := range map[string]string{"cell one": full, "two": "https://example.com", "Image": full, "three": "https://example.com/3", "more": "https://example.com/3"} {
 		if links[text] != want {
 			t.Errorf("%q links to %q, want %q", text, links[text], want)
 		}
 	}
-	if len(links) != 3 || !shows(it.ui, "bad") {
+	if len(links) != 5 || !shows(it.ui, "bad") {
 		t.Errorf("links %q", links)
 	}
 	if it.site.requests() != 0 {
@@ -504,12 +504,75 @@ func TestImagesInTableCells(t *testing.T) {
 
 	it.ui.Viewer.TypedShortcut(&fyne.ShortcutSelectAll{})
 	got := it.ui.Viewer.SelectedText()
-	if strings.Contains(got, "cell one") || strings.Contains(got, "two") || strings.Contains(got, "Image") {
-		t.Errorf("selected %q, with the text of images", got)
+	for _, alt := range []string{"cell one", "two", "Image", "bad", "three"} {
+		if strings.Contains(got, alt) {
+			t.Errorf("selected %q, with the alt text %q", got, alt)
+		}
+	}
+	if !strings.Contains(got, "more") {
+		t.Errorf("selected %q, without the text of a link", got)
+	}
+	it.ui.Viewer.DoubleTapped(&fyne.PointEvent{Position: pointIn(t, it.ui, "more")})
+	if got := it.ui.Viewer.SelectedText(); got != "more" {
+		t.Errorf("double-clicking the text beside an image selected %q", got)
 	}
 	it.ui.Viewer.DoubleTapped(&fyne.PointEvent{Position: pointIn(t, it.ui, "end")})
 	if got := it.ui.Viewer.SelectedText(); got != "end" {
 		t.Errorf("double-clicking the text after the table selected %q", got)
+	}
+}
+
+// A checkbox only holds text, so its images show below it.
+func TestImagesInTaskItems(t *testing.T) {
+	it := newImageTest(t)
+	it.site.files["/p"] = pngOf(t, picture(50, 40))
+	img := "![pic](" + it.site.URL + "/p)"
+	it.open("# Note\n\n- [ ] buy " + img + " *some* milk\n- [x] [" + img + " a*b\\_c](https://example.com)\n- [ ] ![](" + it.site.URL + "/gone)\n- [ ] plain\n\nend")
+	it.arrive(2)
+	it.assertImages(fyne.NewSize(50, 40), fyne.NewSize(50, 40))
+	got := drawnImages(it.ui.Viewer)
+	it.tap(got[0].pos.AddXY(5, 5))
+	it.tap(got[1].pos.AddXY(5, 5))
+	it.assertOpened(it.site.URL+"/p", "https://example.com")
+	// The checkbox's label is taller than its text.
+	if p, h := textAt(t, it.ui, "buy some milk"); got[0].pos.Y < p.Y+h/2+theme.TextSize()/2 || got[0].pos.X != theme.InnerPadding() {
+		t.Errorf("the picture at %v is over its item at %v", got[0].pos, p)
+	}
+	if !shows(it.ui, "Image") {
+		t.Error("no text for the image that failed")
+	}
+	it.ui.Viewer.TypedShortcut(&fyne.ShortcutSelectAll{})
+	text := it.ui.Viewer.SelectedText()
+	for _, want := range []string{"buy some milk\n", "a*b_c\n", "plain\nend"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("selected %q, missing %q", text, want)
+		}
+	}
+	if strings.Contains(text, "Image") || strings.Contains(text, "pic") {
+		t.Errorf("selected %q, with alt text", text)
+	}
+}
+
+// A load that hangs from before the server came back is tried again too.
+func TestImageStillLoadingWhenTheServerIsBackIsTriedAgain(t *testing.T) {
+	it := newImageTest(t)
+	cb := plug(it.c)
+	hang := make(chan struct{})
+	it.site.block, it.site.down = hang, true
+	it.open("# Note\n\n![](" + it.site.upload(t, pngOf(t, picture(50, 40))) + ")")
+	waitFor(t, "the image to be asked for", func() bool { return it.site.requests() == 1 })
+	cb.unplugged.Store(true)
+	it.ui.Sync()
+	cb.unplugged.Store(false)
+	it.ui.Sync()
+	close(hang) // the first request fails
+	failed := <-it.arrivals
+	it.site.set(func() { it.site.down = false })
+	failed()
+	it.arrive(1)
+	it.assertImages(fyne.NewSize(50, 40))
+	if n := it.site.requests(); n != 2 {
+		t.Errorf("%d requests", n)
 	}
 }
 

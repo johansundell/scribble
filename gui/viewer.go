@@ -97,8 +97,13 @@ func (v *Viewer) showNote(n renderedNote) {
 	v.Refresh()
 }
 
-// retryUploads loads the uploaded images again that failed to.
+// retryUploads loads the uploaded images again that failed to. One that is
+// still loading gets another go if it fails: it may have started while the
+// server was away.
 func (v *Viewer) retryUploads() {
+	for _, i := range v.note.images() {
+		i.again = i.src != nil && i.src.file != "" && i.pic == nil && !i.failed
+	}
 	v.loadImages(func(i *noteImage) bool { return i.failed && i.src.file != "" })
 }
 
@@ -111,7 +116,7 @@ func (v *Viewer) loadImages(which func(*noteImage) bool) {
 		if i.src == nil || !which(i) {
 			continue
 		}
-		i.failed = false
+		i.failed, i.again = false, false
 		key := i.src.key()
 		if bySource[key] == nil {
 			sources = append(sources, i.src)
@@ -132,7 +137,9 @@ func (v *Viewer) loadImages(which func(*noteImage) bool) {
 				}
 				if err == nil {
 					v.RichText.Refresh() // keeps the selection
+					return
 				}
+				v.loadImages(func(i *noteImage) bool { return i.failed && i.again })
 			})
 		}()
 	}
@@ -725,17 +732,15 @@ func (c *runCollector) cellRuns(t *widget.RichText, pos fyne.Position, sep strin
 			}
 			run.text, run.style, align = []rune(s.Text), s.Style.TextStyle, s.Style.Alignment
 		case *widget.HyperlinkSegment:
-			if c.v.note.found != nil && c.v.note.found.cellLinks[s] {
-				total += fyne.MeasureText(s.Text, run.size, s.TextStyle).Width
-				align = s.Alignment
-				continue // it stands for an image, which has no text
-			}
 			run.text, run.style, align = []rune(s.Text), s.TextStyle, s.Alignment
 		default:
 			continue
 		}
 		run.pos = fyne.NewPos(total, 0)
 		total += fyne.MeasureText(string(run.text), run.size, run.style).Width
+		if c.v.note.isAltText(s) {
+			continue // it takes up room, but an image has no text
+		}
 		runs = append(runs, run)
 	}
 	origin := pos.AddXY(pad+alignOffset(align, t.Size().Width-2*pad, total), pad)

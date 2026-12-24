@@ -4,8 +4,6 @@ import (
 	"bytes"
 	"cmp"
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"image"
@@ -46,8 +44,8 @@ const (
 
 // Swappable for testing.
 var (
-	// imageTimeout bounds loading one image, not counting the wait for its
-	// turn.
+	// imageTimeout bounds downloading one image, not counting the wait for
+	// its turn.
 	imageTimeout = 30 * time.Second
 	// imageDiskLimit is how many bytes of uploaded images are kept on disk.
 	imageDiskLimit int64 = 500 << 20
@@ -202,8 +200,7 @@ func readImage(r io.Reader) ([]byte, error) {
 // hashMatches reports whether data is what file, <sha256>.<ext>, names.
 func hashMatches(file string, data []byte) bool {
 	id, _, ok := images.ParseFileName(file)
-	sum := sha256.Sum256(data)
-	return ok && hex.EncodeToString(sum[:]) == id
+	return ok && images.IDOf(data) == id
 }
 
 // decodePicture decodes a PNG, JPEG, GIF (its first frame) or still WebP,
@@ -291,7 +288,11 @@ func (m *imageMemory) get(key string) *picture {
 	return k.pic
 }
 
+// put keeps pic, unless it would push out everything else and still not fit.
 func (m *imageMemory) put(key string, pic *picture) {
+	if len(pic.image.Pix) > imageMemoryLimit {
+		return
+	}
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	if i := m.index(key); i >= 0 {
