@@ -137,6 +137,7 @@ stderr as `sn: <message>`.
 | `show <title> [-r <rev>]` | print a note's Markdown, or that of an old version |
 | `edit <title>` | edit a note in your editor |
 | `append <title> [text...]` | add text at the end of a note; creates it if missing |
+| `appendcode <title> [text...]` | the same as `append`, with the text in a code block |
 | `ls` | list all notes, pinned ones first |
 | `search <text>` | list notes whose title or body contains the text |
 | `links <title>` | list the `[[links]]` in a note |
@@ -235,6 +236,20 @@ sn append "Work log" "Fixed the login bug"
 git log --oneline -5 | sn append "Work log"
 echo "- call the dentist" | sn append Todo
 ```
+
+### appendcode
+
+Works like [append](#append), but puts the text in a code block, between
+` ``` ` lines. Each run adds its own block.
+
+```sh
+sn appendcode Commands "systemctl restart scribble"
+df -h | sn appendcode "Server log"
+```
+
+The text is saved as it is. If it contains three or more backticks in a
+row, the lines around the block get one backtick more than the longest run,
+so the text cannot end the block.
 
 ### ls
 
@@ -527,8 +542,8 @@ sn: this version (v0.0.11) is too old for the server; download the latest from h
 
 ## Saving shell commands to a note
 
-`append` creates the note the first time and adds to its end after that, so
-it is a simple way to keep commands you ran for later.
+`appendcode` creates the note the first time and adds a code block to its end
+after that, so it is a simple way to keep commands you ran for later.
 
 ### With a key binding (Ctrl+R, then Ctrl+X S)
 
@@ -536,7 +551,7 @@ Add this to `~/.bashrc`:
 
 ```bash
 # Save the current input line to the "Commands" note without running it.
-bind -x '"\C-xs": printf "%s\n" "$READLINE_LINE" | sn append Commands'
+bind -x '"\C-xs": printf "%s\n" "$READLINE_LINE" | sn appendcode Commands'
 ```
 
 Press Ctrl+R to find a command in your history, then press Ctrl+X S. Bash
@@ -552,7 +567,7 @@ bash runs the edited text. Wrap the command in a quoted heredoc, so that bash
 saves it exactly as written:
 
 ```bash
-sn append Commands <<'EOF'
+sn appendcode Commands <<'EOF'
 awk '{print $1}' access.log | sort | uniq -c | sort -rn | head
 EOF
 ```
@@ -560,6 +575,3 @@ EOF
 Do not wrap it in `echo "..."`. In double quotes, bash expands `$(...)`,
 backticks and `$VARS`, so parts of the command can run, and the note gets
 the expanded text. `echo '...'` breaks on commands that contain a `'`.
-
-To show the command as a code block in the GUI, put a `` ```sh `` fence
-inside the heredoc.
