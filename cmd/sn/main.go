@@ -73,6 +73,7 @@ Usage:
   sn deleted                   list deleted notes
   sn undelete <title>          bring back a deleted note
   sn completion [bash]         output shell completion script
+  sn man                       output this program's man page (man source)
   sn version                   print the client's and the server's versions
   sn login [<url>]             log in with a code from your authenticator app
   sn logout                    forget the saved login
@@ -135,6 +136,9 @@ func runWith(stdout io.Writer, args []string) error {
 	}
 	if args[0] == "completion" {
 		return cmdCompletion(stdout, args[1:])
+	}
+	if args[0] == "man" {
+		return cmdMan(stdout, args[1:])
 	}
 	cfg, err := resolveConfig(os.Getenv, configFiles())
 	if err != nil {

@@ -16,7 +16,15 @@ It downloads the release archive for your system, checks its SHA-512
 checksum and installs `sn` to `/usr/local/bin`, with `sudo` if you can't
 write there. Settings go on the `sh` side of the pipe: a version as
 `... | sh -s v1.0.1` (or `... | VERSION=v1.0.1 sh`), another directory as
-`... | INSTALL_DIR=~/.local/bin sh`. On Windows, download
+`... | INSTALL_DIR=~/.local/bin sh`.
+
+It also installs the man page, so `man sn` works. When the install directory
+ends in `/bin`, the page goes in the `share/man/man1` beside it:
+`/usr/local/share/man/man1`, or `~/.local/share/man/man1` for
+`~/.local/bin`, with `sudo` if you can't write there. Otherwise, or when the
+page cannot be installed, the script says so and installs only `sn`.
+
+On Windows, download
 `scribble_<version>_windows_amd64.tar.gz` from
 https://github.com/johansundell/scribble/releases/latest.
 
@@ -32,8 +40,9 @@ go build -o sn ./cmd/sn
 
 ## Configuration
 
-Apart from `show -r` and `restore -y`, the CLI has no flags. Log in once
-with a code from the authenticator app you set up for the web app
+Apart from `show -r`, `restore -y` and `import --overwrite`, the commands
+have no flags of their own. Log in once with a code from the authenticator
+app you set up for the web app
 ([ADR 14](../../docs/adr/0014-oauth2-api-authentication.md)):
 
 ```sh
@@ -106,7 +115,7 @@ A file that exists but cannot be read is an error. `sn version` prints
 which file was used (see [version](#version)).
 
 If `SCRIBBLE_TOKEN` is not set in any of them, every command except `help`,
-`completion`, `version`, `login` and `logout` fails with
+`completion`, `man`, `version`, `login` and `logout` fails with
 `not logged in: run sn login, or set SCRIBBLE_TOKEN (in the environment or in ~/.scribble)`.
 If the server does not accept the token, and a saved refresh token cannot
 renew it, the error is `the server rejected the token; run sn login`.
@@ -146,7 +155,8 @@ stderr as `sn: <message>`.
 | `pin <title>`, `unpin <title>` | keep a note at the top of lists, or stop |
 | `rename <title> <new>` | retitle a note and fix `[[links]]` to it |
 | `autolink <title>` | turn mentions of other note titles into `[[links]]` |
-| `import <path...>` | import Tomboy `.note` XML files or directories |
+| `export [file.zip]` | save every note as `<title>.md` in a ZIP archive |
+| `import [--overwrite] <path...>` | import ZIP archives of notes, and Tomboy `.note` XML files or directories |
 | `rm <title>` | delete a note |
 | `history <title>` | list a note's versions, newest first |
 | `diff <title> [<rev> [<rev2>]]` | show what changed between two versions of a note |
@@ -154,6 +164,7 @@ stderr as `sn: <message>`.
 | `deleted` | list deleted notes, most recently deleted first |
 | `undelete <title>` | bring back a deleted note |
 | `completion [bash]` | output shell completion script |
+| `man` | output the man page (man source) |
 | `version` | print the client's and the server's versions and API levels, and the server's schema version |
 | `login [<url>]` | log in with a code from your authenticator app and save the login |
 | `logout` | remove the saved login |
@@ -328,13 +339,39 @@ Finds plain mentions of other notes' titles in one note, turns them into
 sn autolink "Work log"
 ```
 
-### import
+### export
 
-Imports Tomboy `.note` XML files. A directory argument is searched
-recursively for `.note` files. A note whose title already exists is skipped,
-not overwritten. At the end, it prints how many notes it created and skipped.
+Saves every note in a ZIP archive, each as `<title>.md` with its Markdown as
+it is, and the images in the folder `images`. Characters that file names
+can't have become `_`, and titles that give the same file name get `-2`,
+`-3` and so on. Without a file name, it writes
+`scribble-notes-YYYY-MM-DD.zip` in the current directory. A file that already
+exists is replaced, but only once the export has succeeded.
 
 ```sh
+sn export
+sn export ~/backups/notes.zip
+```
+
+### import
+
+Imports notes from the paths given, which can be:
+
+- ZIP archives, such as one from `sn export`: every `.md`, `.txt` and `.note`
+  file in them, in any folder, and an export's images. Other files are
+  skipped. A `.md` or `.txt` file that doesn't start with a heading is titled
+  after its file name.
+- Tomboy `.note` XML files.
+- Directories, searched recursively for `.note` files. A `.md` or `.txt` file
+  is only imported from a ZIP archive.
+
+A note whose title already exists is skipped. With `--overwrite`, its text is
+replaced instead, unless it is the same already. At the end, it prints how
+many notes it imported and skipped.
+
+```sh
+sn import notes.zip
+sn import --overwrite notes.zip
 sn import ~/.local/share/tomboy
 sn import old/Groceries.note old/Ideas.note
 ```
@@ -362,8 +399,10 @@ r1  2026-10-18 21:30  create  Draft
 ```
 
 The reason is `create`, `edit`, `rename`, `link-rewrite` (another note was
-renamed and a `[[link]]` in this one was fixed), `restore`, `delete` or
-`undelete`. Saves made within a few minutes of each other are kept as one
+renamed and a `[[link]]` in this one was fixed), `autolink`, `share-edit`
+(edited through an edit link), `restore`, `delete`, `undelete`, or
+`filemaker-conflict` or `conflict-kept-app` (a sync conflict with
+FileMaker). Saves made within a few minutes of each other are kept as one
 version, so revision numbers can have gaps.
 
 ### diff
@@ -461,6 +500,19 @@ sn completion > ~/.local/share/bash-completion/completions/sn
 
 # Or system-wide (requires root):
 sudo sn completion > /etc/bash_completion.d/sn
+```
+
+### man
+
+Outputs the man page as man source, with the version of `sn` in it. Does not
+need a login or a server. The [installer](#install) installs it for you. To
+read it without installing it, or to install it yourself, on Linux:
+
+```sh
+sn man | man -l -
+
+mkdir -p ~/.local/share/man/man1
+sn man > ~/.local/share/man/man1/sn.1
 ```
 
 ### login, logout

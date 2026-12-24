@@ -1,0 +1,404 @@
+.\" The man page of sn, printed by "sn man", which fills in the version.
+.\" Keep the commands here, in the usage text, in the bash completion and in
+.\" README.md the same; TestEveryCommandIsDocumented checks them.
+.TH SN 1 "" "sn @VERSION@" "sn @VERSION@"
+.SH NAME
+sn \- notes from the command line
+.SH SYNOPSIS
+.B sn
+.I command
+.RI [ argument " ...]"
+.br
+.B sn
+.RB [ help | \-h | \-\-help ]
+.SH DESCRIPTION
+.B sn
+is the command-line client for a scribble server.
+It creates, reads, edits and links notes over the server's HTTP API.
+.PP
+Log in once with
+.BR "sn login" ,
+using a code from the authenticator app you set up for the web app.
+.PP
+A note is Markdown text, and its first line is its title.
+A leading # in that line is not part of the title.
+Commands find notes by title and ignore case.
+Quote titles that contain spaces.
+.PP
+Without arguments, or with
+.BR help ,
+.B \-h
+or
+.BR \-\-help ,
+.B sn
+prints a summary of the commands.
+.B \-h
+or
+.B \-\-help
+as the first argument after a command does the same; later arguments are
+taken as they are.
+.PP
+Put
+.B \-\-
+before a title that starts with \-, as in
+.BR "sn show \-\- \-todo" .
+.PP
+Lists of notes have one title per line, for use in pipes.
+.SH COMMANDS
+.SS Reading and writing notes
+.TP
+.B sn new \fItitle\fR [\fItext\fR ...]
+Create a note.
+Its text is the remaining arguments, joined with spaces, or standard input
+when that is piped and there are no more arguments.
+It is an error if a note with the title already exists.
+.TP
+.B sn show \fItitle\fR [\fB\-r\fR \fIrev\fR]
+Print a note's Markdown.
+.RS
+.TP
+.BI \-r " rev"
+Print that version of the note instead.
+A revision is written 12 or r12; see
+.BR "sn history" .
+The flag may come before or after the title.
+.RE
+.TP
+.B sn edit \fItitle\fR
+Open a note in your editor and save it when the editor exits; see
+.B VISUAL
+and
+.B EDITOR
+under
+.BR ENVIRONMENT .
+If the note was changed elsewhere in the meantime, it is not saved.
+Your edit then stays in a temporary file, which the error message names.
+.TP
+.B sn append \fItitle\fR [\fItext\fR ...]
+Add text at the end of a note, after a blank line.
+The text comes from the arguments or standard input, as for
+.BR "sn new" ,
+and must not be empty.
+The note is created if it does not exist.
+.TP
+.B sn appendcode \fItitle\fR [\fItext\fR ...]
+The same as
+.BR "sn append" ,
+with the text in a code block of its own.
+The text is saved as it is, also when it contains backticks.
+.TP
+.B sn rename \fItitle\fR \fInew-title\fR
+Give a note a new title, and change [[links]] to it in other notes to match.
+It is an error if a note with the new title already exists.
+.TP
+.B sn rm \fItitle\fR
+Delete a note, without asking.
+Bring it back with
+.BR "sn undelete" .
+.SS Listing and finding notes
+.TP
+.B sn ls
+List all notes, pinned ones first, then the most recently changed.
+A pinned note's title has a pushpin (U+1F4CC) and a space before it, in this
+list only.
+.TP
+.B sn search \fItext\fR ...
+List the notes whose title or body contains the text.
+Several arguments are joined with spaces.
+.TP
+.B sn projects [\fIname\fR]
+List every #project in use, or the notes in one.
+.TP
+.B sn pin \fItitle\fR
+.TQ
+.B sn unpin \fItitle\fR
+Keep a note at the top of lists, or let it sort by date again.
+This does not change the note's revision or history.
+.SS Links
+.TP
+.B sn links \fItitle\fR
+List the targets of the [[links]] in a note.
+.TP
+.B sn backlinks \fItitle\fR
+List the notes that link to a note.
+.TP
+.B sn autolink \fItitle\fR
+Turn plain mentions of other notes' titles in a note into [[links]] and save
+it.
+.SS History
+.TP
+.B sn history \fItitle\fR
+List the versions the server keeps of a note, newest first: the revision, the
+local time it was saved, the reason, and the title it had.
+The reason is
+.BR create ,
+.BR edit ,
+.BR rename ,
+.B link\-rewrite
+(a [[link]] was changed because another note was renamed),
+.BR autolink ,
+.B share\-edit
+(edited through an edit link),
+.BR restore ,
+.BR delete ,
+.B undelete
+or, for a sync conflict with FileMaker,
+.B filemaker\-conflict
+or
+.BR conflict\-kept\-app .
+Saves made within a few minutes of each other are kept as one version, so
+revision numbers can have gaps.
+.TP
+.B sn diff \fItitle\fR [\fIrev\fR [\fIrev2\fR]]
+Print a unified diff between two versions of a note.
+Without a revision, compare the version before the current one with the
+current text; with one, compare that version with the current text; with two,
+compare the first with the second.
+Nothing is printed when they are the same.
+The diff is in colour only on a terminal; see
+.B NO_COLOR
+under
+.BR ENVIRONMENT .
+.TP
+.B sn restore [\fB\-y\fR] \fItitle\fR \fIrev\fR
+Make an old version of a note its current text, as a new revision.
+The old version's title comes back too.
+The text it replaces stays in the history.
+When standard input is a terminal, it asks first.
+.RS
+.TP
+.B \-y
+Do not ask.
+.RE
+.TP
+.B sn deleted
+List the deleted notes, most recently deleted first, with the local time each
+was deleted.
+.TP
+.B sn undelete \fItitle\fR
+Bring back the most recently deleted note with that title.
+It is an error if a note now has the title.
+.SS Export and import
+.TP
+.B sn export [\fIfile.zip\fR]
+Save every note in a ZIP archive, as one Markdown file named after its title,
+with the images in the folder
+.IR images .
+The default file is
+.I \%scribble\-notes\-YYYY\-MM\-DD.zip
+in the current directory.
+A file that already exists is replaced.
+.TP
+.B sn import [\fB\-\-overwrite\fR] \fIpath\fR ...
+Import notes from ZIP archives, Tomboy
+.I .note
+files, and directories, which are searched recursively for
+.I .note
+files.
+From a ZIP archive, the
+.IR .md ,
+.I .txt
+and
+.I .note
+files in any folder are imported, and the images of an export.
+A text file that does not start with a heading is titled after its file name.
+A note whose title already exists is skipped.
+.RS
+.TP
+.B \-\-overwrite
+Replace the text of notes that already exist.
+Those that have the same text already are still skipped.
+.RE
+.SS Login and program
+.TP
+.B sn login [\fIurl\fR]
+Log in to a server and save the login in the config file.
+It asks for the server's address, unless
+.I url
+is given, and for a 6-digit code from your authenticator app.
+Both answers can be piped in, one per line.
+A code works once.
+After 5 wrong codes within 15 minutes, the server refuses logins from your
+address until the 15 minutes are over.
+After 20 wrong codes from any addresses within 24 hours, it refuses all
+logins for 24 hours.
+.IP
+The login is renewed as you use
+.BR sn ,
+and ends after a year without use.
+.TP
+.B sn logout
+Remove the saved login from the config file and keep the server's
+address.
+The tokens are not revoked on the server, where they expire.
+.TP
+.B sn version
+Print the versions and API levels of the client and the server, the server's
+address, when the login expires, and the config file in use.
+It also says when the server runs a newer release than the client.
+It works without a login.
+.TP
+.B sn completion [\fBbash\fR]
+Print the completion script for
+.BR bash (1).
+It works without a login or a server.
+.TP
+.B sn man
+Print this page as man source.
+It works without a login or a server.
+.SH CONFIGURATION
+.B sn login
+writes the config file, readable only by you, as it holds the login.
+Each setting is taken from the first of these that has it:
+.IP 1. 4
+the environment
+.IP 2. 4
+.I \(ti/.scribble
+.IP 3. 4
+if there is no
+.IR \(ti/.scribble :
+.I scribble/.env
+in your config folder (see
+.BR FILES )
+.IP 4. 4
+the default
+.PP
+Only one file is read.
+It is an error if it exists but cannot be read.
+.PP
+The file has one
+.IB KEY = VALUE
+per line.
+Blank lines and lines that start with # are ignored.
+Values may be quoted.
+Keys may be in upper or lower case, and the part
+.B SCRIBBLE_
+may be left out:
+.TP
+.B SCRIBBLE_URL
+The address of the server.
+The default is https://notes.sudde.net.
+.TP
+.B SCRIBBLE_TOKEN
+The access token.
+It has no default.
+.TP
+.B SCRIBBLE_REFRESH_TOKEN
+The token that renews the access token.
+.TP
+.B SCRIBBLE_TOKEN_EXPIRY
+When the access token expires, as an RFC 3339 time.
+.TP
+.B SCRIBBLE_REFRESH_EXPIRY
+When the refresh token expires, as an RFC 3339 time.
+.SH ENVIRONMENT
+An empty variable counts as unset.
+.TP
+.B SCRIBBLE_URL
+The address of the server.
+.TP
+.B SCRIBBLE_TOKEN
+An access token from
+.BR "sn login" ,
+for scripts and CI.
+It is used instead of the saved login and is not renewed, so it stops working
+when it expires, after 24 hours.
+.PP
+The other settings are read only from the config file.
+.TP
+.BR VISUAL ", " EDITOR
+The editor for
+.BR "sn edit" ,
+which may include arguments.
+.B VISUAL
+is used first.
+The default is
+.BR vi ,
+or
+.B notepad
+on Windows.
+.TP
+.B NO_COLOR
+When set,
+.B sn diff
+does not use colour.
+.SH FILES
+.TP
+.I \(ti/.scribble
+The config file.
+.TP
+.I \(ti/.config/scribble/.env
+The config file on Linux when there is no
+.IR \(ti/.scribble .
+With
+.B XDG_CONFIG_HOME
+set, it is
+.I $XDG_CONFIG_HOME/scribble/.env
+instead.
+.TP
+.I \(ti/Library/Application Support/scribble/.env
+The same on macOS.
+.TP
+.I %AppData%\(rsscribble\(rs.env
+The same on Windows.
+.SH EXIT STATUS
+.TP
+.B 0
+Success.
+.B sn diff
+exits with 0 whether or not the versions differ, and
+.B sn restore
+also when you answer no.
+.TP
+.B 1
+An error.
+The message goes to standard error, as
+.RI \(lqsn: " message" \(rq.
+.SH EXAMPLES
+Log in, and create a note:
+.PP
+.RS 4
+.nf
+sn login https://notes.example.com
+sn new "Shopping list" "milk, eggs, bread"
+.fi
+.RE
+.PP
+Add the output of a command to a note, as text and as a code block:
+.PP
+.RS 4
+.nf
+git log \-\-oneline \-5 | sn append "Work log"
+df \-h | sn appendcode "Server log"
+.fi
+.RE
+.PP
+See what changed in a note, and go back to revision 3:
+.PP
+.RS 4
+.nf
+sn history "Work log"
+sn diff "Work log" 3
+sn restore "Work log" 3
+.fi
+.RE
+.PP
+Save all notes, and import them into another server:
+.PP
+.RS 4
+.nf
+sn export notes.zip
+sn login https://other.example.com
+sn import notes.zip
+.fi
+.RE
+.PP
+Read this page without installing it, on Linux:
+.PP
+.RS 4
+.nf
+sn man | man \-l \-
+.fi
+.RE
+.SH SEE ALSO
+https://github.com/johansundell/scribble/blob/master/cmd/sn/README.md
