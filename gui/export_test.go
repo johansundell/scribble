@@ -2,11 +2,14 @@ package gui
 
 import (
 	"image/color"
+	"maps"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
 	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/driver/desktop"
 	"fyne.io/fyne/v2/test"
 	"fyne.io/fyne/v2/widget"
 	"github.com/alecthomas/chroma/v2"
@@ -36,6 +39,18 @@ func SetOpenURLForTest(fn func(*url.URL) error) func() {
 	openURL = fn
 	return func() { openURL = old }
 }
+
+// ShortcutTextForTest is the keys of s as Help > Keyboard shortcuts shows them.
+func ShortcutTextForTest(s fyne.Shortcut) string { return shortcutText(s) }
+
+// KeysTextForTest is key with the modifiers mod in words, as on goos.
+func KeysTextForTest(mod fyne.KeyModifier, key, goos string) string { return keysText(mod, key, goos) }
+
+// HotkeyTextForTest is the keys of a global hotkey's spec in words.
+func HotkeyTextForTest(spec string) string { return hotkeyText(spec) }
+
+// FormatKeysForTest is the formatting shortcuts.
+func FormatKeysForTest() []desktop.CustomShortcut { return slices.Collect(maps.Keys(formatKeys)) }
 
 // AboutTextForTest is the text of the labels and links in Help > About.
 func AboutTextForTest(ui *UI) string {

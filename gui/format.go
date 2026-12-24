@@ -4,6 +4,7 @@ import (
 	"embed"
 
 	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/driver/desktop"
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 )
@@ -43,12 +44,20 @@ func prefixWith(prefix func(int) string) formatting {
 
 func link(_ string, start, end int) mdEdit { return insertLink(start, end) }
 
-// formatKeys are the formatting shortcuts, Ctrl (Cmd on macOS) plus the
-// key. Ctrl+E is not inline code: it toggles view/edit mode.
-var formatKeys = map[fyne.KeyName]formatting{
-	fyne.KeyB: bold,
-	fyne.KeyI: italic,
-	fyne.KeyK: link,
+// The formatting shortcuts, Ctrl (Cmd on macOS) plus a key.
+var (
+	boldKeys   = desktop.CustomShortcut{KeyName: fyne.KeyB, Modifier: fyne.KeyModifierShortcutDefault}
+	italicKeys = desktop.CustomShortcut{KeyName: fyne.KeyI, Modifier: fyne.KeyModifierShortcutDefault}
+	linkKeys   = desktop.CustomShortcut{KeyName: fyne.KeyK, Modifier: fyne.KeyModifierShortcutDefault}
+)
+
+// formatKeys is what each formatting shortcut does. Ctrl+E is not inline
+// code: it toggles view/edit mode. Help > Keyboard shortcuts names them in
+// formatRows.
+var formatKeys = map[desktop.CustomShortcut]formatting{
+	boldKeys:   bold,
+	italicKeys: italic,
+	linkKeys:   link,
 }
 
 // newFormatBar is the formatting toolbar above the editor, in GitHub's

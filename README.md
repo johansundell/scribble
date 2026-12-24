@@ -127,6 +127,9 @@ The window has a menu bar (on macOS, the system menu bar; there Ctrl is Cmd):
 | Edit | Find (focus the search box) | `Ctrl+F` |
 | View | Edit note / View note | `Ctrl+E` |
 | View | Appearance… | none (see below) |
+| Help | Markdown help | none (the web editor's table of Markdown syntax) |
+| Help | Keyboard shortcuts | `F1` (also while typing in the editor or the search box); lists these shortcuts and the two global hotkeys, and whether those work |
+| Help | Full help | none (opens the server's `/help` page in the browser) |
 | Help | About Scribble | none |
 | (editor) | Bold / Italic / Link | `Ctrl+B` / `Ctrl+I` / `Ctrl+K` |
 
@@ -779,6 +782,7 @@ librsvg imagemagick`). Older distributions ship ImageMagick 6, which has
 - [x] GUI: an Auto-link button and menu item (#241)
 - [x] GUI: a note's history, with restore (#277)
 - [x] GUI: add images with a button, by dropping files or by pasting (#279)
+- [x] GUI: Markdown help and keyboard shortcuts in the Help menu (#281)
 - [x] GUI: clickable `[[links]]` (a link to a missing note creates it), a
       "Linked from" backlinks panel, and rename that rewrites incoming links
 - [x] GUI: a local cache synced through `/changes`, with offline edits

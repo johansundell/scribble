@@ -65,15 +65,24 @@ var hotkeyKeys = map[string]hotkey.Key{
 	"f17": hotkey.KeyF17, "f18": hotkey.KeyF18, "f19": hotkey.KeyF19, "f20": hotkey.KeyF20,
 }
 
+// resolveHotkey is the hotkey specification to use for spec: fallback when it
+// is empty, and "" when it disables the hotkey.
+func resolveHotkey(spec, fallback string) string {
+	spec = strings.TrimSpace(spec)
+	switch strings.ToLower(spec) {
+	case "":
+		return fallback
+	case "none", "off":
+		return ""
+	}
+	return spec
+}
+
 // ParseHotkey parses a hotkey specification like "Ctrl+Alt+N". An empty spec
 // uses fallback; "none" or "off" disables the hotkey and returns (nil, 0, nil).
 func ParseHotkey(spec, fallback string) ([]hotkey.Modifier, hotkey.Key, error) {
-	spec = strings.TrimSpace(spec)
+	spec = resolveHotkey(spec, fallback)
 	if spec == "" {
-		spec = fallback
-	}
-	switch strings.ToLower(spec) {
-	case "none", "off":
 		return nil, 0, nil
 	}
 
@@ -97,6 +106,47 @@ func ParseHotkey(spec, fallback string) ([]hotkey.Modifier, hotkey.Key, error) {
 		return nil, 0, fmt.Errorf("unknown hotkey key %q in %q", parts[len(parts)-1], spec)
 	}
 	return mods, key, nil
+}
+
+// hotkeyState is a global hotkey as Help > Keyboard shortcuts shows it.
+type hotkeyState struct {
+	spec    string // "" when it is off
+	working bool
+}
+
+func (h hotkeyState) String() string {
+	switch {
+	case h.spec == "":
+		return "Off"
+	case !h.working:
+		return hotkeyText(h.spec) + " (not working)"
+	}
+	return hotkeyText(h.spec)
+}
+
+// hotkeyText is a hotkey specification in words, written the same way
+// whatever its spelling: "control+alt+n" is "Ctrl+Alt+N". One ParseHotkey
+// refuses stays as it is.
+func hotkeyText(spec string) string {
+	parsed, _, err := ParseHotkey(spec, "")
+	if err != nil {
+		return spec
+	}
+	var mods fyne.KeyModifier
+	for _, m := range parsed {
+		switch m {
+		case ModCtrl:
+			mods |= fyne.KeyModifierControl
+		case ModShift:
+			mods |= fyne.KeyModifierShift
+		case ModAlt:
+			mods |= fyne.KeyModifierAlt
+		case ModSuper:
+			mods |= fyne.KeyModifierSuper
+		}
+	}
+	key := spec[strings.LastIndex(spec, "+")+1:]
+	return keysText(mods, strings.ToLower(strings.TrimSpace(key)), runtime.GOOS)
 }
 
 // BindHotkey listens for keydown events and opens a new note on the Fyne UI
@@ -138,14 +188,15 @@ var registerHotkey = func(mods []hotkey.Modifier, key hotkey.Key) (<-chan hotkey
 // DefaultShowHotkey). A hotkey that can't be parsed, can't be registered, or
 // (for the show hotkey) uses the same keys as the new-note hotkey is skipped
 // and its error is shown in the status bar. It returns the unregister
-// functions of the hotkeys it registered.
+// functions of the hotkeys it registered. Help > Keyboard shortcuts then
+// shows how it went.
 func (ui *UI) RegisterHotkeys(newNoteSpec, showSpec string) []func() error {
 	var unregister []func() error
-	register := func(mods []hotkey.Modifier, key hotkey.Key, bind func(<-chan hotkey.Event) <-chan struct{}) {
+	register := func(mods []hotkey.Modifier, key hotkey.Key, bind func(<-chan hotkey.Event) <-chan struct{}) bool {
 		keydown, unreg, err := registerHotkey(mods, key)
 		if err != nil {
 			ui.reportHotkeyError(err)
-			return
+			return false
 		}
 		done := bind(keydown)
 		go func() {
@@ -153,13 +204,16 @@ func (ui *UI) RegisterHotkeys(newNoteSpec, showSpec string) []func() error {
 			runtime.KeepAlive(unreg) // keeps the system hotkey alive while bound
 		}()
 		unregister = append(unregister, unreg)
+		return true
 	}
+	ui.newNoteHotkey = hotkeyState{spec: resolveHotkey(newNoteSpec, DefaultHotkey)}
+	ui.showHotkey = hotkeyState{spec: resolveHotkey(showSpec, DefaultShowHotkey)}
 
 	newMods, newKey, err := ParseHotkey(newNoteSpec, DefaultHotkey)
 	if err != nil {
 		ui.reportHotkeyError(err)
 	} else if newMods != nil {
-		register(newMods, newKey, ui.BindHotkey)
+		ui.newNoteHotkey.working = register(newMods, newKey, ui.BindHotkey)
 	}
 
 	showMods, showKey, err := ParseHotkey(showSpec, DefaultShowHotkey)
@@ -170,7 +224,7 @@ func (ui *UI) RegisterHotkeys(newNoteSpec, showSpec string) []func() error {
 	case newMods != nil && showKey == newKey && sameModifiers(showMods, newMods):
 		ui.reportHotkeyError(errors.New("show-window hotkey uses the same keys as the new-note hotkey; set SCRIBBLE_SHOW_HOTKEY to other keys"))
 	default:
-		register(showMods, showKey, ui.BindShowHotkey)
+		ui.showHotkey.working = register(showMods, showKey, ui.BindShowHotkey)
 	}
 	return unregister
 }
