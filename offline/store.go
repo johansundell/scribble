@@ -78,6 +78,13 @@ type Store struct {
 	// note created offline is recorded as an edit from revision 0.
 	acked   map[int64]map[int64]int64
 	version int64
+	// shared is the notes with a share link, by server ID (#282). A link
+	// may have expired since the server listed it: see ShareMarks.
+	shared map[int64]notes.ShareMarks
+	// sharedAt is the version at which a note's marks were changed here,
+	// so a sync already under way keeps them over its older answer. An
+	// entry goes once a sync that started after it has been answered.
+	sharedAt map[int64]int64
 	// moved is non-nil from a reset until TakeReset: it maps note IDs from
 	// before the reset to the local IDs of the new notes their edits
 	// became. Until then the GUI only knows IDs from before the reset, so
@@ -87,12 +94,13 @@ type Store struct {
 
 // state is the file format.
 type state struct {
-	LatestSeq  int64           `json:"latest_seq"`
-	DatabaseID string          `json:"database_id,omitempty"`
-	LocalID    int64           `json:"local_id"`
-	Notes      []notes.Note    `json:"notes"`
-	Edits      []Edit          `json:"edits"`
-	Sent       map[int64]int64 `json:"sent,omitempty"`
+	LatestSeq  int64              `json:"latest_seq"`
+	DatabaseID string             `json:"database_id,omitempty"`
+	LocalID    int64              `json:"local_id"`
+	Notes      []notes.Note       `json:"notes"`
+	Edits      []Edit             `json:"edits"`
+	Sent       map[int64]int64    `json:"sent,omitempty"`
+	Shared     []notes.ShareMarks `json:"shared,omitempty"`
 }
 
 // Open loads the copy saved at path, or starts an empty one if there is no
@@ -100,7 +108,8 @@ type state struct {
 // If path is non-empty, Open acquires an exclusive lock on path + ".lock".
 // When another process holds the lock, Open returns an error wrapping ErrLocked.
 func Open(path string) (*Store, error) {
-	s := &Store{path: path, notes: map[int64]notes.Note{}, sent: map[int64]int64{}, acked: map[int64]map[int64]int64{}}
+	s := &Store{path: path, notes: map[int64]notes.Note{}, sent: map[int64]int64{}, acked: map[int64]map[int64]int64{},
+		shared: map[int64]notes.ShareMarks{}, sharedAt: map[int64]int64{}}
 	if path == "" {
 		return s, nil
 	}
@@ -132,6 +141,9 @@ func Open(path string) (*Store, error) {
 	}
 	for _, n := range st.Notes {
 		s.notes[n.ID] = n
+	}
+	for _, m := range st.Shared {
+		s.shared[m.ID] = m
 	}
 	return s, nil
 }
@@ -184,6 +196,10 @@ func (s *Store) save() error {
 		st.Notes = append(st.Notes, n)
 	}
 	slices.SortFunc(st.Notes, func(a, b notes.Note) int { return cmp.Compare(a.ID, b.ID) })
+	for _, m := range s.shared {
+		st.Shared = append(st.Shared, m)
+	}
+	slices.SortFunc(st.Shared, func(a, b notes.ShareMarks) int { return cmp.Compare(a.ID, b.ID) })
 	b, err := json.Marshal(st)
 	if err != nil {
 		return err
@@ -353,10 +369,60 @@ func (s *Store) Remove(id int64) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	delete(s.notes, id)
+	s.setShareMarks(notes.ShareMarks{ID: id})
 	if i := s.editIndex(id); i >= 0 {
 		s.edits = slices.Delete(s.edits, i, i+1)
 	}
 	return s.save()
+}
+
+// ShareMarks returns which of note id's share links work now (#282), as of
+// the last sync or SetShareMarks. A link that has expired since is left out.
+func (s *Store) ShareMarks(id int64) notes.ShareMarks {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.shared[id].Working(time.Now())
+}
+
+// SetShareMarks records note m.ID's share links as the server just made or
+// revoked them. It lets the GUI show the change at once; a sync already
+// under way does not undo it.
+func (s *Store) SetShareMarks(m notes.ShareMarks) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.setShareMarks(m)
+	return s.save()
+}
+
+// setShareMarks is SetShareMarks for callers that hold s.mu, and save.
+func (s *Store) setShareMarks(m notes.ShareMarks) {
+	s.version++
+	s.sharedAt[m.ID] = s.version
+	if m.View || m.Edit {
+		s.shared[m.ID] = m
+	} else {
+		delete(s.shared, m.ID)
+	}
+}
+
+// replaceShareMarks takes list, the server's answer to a sync that started
+// at version start, as the new marks, except for notes whose marks changed
+// here since. Callers hold s.mu, and save.
+func (s *Store) replaceShareMarks(list []notes.ShareMarks, start int64) {
+	old := s.shared
+	s.shared = make(map[int64]notes.ShareMarks, len(list))
+	for _, m := range list {
+		s.shared[m.ID] = m
+	}
+	for id, at := range s.sharedAt {
+		if at <= start {
+			delete(s.sharedAt, id)
+		} else if m, ok := old[id]; ok {
+			s.shared[id] = m
+		} else {
+			delete(s.shared, id)
+		}
+	}
 }
 
 // Pending returns the queued edit of note id.
@@ -489,7 +555,7 @@ func (s *Store) Backlinks(id int64) []notes.Note {
 }
 
 // Sync sends the queued edits to the server, then fetches what changed
-// there since the last sync. An edit the server refuses is kept with its
+// there since the last sync, and which notes are shared. An edit the server refuses is kept with its
 // Err set and listed in the Report; an unreachable server stops the sync
 // with an error and leaves the queue as it was. When the server's database
 // was replaced, the copy is replaced too and unsent edits become new notes
@@ -595,7 +661,10 @@ func (s *Store) push(ctx context.Context, c *client.Client, r *Report, queue []E
 }
 
 func (s *Store) pull(ctx context.Context, c *client.Client, r *Report) error {
-	cs, err := c.Changes(ctx, s.LatestSeq())
+	s.mu.Lock()
+	seq, start := s.seq, s.version
+	s.mu.Unlock()
+	cs, err := c.Changes(ctx, seq)
 	if err != nil {
 		return err
 	}
@@ -617,9 +686,11 @@ func (s *Store) pull(ctx context.Context, c *client.Client, r *Report) error {
 	if cs.DatabaseID != "" {
 		s.dbID = cs.DatabaseID // a copy from before database IDs adopts it
 	}
+	s.replaceShareMarks(cs.Shared, start)
 	for _, n := range cs.Notes {
 		if n.Deleted {
 			delete(s.notes, n.ID)
+			delete(s.shared, n.ID)
 		} else if old, ok := s.notes[n.ID]; !ok || old.Seq <= n.Seq {
 			s.notes[n.ID] = n
 		}
@@ -653,5 +724,6 @@ func (s *Store) reset(r *Report) {
 	}
 	s.seq = 0
 	s.notes, s.sent, s.acked = map[int64]notes.Note{}, map[int64]int64{}, map[int64]map[int64]int64{}
+	s.shared, s.sharedAt = map[int64]notes.ShareMarks{}, map[int64]int64{}
 	r.Reset = true
 }

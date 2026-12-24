@@ -19,12 +19,20 @@ import (
 // each of the open note's two links, the public, read-only view link and
 // the edit link. Each tab makes its link with an expiry, shows it as text
 // and a QR code, and revokes it. It works the same as the web app's share
-// pane, through the same server.
+// pane, through the same server. The note list marks a note whose links
+// work viewMark and editMark (#282), as the web app's list does.
 
 const shareExplanation = "Anyone with this public link can read the note without credentials."
 
 // shareEditWarning is the edit tab's warning, worded as the web app's.
 const shareEditWarning = "Anyone with the edit link can change the note, without logging in. They can't rename or delete it, and they only see the versions made since the link was."
+
+// viewMark and editMark come before the title, and any pinMark, of a note
+// with a working view or edit link in the list.
+const (
+	viewMark = "🔗 "
+	editMark = "✏️ "
+)
 
 // shareAPILevel is the server API level that added share links.
 const shareAPILevel = 4
@@ -225,7 +233,7 @@ func (s *shareDialog) create(tab *shareTab) {
 		s.show(s.sh, tab, s.failed(err))
 		return
 	}
-	s.show(sh, nil, "")
+	s.changed(sh)
 }
 
 // revoke clears tab's link, so it stops working.
@@ -238,7 +246,19 @@ func (s *shareDialog) revoke(tab *shareTab) {
 	}
 	sh := s.sh
 	tab.link.clear(&sh)
+	s.changed(sh)
+}
+
+// changed shows links sh, just made or revoked, in the dialog and as the
+// note's marks in the list.
+func (s *shareDialog) changed(sh notes.Share) {
 	s.show(sh, nil, "")
+	s.ui.report(s.ui.store.SetShareMarks(notes.ShareMarks{
+		ID:   s.id,
+		View: sh.URL != "", ViewExpiresAt: sh.ExpiresAt,
+		Edit: sh.EditURL != "", EditExpiresAt: sh.EditExpiresAt,
+	}))
+	s.ui.List.Refresh()
 }
 
 // failed says why a share request failed, for the dialog, after noting

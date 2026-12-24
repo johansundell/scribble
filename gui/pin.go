@@ -67,8 +67,8 @@ func (ui *UI) togglePin(id int64) {
 	ui.updateButtons()
 }
 
-// noteRow is a row of the note list: the note's title, and a context menu
-// to pin or unpin it.
+// noteRow is a row of the note list: the note's title after its share and
+// pin marks, and a context menu to pin or unpin it.
 //
 // Fyne gives a click to the innermost widget that takes clicks of either
 // button, so the list's own row never sees a left click on a noteRow:
@@ -94,6 +94,13 @@ func (r *noteRow) show(index widget.ListItemID, n notes.Note) {
 	text := n.Title
 	if n.Pinned {
 		text = pinMark + text
+	}
+	shared := r.ui.store.ShareMarks(n.ID)
+	if shared.Edit {
+		text = editMark + text
+	}
+	if shared.View {
+		text = viewMark + text
 	}
 	r.label.SetText(text)
 }

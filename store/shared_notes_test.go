@@ -4,10 +4,13 @@ import (
 	"context"
 	"testing"
 	"time"
+
+	"github.com/johansundell/scribble/notes"
 )
 
 // SharedNotes (#208) is which live notes have a working view or edit link,
-// for the web list's badges.
+// and when each expires, for the marks in the web app's and the desktop app's
+// lists.
 func TestSharedNotes(t *testing.T) {
 	ctx := context.Background()
 	s := newNoteStore(t)
@@ -30,6 +33,7 @@ func TestSharedNotes(t *testing.T) {
 	}
 	must(s.ShareNote(ctx, view, &later))
 	must(s.ShareNoteEdit(ctx, edit, nil))
+	must(s.ShareNoteEdit(ctx, view, &past)) // an expired link beside a working one
 	must(s.ShareNote(ctx, both, nil))
 	must(s.ShareNoteEdit(ctx, both, nil))
 	must(s.ShareNote(ctx, expired, &past))
@@ -51,11 +55,15 @@ func TestSharedNotes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := map[int64]ShareFlags{
-		view: {View: true},
-		edit: {Edit: true},
-		both: {View: true, Edit: true},
+	want := map[int64]notes.ShareMarks{
+		view: {ID: view, View: true},
+		edit: {ID: edit, Edit: true},
+		both: {ID: both, View: true, Edit: true},
 	}
+	if exp := got[view].ViewExpiresAt; exp == nil || exp.Sub(later).Abs() > time.Second {
+		t.Errorf("view link expires %v, want %v", exp, later)
+	}
+	got[view] = notes.ShareMarks{ID: got[view].ID, View: got[view].View, Edit: got[view].Edit, EditExpiresAt: got[view].EditExpiresAt}
 	if len(got) != len(want) {
 		t.Errorf("SharedNotes = %+v, want %+v (private %d, expired %d, revoked %d, deleted %d left out)",
 			got, want, private, expired, revoked, deleted)

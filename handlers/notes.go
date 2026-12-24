@@ -30,11 +30,14 @@ type renameRequest struct {
 // changesResponse is the GET /changes body. LatestSeq is the cursor to pass
 // as ?since= next time. DatabaseID names the database the notes and the
 // cursor belong to: when it changes, the client's copy is of a database
-// that was replaced (#167, ADR 2).
+// that was replaced (#167, ADR 2). Shared is every note with a working share
+// link, whatever since is: sharing doesn't change seq, and an expiry changes
+// no row (#282).
 type changesResponse struct {
-	Notes      []notes.Note `json:"notes"`
-	LatestSeq  int64        `json:"latest_seq"`
-	DatabaseID string       `json:"database_id,omitempty"`
+	Notes      []notes.Note       `json:"notes"`
+	LatestSeq  int64              `json:"latest_seq"`
+	DatabaseID string             `json:"database_id,omitempty"`
+	Shared     []notes.ShareMarks `json:"shared"`
 }
 
 // noteError maps store errors onto HTTP statuses.
@@ -270,7 +273,7 @@ func (h *Handler) AutoLinkNote(c *gin.Context) error {
 }
 
 // NoteChanges handles GET /changes?since=N for sync: every note (deleted
-// ones flagged) that changed after sequence N.
+// ones flagged) that changed after sequence N, and which notes are shared.
 func (h *Handler) NoteChanges(c *gin.Context) error {
 	ns := h.store
 	since, err := queryInt(c, "since", 0, 0, math.MaxInt)
@@ -281,8 +284,12 @@ func (h *Handler) NoteChanges(c *gin.Context) error {
 	if err != nil {
 		return noteError(err)
 	}
+	shared, err := h.sharedNotes(c.Request.Context())
+	if err != nil {
+		return noteError(err)
+	}
 	dbID, _ := ns.DatabaseID()
-	resp := changesResponse{Notes: list, LatestSeq: int64(since), DatabaseID: dbID}
+	resp := changesResponse{Notes: list, LatestSeq: int64(since), DatabaseID: dbID, Shared: shared}
 	for _, n := range list {
 		resp.LatestSeq = max(resp.LatestSeq, n.Seq)
 	}
