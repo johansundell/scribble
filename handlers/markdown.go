@@ -27,14 +27,18 @@ var webMarkdown = goldmark.New(
 	goldmark.WithExtensions(extension.GFM, highlighting.NewHighlighting(
 		highlighting.WithFormatOptions(chromahtml.WithClasses(true)),
 	)),
-	goldmark.WithRendererOptions(renderer.WithNodeRenderers(util.Prioritized(escapedHTML{}, 100))),
+	goldmark.WithRendererOptions(renderer.WithNodeRenderers(
+		util.Prioritized(escapedHTML{}, 100),
+		util.Prioritized(imageLinks{}, 100),
+	)),
 )
 
 // renderNote renders body as HTML. [[links]] point at /title/<title>,
 // with class "missing" when exists says there is no such note, and #project
 // tags at that project's list. Links to anything but http(s) and mailto are
 // dropped, keeping their text, and so are images from anywhere but http(s)
-// and the server's own /images/ (#201).
+// and the server's own /images/ (#201). An image that isn't in a link opens
+// itself in a new tab (#274).
 func renderNote(body string, exists func(title string) bool) (template.HTML, error) {
 	return renderMarkdown(body, exists, func(path string) string { return path })
 }
@@ -52,6 +56,7 @@ func renderMarkdown(body string, exists func(title string) bool, to func(path st
 	source := []byte(notes.LinkifyProjectsForView(notes.LinkifyForView(body)))
 	doc := webMarkdown.Parser().Parse(text.NewReader(source))
 	fixLinks(doc, source, exists, to)
+	linkImages(doc, source)
 	var buf bytes.Buffer
 	if err := webMarkdown.Renderer().Render(&buf, source, doc); err != nil {
 		return "", err
@@ -126,6 +131,86 @@ func allowedURL(raw string, schemes ...string) bool {
 		}
 	}
 	return false
+}
+
+// linkImages wraps every image that isn't already in a link in an imageLink.
+// It runs after fixLinks, so an image whose unsafe link was dropped gets one.
+func linkImages(doc ast.Node, source []byte) {
+	var found []*ast.Image
+	_ = ast.Walk(doc, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
+		if !entering {
+			return ast.WalkContinue, nil
+		}
+		switch n := n.(type) {
+		case *ast.Link:
+			return ast.WalkSkipChildren, nil
+		case *ast.Image:
+			found = append(found, n)
+			// What is inside is only its alt text.
+			return ast.WalkSkipChildren, nil
+		}
+		return ast.WalkContinue, nil
+	})
+	for _, img := range found {
+		link := &imageLink{dest: img.Destination, noAlt: !hasText(img, source)}
+		img.Parent().ReplaceChild(img.Parent(), img, link)
+		link.AppendChild(link, img)
+	}
+}
+
+// hasText reports whether n holds any text but spaces.
+func hasText(n ast.Node, source []byte) bool {
+	for c := n.FirstChild(); c != nil; c = c.NextSibling() {
+		var text []byte
+		switch c := c.(type) {
+		case *ast.Text:
+			text = c.Segment.Value(source)
+		case *ast.String:
+			text = c.Value
+		}
+		if len(bytes.TrimSpace(text)) > 0 || hasText(c, source) {
+			return true
+		}
+	}
+	return false
+}
+
+// imageLink is the link around an image that opens it in a new tab. It is
+// its own node because goldmark leaves aria-label out of an ast.Link.
+type imageLink struct {
+	ast.BaseInline
+	dest  []byte
+	noAlt bool // the image has no alt text to name the link
+}
+
+var kindImageLink = ast.NewNodeKind("ImageLink")
+
+func (*imageLink) Kind() ast.NodeKind { return kindImageLink }
+
+func (n *imageLink) Dump(source []byte, level int) { ast.DumpHelper(n, source, level, nil, nil) }
+
+// imageLinks renders imageLink nodes.
+type imageLinks struct{}
+
+func (imageLinks) RegisterFuncs(reg renderer.NodeRendererFuncRegisterer) {
+	reg.Register(kindImageLink, renderImageLink)
+}
+
+func renderImageLink(w util.BufWriter, _ []byte, node ast.Node, entering bool) (ast.WalkStatus, error) {
+	if !entering {
+		_, _ = w.WriteString("</a>")
+		return ast.WalkContinue, nil
+	}
+	n := node.(*imageLink)
+	_, _ = w.WriteString(`<a href="`)
+	// Escaped as goldmark escapes the image's src.
+	_, _ = w.Write(util.EscapeHTML(util.URLEscape(n.dest, true)))
+	_, _ = w.WriteString(`" target="_blank" rel="noopener"`)
+	if n.noAlt {
+		_, _ = w.WriteString(` aria-label="Open image"`)
+	}
+	_ = w.WriteByte('>')
+	return ast.WalkContinue, nil
 }
 
 // escapedHTML renders raw HTML in a note as the text it is, so a note can

@@ -239,6 +239,47 @@ func TestWebImages_Render(t *testing.T) {
 	wantBody(t, e.do(get("/s/"+tok)), http.StatusOK, want...)
 }
 
+// Clicking an image opens it by itself in a new tab (#274).
+func TestWebImages_OpenInNewTab(t *testing.T) {
+	e := newWebEnv(t)
+	c := e.login(t)
+	ours := "/images/" + strings.Repeat("ab", 32) + ".png"
+	const web = "https://example.org/x.png"
+	const newTab = `" target="_blank" rel="noopener"`
+
+	for _, tc := range []struct{ name, md, want string }{
+		{"uploaded", "![ours](" + ours + ")",
+			`<p><a href="` + ours + newTab + `><img src="` + ours + `" alt="ours"></a></p>`},
+		{"external", "![web](https://example.org/x.png?a=1&b=2)",
+			`<p><a href="https://example.org/x.png?a=1&amp;b=2` + newTab + `><img src="https://example.org/x.png?a=1&amp;b=2" alt="web"></a></p>`},
+		{"already linked", "[![pic](" + ours + ")](https://example.com/)",
+			`<p><a href="https://example.com/"><img src="` + ours + `" alt="pic"></a></p>`},
+		{"linked, not directly", "[see **![pic](" + ours + ")**](https://example.com/)",
+			`<p><a href="https://example.com/">see <strong><img src="` + ours + `" alt="pic"></strong></a></p>`},
+		{"unsafe link", "[![pic](" + ours + ")](javascript:alert(1))",
+			`<p><a href="` + ours + newTab + `><img src="` + ours + `" alt="pic"></a></p>`},
+		{"no alt", "![](" + web + ")",
+			`<p><a href="` + web + newTab + ` aria-label="Open image"><img src="` + web + `" alt=""></a></p>`},
+		{"alt in bold", "![**pic**](" + web + ")",
+			`<p><a href="` + web + newTab + `><img src="` + web + `" alt="pic"></a></p>`},
+		{"image in an alt", "![a ![b](" + ours + ")](" + web + ")",
+			`<p><a href="` + web + newTab + `><img src="` + web + `" alt="a b"></a></p>`},
+		{"image in a refused image's alt", "![a ![b](" + ours + ")](/healthz)",
+			`<p>a <a href="` + ours + newTab + `><img src="` + ours + `" alt="b"></a></p>`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			n := e.note(t, "# "+tc.name+"\n\n"+tc.md)
+			wantBody(t, e.do(get(notePath(n), c)), http.StatusOK, tc.want)
+
+			tok, err := e.store.ShareNote(context.Background(), n.ID, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			wantBody(t, e.do(get("/s/"+tok)), http.StatusOK, tc.want)
+		})
+	}
+}
+
 func TestWebImages_Editor(t *testing.T) {
 	e := newWebEnv(t)
 	c := e.login(t)

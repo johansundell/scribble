@@ -730,6 +730,11 @@ body.web:has(.app-main) {
 	height: auto;
 }
 
+/* An image that opens itself in a new tab (#274). */
+.note-body a[target="_blank"] > img {
+	cursor: zoom-in;
+}
+
 .note-body ul:has(> li > input[type="checkbox"]) {
 	padding-left: 0.5rem;
 }
