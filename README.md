@@ -492,7 +492,7 @@ limit stays. Never set it on a server with notes of your own.
   changes. If the note changed elsewhere, nothing is restored and the list
   is loaded again. (#277) Above an open note it shows the revision and when
   it was updated ("Revision 7 · Updated Dec 24, 14:30"), and says so when
-  changes are waiting to be sent. That comes from the local copy, so it
+  changes are waiting to be sent. That comes from the offline copy, so it
   works offline too, and leaves out the number of edits. (#283)
 - **Add to Home Screen:** in Safari on iPhone, Share → *Add to Home Screen*;
   in Chrome on Android, ⋮ → *Add to Home screen* (or *Install app*). The

@@ -92,7 +92,8 @@ type UI struct {
 	Media MediaClipboard
 
 	backlinkButtons *fyne.Container   // inside Backlinks
-	viewScroll      *container.Scroll // scrolls Revision and Viewer
+	viewScroll      *container.Scroll // scrolls page
+	page            *fyne.Container   // Revision and Viewer, see notePage
 
 	menu                                                    *fyne.MainMenu
 	saveItem, renameItem, deleteItem, toggleItem, shareItem *fyne.MenuItem // greyed out like their toolbar buttons
@@ -155,7 +156,8 @@ func New(w fyne.Window, c *client.Client, store *offline.Store) *UI {
 	ui.Search.OnChanged = func(string) { ui.refresh() }
 	ui.Viewer = newViewer(ui)
 	ui.Revision = newRevisionLine()
-	ui.viewScroll = container.NewVScroll(container.NewBorder(ui.Revision, nil, nil, nil, ui.Viewer))
+	ui.page = container.New(notePage{ui.Revision, ui.Viewer}, ui.Revision, ui.Viewer)
+	ui.viewScroll = container.NewVScroll(ui.page)
 	ui.Editor = newTextField(ui)
 	ui.Editor.MultiLine = true
 	ui.Editor.Wrapping = fyne.TextWrapWord

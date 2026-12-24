@@ -3,6 +3,7 @@ package gui_test
 import (
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -196,7 +197,8 @@ func TestNoRevisionLineOverTextOlderThanTheLocalCopy(t *testing.T) {
 func TestRevisionLineIsAboveTheNote(t *testing.T) {
 	ui, w := openNote(t, "# Plan\n\nuse it")
 	shown := func() bool {
-		return slices.Contains(shownObjects(w.Canvas().Content()), fyne.CanvasObject(ui.Revision))
+		// Not shownObjects, which would lay out what the app forgot to.
+		return slices.Contains(objectsIn(w.Canvas().Content()), fyne.CanvasObject(ui.Revision))
 	}
 	if !shown() {
 		t.Fatal("the line is not in the window")
@@ -216,6 +218,33 @@ func TestRevisionLineIsAboveTheNote(t *testing.T) {
 	}
 	if y := ui.Viewer.Position().Y; y != 0 {
 		t.Errorf("the note starts at %v without a line, want 0", y)
+	}
+}
+
+// Editing a long note and going back to view mode leaves it scrolled where
+// it was.
+func TestEditingKeepsTheNoteScrolled(t *testing.T) {
+	ui, w := openNote(t, "# Plan\n"+strings.Repeat("\nfiller line\n", 60))
+	page := noteScroll(t, w, ui)
+	page.ScrollToBottom()
+	at := page.Offset.Y
+	if at == 0 {
+		t.Fatal("the note is too short to scroll")
+	}
+
+	test.Tap(ui.EditToggle)
+	page.Refresh() // as the real window does once its content changed size
+	test.Tap(ui.EditToggle)
+	if page.Offset.Y != at {
+		t.Errorf("scrolled to %v after Edit and View, want %v", page.Offset.Y, at)
+	}
+
+	test.Tap(ui.EditToggle)
+	page.Refresh()
+	ui.Editor.SetText(ui.Editor.Text + "more\n")
+	test.Tap(ui.Save)
+	if page.Offset.Y != at {
+		t.Errorf("scrolled to %v after Edit and Save, want %v", page.Offset.Y, at)
 	}
 }
 
