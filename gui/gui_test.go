@@ -925,6 +925,35 @@ func TestWikiLinksShowTitlesLiterally(t *testing.T) {
 	}
 }
 
+func TestBareAddressesAreLinks(t *testing.T) {
+	c := newServer(t)
+	body := "# Plans\nsee https://x.com/a_b_c?a=1&copy=2 or <me@example.com>\n\n- [ ] read https://example.com/a_b"
+	create(t, c, body)
+
+	ui, _ := open(t, c)
+	ui.List.Select(0)
+	for text, target := range map[string]string{
+		"https://x.com/a_b_c?a=1&copy=2": "https://x.com/a_b_c?a=1&copy=2",
+		"me@example.com":                 "mailto:me@example.com",
+	} {
+		l := link(ui, text)
+		if l == nil {
+			t.Errorf("no link %q, segments %#v", text, ui.Viewer.Segments)
+			continue
+		}
+		// Without OnTapped, Fyne opens the URL with the system's app.
+		if l.OnTapped != nil || l.URL.String() != target {
+			t.Errorf("link %q opens %v, want %q", text, l.URL, target)
+		}
+	}
+	if checkBox(ui.Viewer.Segments, "read https://example.com/a_b") == nil {
+		t.Errorf("no task item with the address, segments %#v", ui.Viewer.Segments)
+	}
+	if ui.Editor.Text != body {
+		t.Errorf("the note's text became %q", ui.Editor.Text)
+	}
+}
+
 func TestTappingWikiLinkToMissingNoteCreatesIt(t *testing.T) {
 	c := newServer(t)
 	create(t, c, "# Plans\nsee [[Packing List]]")

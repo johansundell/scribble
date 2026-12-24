@@ -17,6 +17,7 @@ import (
 	"github.com/yuin/goldmark/extension"
 	east "github.com/yuin/goldmark/extension/ast"
 	"github.com/yuin/goldmark/text"
+	"github.com/yuin/goldmark/util"
 )
 
 // Note is a single Markdown note. The title is not stored separately by
@@ -508,6 +509,61 @@ func LinkTitle(u *url.URL) (string, bool) {
 		return "", false
 	}
 	return u.Path[1:], true
+}
+
+// webParser finds bare addresses as the web app does: goldmark's GFM is the
+// markdown parser above plus Linkify.
+var webParser = goldmark.New(goldmark.WithExtensions(extension.GFM)).Parser()
+
+// LinkifyAddressesForView rewrites bare web and email addresses, and email
+// addresses in <>, into Markdown links, since Fyne's parser doesn't link the
+// first and gives the second no mailto:. It links what the web app links, to
+// the same targets, so not ftp:// (#284). Addresses in task items stay as
+// they are: Fyne can't show a link there. Run it after LinkifyForView, or a
+// [[link]] to a title with an address in it would break. Used by GUI clients.
+func LinkifyAddressesForView(body string) string {
+	source := []byte(body)
+	var b strings.Builder
+	last := 0
+	_ = ast.Walk(webParser.Parse(text.NewReader(source)), func(n ast.Node, entering bool) (ast.WalkStatus, error) {
+		if !entering {
+			return ast.WalkContinue, nil
+		}
+		switch n := n.(type) {
+		case *ast.Link, *ast.Image:
+			return ast.WalkSkipChildren, nil
+		case *ast.TextBlock:
+			if _, isTask := n.FirstChild().(*east.TaskCheckBox); isTask {
+				return ast.WalkSkipChildren, nil
+			}
+		case *ast.AutoLink:
+			address := string(n.Label(source))
+			// The node may start at the character before the address.
+			start := n.Pos() + strings.Index(body[n.Pos():], address)
+			end := start + len(address)
+			target := string(util.URLEscape(n.URL(source), false))
+			inAngles := start > 0 && body[start-1] == '<'
+			if n.AutoLinkType == ast.AutoLinkEmail {
+				target = "mailto:" + target
+				if inAngles {
+					start, end = start-1, end+1
+				}
+			} else if u, err := url.Parse(string(n.URL(source))); inAngles || err != nil || u.Scheme != "http" && u.Scheme != "https" {
+				return ast.WalkContinue, nil
+			}
+			before := body[last:start]
+			if strings.HasSuffix(before, "!") && !strings.HasSuffix(before, `\!`) {
+				// "![" would start an image.
+				before = before[:len(before)-1] + "&#33;"
+			}
+			b.WriteString(before)
+			b.WriteString("[" + taskTextEscaper.Replace(address) + "](<" + target + ">)")
+			last = end
+		}
+		return ast.WalkContinue, nil
+	})
+	b.WriteString(body[last:])
+	return b.String()
 }
 
 // taskTextEscaper writes characters Markdown would parse as inline syntax
