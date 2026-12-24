@@ -10,10 +10,10 @@ create and update notes over an HTTP API.
   Runs as a system service or in Docker.
 - **CLI** (`cmd/sn`): `sn new / show / edit / append / ls / search / ...`
 - **Desktop GUI** (`cmd/scribble-gui`): Fyne app to browse, search, view
-  (rendered Markdown), edit, create, rename, delete and share notes. `[[links]]` and
-  bare web and email addresses are clickable, and each note shows the notes that link to it. It keeps a copy
-  of the notes on disk, so it starts instantly and keeps working while the
-  server is unreachable.
+  (rendered Markdown), edit, create, rename, delete and share notes.
+  `[[links]]` and bare web and email addresses are clickable, and each note
+  shows the notes that link to it. It keeps a copy of the notes on disk, so it
+  starts instantly and keeps working while the server is unreachable.
 - **Client library** (`client/`): Go API client shared by the CLI and the GUI.
 
 ## Try the demo

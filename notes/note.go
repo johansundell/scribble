@@ -518,8 +518,9 @@ var webParser = goldmark.New(goldmark.WithExtensions(extension.GFM)).Parser()
 // LinkifyAddressesForView rewrites bare web and email addresses, and email
 // addresses in <>, into Markdown links, since Fyne's parser doesn't link the
 // first and gives the second no mailto:. It links what the web app links, to
-// the same targets, so not ftp:// (#284). Addresses in task items stay as
-// they are: Fyne can't show a link there. Run it after LinkifyForView, or a
+// the same targets, so not ftp:// (#284). <https://…> stays, as Fyne links it,
+// and so do addresses in task items Fyne draws with a checkbox, where it
+// can't show a link. Run it after LinkifyForView, or a
 // [[link]] to a title with an address in it would break. Used by GUI clients.
 func LinkifyAddressesForView(body string) string {
 	source := []byte(body)
@@ -552,11 +553,12 @@ func LinkifyAddressesForView(body string) string {
 				return ast.WalkContinue, nil
 			}
 			before := body[last:start]
-			if strings.HasSuffix(before, "!") && !strings.HasSuffix(before, `\!`) {
-				// "![" would start an image.
-				before = before[:len(before)-1] + "&#33;"
+			if rest, ok := strings.CutSuffix(before, "!"); ok && (len(rest)-len(strings.TrimRight(rest, `\`)))%2 == 0 {
+				// "![" would start an image, unless the "!" is escaped.
+				before = rest + "&#33;"
 			}
 			b.WriteString(before)
+			// Not linkTextEscaper: an address can hold brackets.
 			b.WriteString("[" + taskTextEscaper.Replace(address) + "](<" + target + ">)")
 			last = end
 		}

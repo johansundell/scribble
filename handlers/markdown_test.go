@@ -82,7 +82,7 @@ func TestDesktopLinksTheAddressesTheWebAppDoes(t *testing.T) {
 		"www":             {"see www.example.com!", []address{www}},
 		"email":           {"mail me@example.com.", []address{mail}},
 		"email in <>":     {"mail <me@example.com>", []address{mail}},
-		"email after !":   {"Hi!<me@example.com> \\!<me@example.com>", []address{mail, mail}},
+		"email after !":   {"Hi!<me@example.com> \\!<me@example.com> \\\\!<me@example.com>", []address{mail, mail, mail}},
 		"address in <>":   {"see <https://example.com>", []address{site}},
 		"several":         {"https://example.com, me@example.com\nwww.example.com", []address{site, mail, www}},
 		"twice":           {"<https://example.com> https://example.com https://example.com", []address{site, site, site}},
