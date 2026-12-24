@@ -46,7 +46,7 @@ func plug(c *client.Client) *cable {
 // like scribble-gui starting up.
 func openCached(t *testing.T, c *client.Client, path string) (*gui.UI, fyne.Window) {
 	t.Helper()
-	test.NewTempApp(t)
+	gui.NewAppearance(gui.ThemeDark, "").Apply(test.NewTempApp(t))
 	w := test.NewWindow(nil)
 	cache, err := offline.Open(path)
 	if err != nil {

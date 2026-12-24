@@ -15,7 +15,7 @@ import (
 var icons embed.FS
 
 // octicon is the Octicon named name, drawn in the theme's text colour so
-// it follows FYNE_THEME light and dark.
+// it follows the theme and style.
 func octicon(name string) fyne.Resource {
 	b, err := icons.ReadFile("icons/" + name + ".svg")
 	if err != nil {

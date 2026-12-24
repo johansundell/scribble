@@ -18,8 +18,9 @@ type Settings struct {
 }
 
 // Overridden marks the settings scribble-gui's environment set when it
-// started. Those win over the .env file Settings saves to (#137).
-type Overridden struct{ URL, Token bool }
+// started. Those win over the .env file that the Settings (#137) and
+// Appearance (#280) dialogs save to.
+type Overridden struct{ URL, Token, Theme, Style bool }
 
 // ShowSettings opens the Settings dialog over w, with the address filled
 // in from current. Each field overridden marks notes that the environment

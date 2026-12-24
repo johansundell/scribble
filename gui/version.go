@@ -40,9 +40,7 @@ func (ui *UI) newVersionWidgets() {
 // version to send. The notes stay readable from the local copy.
 func (ui *UI) setOutdated() {
 	ui.outdated.Store(true)
-	ui.ConnDot.FillColor = theme.WarningColor()
-	ui.ConnDot.Refresh()
-	ui.ConnLabel.SetText("Update needed")
+	ui.ConnStatus.show(theme.ColorNameWarning, "Update needed")
 	ui.Upgrade.Show()
 	ui.updateButtons()
 }

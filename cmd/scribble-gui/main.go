@@ -5,14 +5,17 @@
 //	                      environment, it is used as it is and not renewed
 //	SCRIBBLE_HOTKEY       global new-note shortcut (default Ctrl+Alt+N; "none" to disable)
 //	SCRIBBLE_SHOW_HOTKEY  global shortcut that only shows the window (default Ctrl+Alt+S; "none" to disable)
+//	SCRIBBLE_STYLE        the look's colours, font and corners, such as "rose" (default scribble)
+//	FYNE_THEME            "light" or "dark"; empty follows the system
 //
 // They can also be set in a .env file next to the executable. File >
 // Settings… logs in with a code from the authenticator app and saves
 // SCRIBBLE_URL and the login (SCRIBBLE_TOKEN, SCRIBBLE_REFRESH_TOKEN,
 // SCRIBBLE_TOKEN_EXPIRY and SCRIBBLE_REFRESH_EXPIRY) there, renewing the
-// tokens as they expire (#184);
-// variables already in the environment win. The file is read before Fyne starts, so
-// Fyne's own variables (such as FYNE_THEME=dark) work there too.
+// tokens as they expire (#184). View > Appearance… saves SCRIBBLE_STYLE and
+// FYNE_THEME there (#280). Variables already in the environment win. The
+// file is read before Fyne starts, so Fyne's own variables (such as
+// FYNE_SCALE=1.2) work there too.
 //
 // It keeps a copy of the notes on disk (see offline.DefaultPath), so it
 // starts instantly and works while the server is unreachable.
@@ -58,7 +61,7 @@ func pngIcon() fyne.Resource {
 
 func main() {
 	overridden := envOverrides() // before the .env file sets the rest
-	a, envErr := newApp(loadEnvNextToExecutable, app.New)
+	a, look, envErr := newApp(loadEnvNextToExecutable, app.New)
 	ver := Version
 	if (ver == "" || ver == "dev") && a.Metadata().Version != "" {
 		ver = "v" + a.Metadata().Version
@@ -94,7 +97,7 @@ func main() {
 		case tok.Access == "":
 			w.SetContent(setupScreen(w, "Not logged in. Choose Settings… and enter the server's address and a code from the authenticator app you set up for the web app.", current, overridden, save, retry))
 		default:
-			cleanup = append(cleanup, startUI(a, w, ver, current.URL, tok, overridden)...)
+			cleanup = append(cleanup, startUI(a, w, ver, current.URL, tok, look, overridden)...)
 		}
 	}
 	start(envErr)
@@ -106,10 +109,10 @@ func main() {
 }
 
 // startUI opens the local copy of the notes on the server at url and shows
-// them, syncing in the background with the login tok. File > Settings…
-// notes which fields the environment overrides. It returns what to undo
-// when the app quits.
-func startUI(a fyne.App, w fyne.Window, ver, url string, tok client.Tokens, overridden gui.Overridden) []func() {
+// them, syncing in the background with the login tok. look is the look the
+// app has. File > Settings… and View > Appearance… note what the environment
+// overrides. It returns what to undo when the app quits.
+func startUI(a fyne.App, w fyne.Window, ver, url string, tok client.Tokens, look gui.Appearance, overridden gui.Overridden) []func() {
 	cache, err := openCache(url)
 	if err != nil {
 		var locked *offline.LockedError
@@ -143,6 +146,14 @@ func startUI(a fyne.App, w fyne.Window, ver, url string, tok client.Tokens, over
 		return err
 	}
 	ui.Overridden = overridden
+	ui.Appearance = look
+	ui.SaveAppearance = func(ap gui.Appearance) error {
+		path, err := envPathNextToExecutable()
+		if err != nil {
+			return err
+		}
+		return saveAppearance(path, ap, overridden)
+	}
 	ui.Media = gui.SystemClipboard()
 	ui.StartSync(syncInterval)
 	if desk, ok := a.(desktop.App); ok {
@@ -175,14 +186,17 @@ func newClient(url, ver string, tok client.Tokens, envPath func() (string, error
 }
 
 // newApp loads the .env file, then creates the app, so variables Fyne reads
-// while starting up (such as FYNE_THEME) can be set there too. An error from
+// while starting up (such as FYNE_SCALE) can be set there too. An error from
 // readEnv is returned with the app, for the window to show. The app gets the
-// Scribble icon, which its windows show in the title bar and taskbar.
-func newApp(readEnv func() error, create func() fyne.App) (fyne.App, error) {
+// saved look, which is returned too, and the Scribble icon, which its windows
+// show in the title bar and taskbar.
+func newApp(readEnv func() error, create func() fyne.App) (fyne.App, gui.Appearance, error) {
 	err := readEnv()
+	look := takeAppearance()
 	a := create()
 	a.SetIcon(pngIcon())
-	return a, err
+	look.Apply(a)
+	return a, look, err
 }
 
 // newWindow creates the main window with the app icon set on it directly,

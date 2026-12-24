@@ -63,6 +63,13 @@ func newSharingServerAt(t *testing.T, apiLevel int) *client.Client {
 // and all they hold, such as the content of a tab that is not selected.
 func shownObjects(o fyne.CanvasObject) []fyne.CanvasObject {
 	test.LaidOutObjects(o) // lays it out
+	return objectsIn(o)
+}
+
+// objectsIn returns the visible objects in o as they are. shownObjects lays
+// them out by making new renderers, after which a code block no longer
+// redraws the one it has.
+func objectsIn(o fyne.CanvasObject) []fyne.CanvasObject {
 	var out []fyne.CanvasObject
 	var walk func(fyne.CanvasObject)
 	walk = func(o fyne.CanvasObject) {
@@ -1202,6 +1209,7 @@ func trayItem(t *testing.T, m *fyne.Menu, label string) *fyne.MenuItem {
 func openWithSpy(t *testing.T, c *client.Client) (*gui.UI, *spyWindow) {
 	t.Helper()
 	a := test.NewTempApp(t)
+	gui.NewAppearance(gui.ThemeDark, "").Apply(a) // the app always has a look
 	raw := test.NewWindow(nil)
 	t.Cleanup(func() {
 		if slices.Contains(a.Driver().AllWindows(), raw) {

@@ -193,6 +193,80 @@ func TestSetupScreenOffersSettings(t *testing.T) {
 	}
 }
 
+func TestTakeAppearance(t *testing.T) {
+	for _, tc := range []struct {
+		theme, style string
+		want         gui.Appearance
+	}{
+		{"", "", gui.Appearance{Style: "scribble"}},
+		{"light", "nordic", gui.Appearance{Theme: gui.ThemeLight, Style: "nordic"}},
+		{"purple", "nosuchstyle", gui.Appearance{Style: "scribble"}},
+	} {
+		t.Setenv(envTheme, tc.theme)
+		t.Setenv(envStyle, tc.style)
+		if got := takeAppearance(); got != tc.want {
+			t.Errorf("theme %q and style %q: %+v, want %+v", tc.theme, tc.style, got, tc.want)
+		}
+	}
+}
+
+// A saved look comes back on the next start, and the rest of the file stays.
+func TestSaveAppearance(t *testing.T) {
+	for _, k := range []string{envURL, envToken, envTheme, envStyle} {
+		t.Setenv(k, "")
+	}
+	path := filepath.Join(t.TempDir(), ".env")
+	if err := os.WriteFile(path, []byte("# mine\nSCRIBBLE_TOKEN=a\nFYNE_THEME=dark\nSCRIBBLE_REFRESH_TOKEN=r\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := saveAppearance(path, gui.Appearance{Theme: gui.ThemeLight, Style: "rose"}, gui.Overridden{}); err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]string{envToken: "a", envRefresh: "r", envTheme: "light", envStyle: "rose"}
+	if env := readEnvFile(t, path); !maps.Equal(env, want) {
+		t.Errorf(".env holds %v, want %v", env, want)
+	}
+
+	if err := saveAppearance(path, gui.Appearance{Style: "mint"}, gui.Overridden{}); err != nil {
+		t.Fatal(err)
+	}
+	for _, k := range []string{envTheme, envStyle, envToken, envRefresh} {
+		os.Unsetenv(k)
+	}
+	if err := loadEnv(filepath.Dir(path)); err != nil {
+		t.Fatal(err)
+	}
+	if got := takeAppearance(); got != (gui.Appearance{Style: "mint"}) {
+		t.Errorf("the next start has %+v, want the system's theme and mint", got)
+	}
+
+	// What the environment sets was not picked, so it is not saved.
+	if err := saveAppearance(path, gui.Appearance{Theme: gui.ThemeDark, Style: "ocean"}, gui.Overridden{Theme: true}); err != nil {
+		t.Fatal(err)
+	}
+	if env := readEnvFile(t, path); env[envTheme] != "" || env[envStyle] != "ocean" {
+		t.Errorf("with the theme overridden, .env holds %v", env)
+	}
+}
+
+func TestEnvOverridesSeesTheLook(t *testing.T) {
+	for _, k := range []string{envURL, envToken, envTheme, envStyle} {
+		t.Setenv(k, "")
+		os.Unsetenv(k)
+	}
+	if got := envOverrides(); got != (gui.Overridden{}) {
+		t.Errorf("with nothing set: %+v", got)
+	}
+	t.Setenv(envTheme, "dark")
+	if got := envOverrides(); got != (gui.Overridden{Theme: true}) {
+		t.Errorf("with FYNE_THEME set: %+v", got)
+	}
+	t.Setenv(envStyle, "rose")
+	if got := envOverrides(); got != (gui.Overridden{Theme: true, Style: true}) {
+		t.Errorf("with both set: %+v", got)
+	}
+}
+
 func TestEnvOverridesSeesVariablesSetInTheEnvironment(t *testing.T) {
 	t.Setenv("SCRIBBLE_URL", "https://notes.example")
 	t.Setenv("SCRIBBLE_TOKEN", "")

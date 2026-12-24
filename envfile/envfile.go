@@ -13,10 +13,15 @@ import (
 	"runtime"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/joho/godotenv"
 )
+
+// writing keeps two Writes of this process apart, such as scribble-gui's of
+// a renewed login and of a new style: each reads the file and replaces it.
+var writing sync.Mutex
 
 // Write sets the variables in set in the .env file at path, creating it
 // if missing, and deletes the lines setting a variable in remove. A variable already there is changed where it is; one that is
@@ -26,6 +31,8 @@ import (
 // holds the file from before the first such edit. The new file replaces the old in one step,
 // so a crash midway leaves one or the other, never half of each.
 func Write(path string, set map[string]string, remove ...string) error {
+	writing.Lock()
+	defer writing.Unlock()
 	// Through a symlink, so the rename replaces the file, not the link.
 	if real, err := filepath.EvalSymlinks(path); err == nil {
 		path = real

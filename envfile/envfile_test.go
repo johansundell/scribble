@@ -1,9 +1,11 @@
 package envfile_test
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/johansundell/scribble/envfile"
@@ -208,6 +210,24 @@ func TestWriteThroughASymlinkKeepsTheLink(t *testing.T) {
 	}
 	if env := readEnvFile(t, real); env["SCRIBBLE_TOKEN"] != "t" || env["FYNE_THEME"] != "dark" {
 		t.Errorf("the linked file holds %v", env)
+	}
+}
+
+// Writes at the same time, such as a renewed login and a new style, keep
+// each other's variables.
+func TestWritesAtTheSameTimeKeepEachOther(t *testing.T) {
+	path := filepath.Join(t.TempDir(), ".env")
+	var wg sync.WaitGroup
+	for i := range 20 {
+		wg.Go(func() {
+			if err := envfile.Write(path, map[string]string{fmt.Sprintf("KEY%d", i): "v"}); err != nil {
+				t.Error(err)
+			}
+		})
+	}
+	wg.Wait()
+	if env := readEnvFile(t, path); len(env) != 20 {
+		t.Errorf("%d of 20 variables are left: %v", len(env), env)
 	}
 }
 
