@@ -1147,7 +1147,10 @@ type spyWindow struct {
 	hidden    bool
 	minimized bool
 	closed    bool
+	drop      func(fyne.Position, []fyne.URI)
 }
+
+func (s *spyWindow) SetOnDropped(f func(fyne.Position, []fyne.URI)) { s.drop = f }
 
 func (s *spyWindow) Hide() {
 	s.hidden = true

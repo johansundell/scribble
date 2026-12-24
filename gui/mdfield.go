@@ -7,9 +7,10 @@ import (
 
 // The note editor's Markdown editing (#54), on TextField.
 
-// SetText replaces the text, which also clears the undo history.
+// SetText replaces the text, which also clears the undo history and drops a
+// paste still waiting for the clipboard.
 func (f *TextField) SetText(text string) {
-	f.undo, f.redo = nil, nil
+	f.undo, f.redo, f.pending = nil, nil, nil
 	f.Entry.SetText(text)
 }
 
@@ -28,11 +29,14 @@ func (f *TextField) FocusLost() {
 	f.Entry.FocusLost()
 }
 
-// TypedRune is called when a character is typed. Straight after a change
-// that took more than one undo step, Entry would merge the character into
-// that change's last step, and Ctrl+Z would then undo the character with
-// half the change. Pasted, it is a step of its own.
+// TypedRune is called when a character is typed. Straight after a Markdown
+// change, Entry would merge the character into that change's last step, and
+// Ctrl+Z would then undo the character with all or half of the change.
+// Pasted, it is a step of its own.
 func (f *TextField) TypedRune(r rune) {
+	if f.holdTyped(func() { f.TypedRune(r) }) {
+		return
+	}
 	if n := len(f.undo); f.markdown && n > 0 && f.undo[n-1].after == f.Text {
 		f.Entry.TypedShortcut(&fyne.ShortcutPaste{Clipboard: textClipboard(string(r))})
 		return
@@ -55,6 +59,15 @@ func isShift(e *fyne.KeyEvent) bool {
 // TypedKey is called when a key is typed. Enter at the end of a list item
 // continues the list; Shift+Enter is a plain newline.
 func (f *TextField) TypedKey(e *fyne.KeyEvent) {
+	shift := f.shift
+	if f.holdTyped(func() {
+		now := f.shift
+		f.shift = shift
+		f.TypedKey(e)
+		f.shift = now
+	}) {
+		return
+	}
 	if f.markdown && (e.Name == fyne.KeyReturn || e.Name == fyne.KeyEnter) && !f.shift && f.SelectedText() == "" {
 		if edit, ok := continueList(f.Text, f.CursorTextOffset()); ok {
 			f.applyEdit(edit)
@@ -67,6 +80,9 @@ func (f *TextField) TypedKey(e *fyne.KeyEvent) {
 // TypedShortcut is called for a keyboard shortcut, or an Edit menu item
 // passing one on.
 func (f *TextField) TypedShortcut(s fyne.Shortcut) {
+	if f.holdTyped(func() { f.TypedShortcut(s) }) {
+		return
+	}
 	if f.markdown {
 		switch s := s.(type) {
 		case *fyne.ShortcutUndo:
@@ -78,9 +94,15 @@ func (f *TextField) TypedShortcut(s fyne.Shortcut) {
 				return
 			}
 		case *fyne.ShortcutPaste:
-			if f.smartPaste(s.Clipboard) {
+			if s.Clipboard == nil {
 				return
 			}
+			if f.ui.Media != nil {
+				f.paste(s.Clipboard)
+			} else {
+				f.pasteText(s.Clipboard)
+			}
+			return
 		case *desktop.CustomShortcut:
 			if fm := formatKeys[s.KeyName]; fm != nil && s.Modifier == fyne.KeyModifierShortcutDefault {
 				f.format(fm)
@@ -101,9 +123,6 @@ func (f *TextField) format(fm formatting) {
 // spreadsheet as a table. It reports false, with the selection as it was,
 // for a paste Entry should make as usual.
 func (f *TextField) smartPaste(clip fyne.Clipboard) bool {
-	if clip == nil {
-		return false
-	}
 	content := clip.Content()
 	start, end := f.selection()
 	edit, ok := pasteURL(start, end, content)
@@ -182,9 +201,8 @@ func (f *TextField) setSelection(start, end int) {
 // applyEdit makes e's change with Entry's own editing, so that undo works.
 // Entry has no API to replace text, but a paste inserts its text as one
 // undo step, and erasing a selection is one more. So each op selects what it replaces, if anything,
-// and pastes its text. One that takes more than one step, such as wrapping
-// a selection, is kept in undo, and TypedShortcut undoes all its steps on
-// one Ctrl+Z while the text is still as the change left it.
+// and pastes its text. The change is kept in undo, and TypedShortcut undoes
+// all its steps on one Ctrl+Z while the text is still as the change left it.
 func (f *TextField) applyEdit(e mdEdit) {
 	before, steps := f.Text, 0
 	for _, op := range e.ops {
@@ -204,7 +222,7 @@ func (f *TextField) applyEdit(e mdEdit) {
 		f.Entry.KeyDown(shiftKey)
 	}
 	f.redo = nil
-	if steps > 1 {
+	if steps > 0 {
 		f.undo = append(f.undo, undoGroup{before: before, after: f.Text, steps: steps})
 	}
 }

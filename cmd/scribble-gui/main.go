@@ -143,6 +143,7 @@ func startUI(a fyne.App, w fyne.Window, ver, url string, tok client.Tokens, over
 		return err
 	}
 	ui.Overridden = overridden
+	ui.Media = gui.SystemClipboard()
 	ui.StartSync(syncInterval)
 	if desk, ok := a.(desktop.App); ok {
 		ui.SetupTray(desk, trayIcon())

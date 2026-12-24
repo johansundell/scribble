@@ -205,8 +205,8 @@ storage does not respond.
 ### API level and old clients
 
 Every response carries `X-Version` (the release, such as `v0.0.12`) and
-`X-Scribble-API` (the API level, an integer; 9 since Auto-link over the API,
-#240). The policy
+`X-Scribble-API` (the API level, an integer; 10 since image upload over the API,
+#279). The policy
 ([ADR 8](docs/adr/0008-api-level-and-minimum-client-level.md)):
 
 - **The API only grows.** Adding endpoints or fields raises the API level by
@@ -262,6 +262,7 @@ available".
 | POST | `/notes/:id/undelete` | brings a deleted note back with its last text and returns it. **409** if a live note has its title, **404** if the id isn't a deleted note |
 | GET | `/export` | every live note as a ZIP archive (`application/zip`, `scribble-notes-YYYY-MM-DD.zip`); see [Export and import](#export-and-import) |
 | POST | `/import` | `multipart/form-data` with the archive as `file` and optional `overwrite=true`; returns `{"imported": 2, "skipped": 1}`. **400** if it isn't a ZIP archive, a note in it is over 4 MB or an image in it is refused (see [Images](#images)), **413** over 512 MB |
+| POST | `/images` | stores an [image](#images) for a note: `multipart/form-data` with the image as `file`; returns `{"url": "/images/<sha256>.<ext>"}`. **415** if it isn't PNG, JPEG, GIF or WebP, **413** over 10 MB, **400** without a file, each with `{"error": "…"}`, as the editors' uploads below, instead of plain text (#279, API level 10). The web app serves the image |
 
 The web app adds these, which are 404 while it is off (#201, see
 [Images](#images)):
@@ -512,10 +513,18 @@ placeholder goes and the editor says why.
   A click on one opens it in the browser, or follows the link the note puts
   around it. In a table cell it is a link with the alt text, and in a task
   item it shows below the item. Uploaded images
-  you have looked at are kept on the computer, up to 500 MB in the user's
+  you have looked at or added are kept on the computer, up to 500 MB in the user's
   cache folder (`scribble/images`), so they show offline too. SVG and
   animated WebP, images over 10 MB or 50 megapixels, and any that can't be
   loaded show their alt text.
+- **Adding them in the desktop app** (#279) works while editing: with the
+  **Image** button in the toolbar, by dropping files anywhere on the window,
+  or by pasting copied files or a picture, such as a screenshot. They go in
+  at the text cursor, several on a line each. A paste takes copied files if
+  one is an image, else text, else a picture. A dialog shows the progress
+  and can cancel it. An image that can't be added is named in the status
+  line with the reason; it needs the server, so nothing is queued while
+  offline.
 - `sn`, offline copies and the FileMaker replica show the `![…](/images/…)`
   text as it is.
 
@@ -758,6 +767,7 @@ librsvg imagemagick`). Older distributions ship ImageMagick 6, which has
 - [x] Web: an Auto-link button on the open note (#239)
 - [x] GUI: an Auto-link button and menu item (#241)
 - [x] GUI: a note's history, with restore (#277)
+- [x] GUI: add images with a button, by dropping files or by pasting (#279)
 - [x] GUI: clickable `[[links]]` (a link to a missing note creates it), a
       "Linked from" backlinks panel, and rename that rewrites incoming links
 - [x] GUI: a local cache synced through `/changes`, with offline edits

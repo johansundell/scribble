@@ -56,7 +56,7 @@ var formatKeys = map[fyne.KeyName]formatting{
 func (ui *UI) newFormatBar() *widget.Toolbar {
 	button := func(icon string, f formatting) widget.ToolbarItem {
 		return widget.NewToolbarAction(octicon(icon), func() {
-			ui.Editor.format(f)
+			ui.afterPaste(func() { ui.Editor.format(f) })
 			ui.w.Canvas().Focus(ui.Editor)
 		})
 	}
@@ -68,6 +68,7 @@ func (ui *UI) newFormatBar() *widget.Toolbar {
 		button("quote", prefixWith(quotePrefix)),
 		button("code", insertCodeBlock),
 		button("link", link),
+		widget.NewToolbarAction(octicon("image"), func() { ui.afterPaste(ui.askImage) }),
 		widget.NewToolbarSeparator(),
 		button("list-unordered", prefixWith(bulletPrefix)),
 		button("list-ordered", prefixWith(numberPrefix)),

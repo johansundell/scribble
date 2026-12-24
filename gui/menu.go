@@ -132,11 +132,24 @@ func (ui *UI) unlessDialog(action func()) func() {
 // item: it does nothing while b is disabled or a dialog is open. The
 // item's shortcut fires even while the item is greyed out.
 func (ui *UI) whenEnabled(b *widget.Button, action func()) func() {
-	return ui.unlessDialog(func() {
+	return ui.unlessDialog(func() { ui.run(b, action) })
+}
+
+// run runs action, that of toolbar button b, unless b is disabled. A paste
+// still waiting for the clipboard goes first; it may enable Save.
+func (ui *UI) run(b *widget.Button, action func()) {
+	ui.afterPaste(func() {
 		if !b.Disabled() {
 			action()
 		}
 	})
+}
+
+// newToolbarButton is a toolbar button for action.
+func (ui *UI) newToolbarButton(label string, action func()) *widget.Button {
+	b := widget.NewButton(label, nil)
+	b.OnTapped = func() { ui.run(b, action) }
+	return b
 }
 
 // typedKey handles a key press that reached no widget, or the note list.
@@ -257,9 +270,11 @@ type TextField struct {
 
 	markdown bool // the Markdown editing is on: the note editor, not the search box
 	shift    bool // a Shift key is held
-	// undo holds the Markdown changes that took Entry more than one undo
-	// step, newest last, and redo the ones undone. See applyEdit.
+	// undo holds the Markdown changes, newest last, and redo the ones
+	// undone. See applyEdit.
 	undo, redo []undoGroup
+	// pending is the paste waiting for the clipboard, nil if none.
+	pending *pendingPaste
 }
 
 // undoGroup is a Markdown change that Ctrl+Z undoes as one: the text

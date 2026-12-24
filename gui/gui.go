@@ -79,6 +79,9 @@ type UI struct {
 	// Overridden marks the settings the environment set, for File >
 	// Settings… to say so.
 	Overridden Overridden
+	// Media is where a paste finds files and pictures (#279), usually
+	// SystemClipboard. Nil pastes only text.
+	Media MediaClipboard
 
 	backlinkButtons *fyne.Container   // inside Backlinks
 	viewScroll      *container.Scroll // scrolls Viewer
@@ -143,14 +146,14 @@ func New(w fyne.Window, c *client.Client, store *offline.Store) *UI {
 	ui.Editor.OnChanged = func(string) { ui.updateButtons() }
 	ui.Editor.markdown = true
 	ui.Format = ui.newFormatBar()
-	ui.EditToggle = widget.NewButton("Edit", ui.toggleMode)
-	ui.Save = widget.NewButton("Save", ui.save)
+	ui.EditToggle = ui.newToolbarButton("Edit", ui.toggleMode)
+	ui.Save = ui.newToolbarButton("Save", ui.save)
 	ui.NewNote = widget.NewButton("New", func() { ui.unlessUnsaved(ui.startNote) })
-	ui.Rename = widget.NewButton("Rename", ui.askRename)
-	ui.Delete = widget.NewButton("Delete", ui.confirmDelete)
-	ui.Share = widget.NewButton("Share", ui.showShare)
-	ui.AutoLink = widget.NewButton("Auto-link", ui.autoLink)
-	ui.History = widget.NewButton("History", ui.showHistory)
+	ui.Rename = ui.newToolbarButton("Rename", ui.askRename)
+	ui.Delete = ui.newToolbarButton("Delete", ui.confirmDelete)
+	ui.Share = ui.newToolbarButton("Share", ui.showShare)
+	ui.AutoLink = ui.newToolbarButton("Auto-link", ui.autoLink)
+	ui.History = ui.newToolbarButton("History", ui.showHistory)
 	ui.Status = widget.NewLabel("")
 	ui.Status.Wrapping = fyne.TextWrapWord
 	ui.ConnStatus = newConnStatus(ui)
@@ -171,6 +174,7 @@ func New(w fyne.Window, c *client.Client, store *offline.Store) *UI {
 	statusBar := container.NewBorder(nil, nil, container.NewHBox(ui.Upgrade, ui.NewRelease), ui.ConnStatus, ui.Status)
 	w.SetContent(container.NewBorder(nil, statusBar, nil, nil, split))
 	w.SetCloseIntercept(ui.Close)
+	w.SetOnDropped(ui.dropped)
 	ui.setupMenu()
 	ui.showView()
 	ui.reload()
@@ -402,8 +406,13 @@ func (ui *UI) startNote() {
 	ui.loadBacklinks()
 }
 
-// unlessUnsaved runs then, first asking to discard any unsaved changes.
+// unlessUnsaved runs then, first asking to discard any unsaved changes,
+// among them a paste still waiting for the clipboard.
 func (ui *UI) unlessUnsaved(then func()) {
+	ui.afterPaste(func() { ui.askUnsaved(then) })
+}
+
+func (ui *UI) askUnsaved(then func()) {
 	if !ui.hasUnsavedChanges() {
 		then()
 		return

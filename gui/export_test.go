@@ -112,3 +112,10 @@ func SetAfterFuncForTest(fn func(time.Duration, func()) func() bool) func() {
 	afterFunc = fn
 	return func() { afterFunc = old }
 }
+
+// SetPickImageFileForTest swaps the Image button's file dialog.
+func SetPickImageFileForTest(fn func(cb func(fyne.URIReadCloser, error))) func() {
+	old := pickImageFile
+	pickImageFile = func(_ fyne.Window, cb func(fyne.URIReadCloser, error)) { fn(cb) }
+	return func() { pickImageFile = old }
+}
