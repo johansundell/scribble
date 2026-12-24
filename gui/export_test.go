@@ -78,6 +78,10 @@ func CodeColorForTest(tt chroma.TokenType, dark bool) (color.Color, bool) {
 // expires at exp (nil: never), seen at now.
 func ShareExpiryTextForTest(now time.Time, exp *time.Time) string { return shareExpiryText(now, exp) }
 
+// HistoryTimeForTest is the history dialog's time of a version from at, seen
+// at now.
+func HistoryTimeForTest(now, at time.Time) string { return historyTime(now, at) }
+
 // SetAfterFuncForTest swaps how the code blocks' Copy buttons wait to say
 // Copy again.
 func SetAfterFuncForTest(fn func(time.Duration, func()) func() bool) func() {

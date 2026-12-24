@@ -116,6 +116,7 @@ The window has a menu bar (on macOS, the system menu bar; there Ctrl is Cmd):
 | File | New note | `Ctrl+N` |
 | File | Save | `Ctrl+S` (saves and stays in the editor; the Save button returns to view mode) |
 | File | Auto-link | none (see [Auto-link](#web-app); also a toolbar button) |
+| File | History… | none (see [History](#web-app); also a toolbar button) |
 | File | Rename… | `F2` (when the note list or nothing has focus) |
 | File | Delete… | none |
 | File | Export notes… / Import notes… | none (a ZIP archive of Markdown files, see [Export and import](#export-and-import)) |
@@ -460,7 +461,7 @@ limit stays. Never set it on a server with notes of your own.
   **Auto-link** button and File → Auto-link, with the result in the status
   line. It needs the server, and a note without unsaved or unsent changes.
   If the note changed elsewhere, nothing is linked and the latest version
-  opens. Undo it with History in the web app or `sn restore`. (#241)
+  opens. Undo it with History, as in the web app. (#241)
 - **History:** a note shows its revision and how many changes its history
   keeps ("Revision 4 (3 edits)"), and **History (r4)** opens the note's
   kept versions ([ADR 7](docs/adr/0007-note-history.md)), newest first, each
@@ -469,7 +470,12 @@ limit stays. Never set it on a server with notes of your own.
   Markdown; `?rev=<n>` picks another. **Restore this version** makes it the
   note's text again, as a new revision, after a confirm() (without
   JavaScript it restores straight away), and is refused if the note changed
-  since the page was loaded. (#110)
+  since the page was loaded. (#110) The desktop app has the same in its
+  **History** button and File → History…: a dialog with the versions on the
+  left and the selected one on the right, where `[[links]]` and `#project`
+  tags do nothing. It needs the server, and a note without unsaved or unsent
+  changes. If the note changed elsewhere, nothing is restored and the list
+  is loaded again. (#277)
 - **Add to Home Screen:** in Safari on iPhone, Share → *Add to Home Screen*;
   in Chrome on Android, ⋮ → *Add to Home screen* (or *Install app*). The
   Scribble icon then opens the web app without the browser bars. The app is
@@ -743,6 +749,7 @@ librsvg imagemagick`). Older distributions ship ImageMagick 6, which has
       other notes' titles into `[[links]]` (`notes.AutoLink`)
 - [x] Web: an Auto-link button on the open note (#239)
 - [x] GUI: an Auto-link button and menu item (#241)
+- [x] GUI: a note's history, with restore (#277)
 - [x] GUI: clickable `[[links]]` (a link to a missing note creates it), a
       "Linked from" backlinks panel, and rename that rewrites incoming links
 - [x] GUI: a local cache synced through `/changes`, with offline edits

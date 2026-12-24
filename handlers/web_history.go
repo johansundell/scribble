@@ -66,30 +66,6 @@ type noteMeta struct {
 	Updated time.Time
 }
 
-// reasonLabels are the words for a version's reason. A reason not listed
-// is shown as it is.
-var reasonLabels = map[string]string{
-	"create":             "Created",
-	"edit":               "Edited",
-	"rename":             "Renamed",
-	"link-rewrite":       "Links updated",
-	"restore":            "Restored",
-	"delete":             "Deleted",
-	"undelete":           "Undeleted",
-	"filemaker-conflict": "Sync conflict",
-	"conflict-kept-app":  "Sync conflict",
-	"share-edit":         "Edited via link",
-	"autolink":           "Auto-linked",
-}
-
-// reasonLabel is the badge text for reason.
-func reasonLabel(reason string) string {
-	if e, ok := reasonLabels[reason]; ok {
-		return e
-	}
-	return reason
-}
-
 // restoreQuestion is what Restore asks, in the confirm() dialog.
 func restoreQuestion(rev int64, title string) string {
 	return "Restore revision r" + strconv.FormatInt(rev, 10) + ` of "` + title + `"?`
@@ -174,7 +150,7 @@ func (h *Handler) renderHistory(c *gin.Context, status int, p webPage, ns store.
 	for _, ver := range versions {
 		it := historyItem{
 			Revision: ver.Revision,
-			Reason:   reasonLabel(ver.Reason),
+			Reason:   notes.ReasonLabel(ver.Reason),
 			At:       ver.UpdatedAt,
 			Href:     historyRevPath(n.ID, ver.Revision, p),
 			Current:  ver.Revision == n.Revision,

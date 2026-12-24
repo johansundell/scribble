@@ -12,7 +12,8 @@ import (
 // history, which is the undo.
 
 // canAutoLink reports whether the open note can be auto-linked now: the
-// server has the text on screen, and is reachable.
+// server has the text on screen, and is reachable. History goes by the same
+// rule.
 func (ui *UI) canAutoLink() bool { return ui.canRewrite() && !ui.offline }
 
 // autoLink links the mentions in the open note and shows the result in

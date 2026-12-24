@@ -224,7 +224,7 @@ func (h *Handler) EditSharedHistory(c *gin.Context) error {
 	for _, v := range versions {
 		it := historyItem{
 			Revision: v.Revision,
-			Reason:   reasonLabel(v.Reason),
+			Reason:   notes.ReasonLabel(v.Reason),
 			At:       v.UpdatedAt,
 			Href:     EditSharedHistoryPath(sh.Token) + "?rev=" + strconv.FormatInt(v.Revision, 10),
 			Current:  v.Revision == n.Revision,
