@@ -3,6 +3,7 @@ package gui_test
 import (
 	"fmt"
 	"image/color"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -230,12 +231,14 @@ func dragMono(t *testing.T, ui *gui.UI, from, to string) {
 	ui.Viewer.DragEnd()
 }
 
-// noteScroll is the scroller the viewer sits in.
+// noteScroll is the scroller the viewer sits in, below the revision line.
 func noteScroll(t *testing.T, w fyne.Window, ui *gui.UI) *container.Scroll {
 	t.Helper()
 	for _, o := range test.LaidOutObjects(w.Content()) {
-		if s, ok := o.(*container.Scroll); ok && s.Content == ui.Viewer {
-			return s
+		if s, ok := o.(*container.Scroll); ok {
+			if c, ok := s.Content.(*fyne.Container); ok && slices.Contains(c.Objects, fyne.CanvasObject(ui.Viewer)) {
+				return s
+			}
 		}
 	}
 	t.Fatal("the viewer is not in a scroller")
