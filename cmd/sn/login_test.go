@@ -5,6 +5,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -235,6 +236,91 @@ func TestRefreshedTokensAreSaved(t *testing.T) {
 	}
 	if err := runWith(&bytes.Buffer{}, []string{"ls"}); err != nil {
 		t.Fatalf("ls with the saved tokens: %v", err)
+	}
+}
+
+// expireSavedToken makes the access token saved at path look expired, so the
+// next command renews the login.
+func expireSavedToken(t *testing.T, path string) {
+	t.Helper()
+	setInDotfile(t, path, "SCRIBBLE_TOKEN_EXPIRY", time.Now().Add(-time.Hour).UTC().Format(time.RFC3339))
+}
+
+// sn edit saves although another sn command renewed the login while the
+// editor was open (#268).
+func TestEditSavesAfterAnotherCommandRenewedTheLogin(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the fake editor is a shell script")
+	}
+	path := loggedIn(t)
+	if err := runWith(&bytes.Buffer{}, []string{"new", "Ideas", "old"}); err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	opened, closeIt := filepath.Join(dir, "opened"), filepath.Join(dir, "close")
+	script := writeFile(t, filepath.Join(dir, "editor"), `echo new >> "$1"
+touch "`+opened+`"
+i=0
+while [ ! -e "`+closeIt+`" ] && [ $i -lt 100 ]; do sleep 0.1; i=$((i+1)); done
+`)
+	t.Setenv("TMPDIR", dir)
+	t.Setenv("VISUAL", "sh "+script)
+	edited := make(chan error, 1)
+	go func() { edited <- runWith(&bytes.Buffer{}, []string{"edit", "Ideas"}) }()
+	for deadline := time.Now().Add(10 * time.Second); ; time.Sleep(10 * time.Millisecond) {
+		if _, err := os.Stat(opened); err == nil {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("the editor did not open")
+		}
+	}
+
+	expireSavedToken(t, path)
+	lsErr := runWith(&bytes.Buffer{}, []string{"ls"})
+	writeFile(t, closeIt, "")
+	if err := <-edited; err != nil {
+		t.Errorf("edit: %v", err)
+	}
+	if lsErr != nil {
+		t.Fatalf("ls: %v", lsErr)
+	}
+	var out bytes.Buffer
+	if err := runWith(&out, []string{"show", "Ideas"}); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out.String(), "new") {
+		t.Errorf("note = %q, want the edit in it", out.String())
+	}
+}
+
+// Commands started together with an expired access token all work: one
+// renews the login and the others use what it saved (#268).
+func TestCommandsRenewingTheLoginTogether(t *testing.T) {
+	path := loggedIn(t)
+	expireSavedToken(t, path)
+	const n = 4
+	errs := make(chan error, n)
+	for range n {
+		go func() { errs <- runWith(&bytes.Buffer{}, []string{"ls"}) }()
+	}
+	for range n {
+		if err := <-errs; err != nil {
+			t.Error(err)
+		}
+	}
+}
+
+// The saved login is read again only while it is for the same server, so
+// that one server's tokens are never sent to another (#268).
+func TestSavedTokensOnlyForTheSameServer(t *testing.T) {
+	clearEnv(t)
+	path := writeFile(t, filepath.Join(t.TempDir(), "dot"), "SCRIBBLE_URL=https://a\nSCRIBBLE_TOKEN=t\nSCRIBBLE_REFRESH_TOKEN=r\n")
+	if got := savedTokens(config{URL: "https://a/", Source: path}); got.Access != "t" || got.Refresh != "r" {
+		t.Errorf("same server: %+v", got)
+	}
+	if got := savedTokens(config{URL: "https://b", Source: path}); got != (client.Tokens{}) {
+		t.Errorf("another server: %+v, want none", got)
 	}
 }
 

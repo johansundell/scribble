@@ -58,7 +58,12 @@ type Client struct {
 	// TokensChanged, when set, is called with the new tokens after a
 	// refresh, to save them. It must not call the client.
 	TokensChanged func(Tokens)
-	HTTP          *http.Client
+	// SavedTokens, when set, reads the saved login again after the server
+	// refused to renew this one: another process sharing it may have renewed
+	// it (#268). It returns the zero Tokens when there is none to use. It
+	// must not call the client.
+	SavedTokens func() Tokens
+	HTTP        *http.Client
 
 	// Name, APILevel and Version are sent in X-Scribble-Client, so the
 	// server can refuse clients that are too old. Name is "cli" or "gui";

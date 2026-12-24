@@ -260,6 +260,81 @@ func TestRefresh(t *testing.T) {
 	}
 }
 
+// renewedElsewhere logs in to a server for cfg and renews that login, as
+// another process would. It returns a client still holding the first tokens,
+// which the server now refuses, and the renewed ones.
+func renewedElsewhere(t *testing.T, cfg oauth.Config) (*client.Client, client.Tokens) {
+	t.Helper()
+	ctx := context.Background()
+	c := client.New(startOAuthServer(t, cfg), "")
+	c.ClientID = client.ClientCLI
+	first, err := c.Login(ctx, oauthCode())
+	if err != nil {
+		t.Fatal(err)
+	}
+	other := client.New(c.BaseURL, "")
+	other.ClientID = client.ClientCLI
+	other.SetTokens(first)
+	if err := other.Refresh(ctx); err != nil {
+		t.Fatal(err)
+	}
+	return c, other.Tokens()
+}
+
+// A login another process renewed is used once it is saved, which may be a
+// moment after the server refuses the old one (#268). It is saved already,
+// so TokensChanged is not called.
+func TestLoginRenewedElsewhereIsUsed(t *testing.T) {
+	c, renewed := renewedElsewhere(t, oauth.Config{})
+	old, reads := c.Tokens(), 0
+	c.SavedTokens = func() client.Tokens {
+		if reads++; reads < 3 {
+			return old
+		}
+		return renewed
+	}
+	c.TokensChanged = func(client.Tokens) { t.Error("TokensChanged called for a login that is saved") }
+	if _, err := c.Create(context.Background(), "# Kept\nbody"); err != nil {
+		t.Fatalf("create after another process renewed the login: %v", err)
+	}
+	if got := c.Tokens(); got != renewed {
+		t.Errorf("client holds %+v, want %+v", got, renewed)
+	}
+}
+
+// When the access token saved by the other process has expired as well, it
+// is renewed in turn (#268).
+func TestLoginRenewedElsewhereAndExpiredIsRenewed(t *testing.T) {
+	c, renewed := renewedElsewhere(t, oauth.Config{AccessTTL: time.Second})
+	c.SavedTokens = func() client.Tokens { return renewed }
+	var saved []client.Tokens
+	c.TokensChanged = func(tok client.Tokens) { saved = append(saved, tok) }
+	if _, err := c.List(context.Background(), ""); err != nil {
+		t.Fatal(err)
+	}
+	if len(saved) != 1 || saved[0].Refresh == renewed.Refresh {
+		t.Errorf("saved = %+v, want one pair newer than %+v", saved, renewed)
+	}
+}
+
+// A saved login that stays the refused one, or is gone, gives the 401 (#268).
+func TestRefusedLoginNotRenewedElsewhere(t *testing.T) {
+	for name, gone := range map[string]bool{"unchanged": false, "logged out": true} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			c, _ := renewedElsewhere(t, oauth.Config{})
+			saved := c.Tokens()
+			if gone {
+				saved = client.Tokens{}
+			}
+			c.SavedTokens = func() client.Tokens { return saved }
+			if _, err := c.List(context.Background(), ""); !client.IsUnauthorized(err) {
+				t.Fatalf("err = %v, want 401", err)
+			}
+		})
+	}
+}
+
 // Without a refresh token there is nothing to renew.
 func TestRefreshWithoutRefreshToken(t *testing.T) {
 	c := newClient(t)

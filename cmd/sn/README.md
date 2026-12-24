@@ -539,6 +539,11 @@ renews it with the refresh token, saves the new pair and carries on; each
 renewal also restarts the refresh token's year. After a year without use,
 or once the server has forgotten the tokens, run `sn login` again.
 
+Several `sn` commands can run at the same time. If one renews the login
+while another is running, the other uses the new tokens from the config
+file. To allow for that, `sn` waits up to 2 seconds before it says that the
+server rejected the token.
+
 A code logs in once, and wrong codes count towards the same limit as the
 web app's: after 5 wrong codes from one address it is refused for 15
 minutes. A server without `WEB_TOTP_SECRET` does not start, since v4.0.0;

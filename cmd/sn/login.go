@@ -142,6 +142,17 @@ func saveTokens(path string, tok client.Tokens) error {
 	return envfile.Write(path, tokenVars(tok), remove...)
 }
 
+// savedTokens reads the login in cfg's file again. It is the zero Tokens when
+// the file cannot be read, or is now for another server than cfg's, which
+// must not get those tokens.
+func savedTokens(cfg config) client.Tokens {
+	saved, err := resolveConfig(os.Getenv, []string{cfg.Source})
+	if err != nil || strings.TrimRight(saved.URL, "/") != strings.TrimRight(cfg.URL, "/") {
+		return client.Tokens{}
+	}
+	return client.Tokens{Access: saved.Token, Refresh: saved.Refresh, Expiry: saved.Expiry, RefreshExpiry: saved.RefreshExpiry}
+}
+
 func tokenVars(tok client.Tokens) map[string]string {
 	vars := map[string]string{keyToken: tok.Access, keyRefresh: tok.Refresh}
 	if !tok.Expiry.IsZero() {

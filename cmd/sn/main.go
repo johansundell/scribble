@@ -154,6 +154,8 @@ func runWith(stdout io.Writer, args []string) error {
 				fmt.Fprintf(os.Stderr, "sn: cannot save the renewed login to %s: %v\n", sourceLabel(cfg.Source), err)
 			}
 		}
+		// Another sn may renew the login while this one runs (#268).
+		c.SavedTokens = func() client.Tokens { return savedTokens(cfg) }
 	}
 	// No time limit on the whole command: it may wait for a person, as edit,
 	// restore and login do, or for piped input (#267). The client limits
