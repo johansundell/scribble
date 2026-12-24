@@ -383,6 +383,7 @@ var webFuncs = template.FuncMap{
 	"timeTag":           timeTag,
 	"authenticatorApps": func() []authenticatorApp { return authenticatorApps },
 	"webStyles":         func() []webStyle { return webStyles },
+	"styleIDs":          styleIDs,
 }
 
 // authenticatorApp is an authenticator app and its store pages, which the

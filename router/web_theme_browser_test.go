@@ -28,6 +28,13 @@ func TestWebThemeBrowser(t *testing.T) {
 		if d.nunito() != 0 {
 			t.Error("the dialog's previews fetch the rounded font")
 		}
+		// The code field is in the style's font too.
+		d.click("[data-style-choice=paper]")
+		var font bool
+		d.execInto(&font, `return getComputedStyle(document.getElementById("code")).fontFamily === getComputedStyle(document.body).fontFamily`)
+		if !font {
+			t.Error("the code field is not in the style's font")
+		}
 		// Each preview shows its own style, not the page's.
 		var colours []string
 		d.execInto(&colours, `return Array.from(document.querySelectorAll(".style-preview"))
@@ -131,6 +138,10 @@ func TestWebThemeBrowser(t *testing.T) {
 		d.exec(`localStorage.setItem("style", "no such style"); localStorage.removeItem("theme")`)
 		d.open(page)
 		d.wantPicked("system", "scribble")
+		var bare bool
+		if d.execInto(&bare, `return !("style" in document.documentElement.dataset)`); !bare {
+			t.Error("an unknown style is set on the page")
+		}
 		if got := d.background(); got != plain {
 			t.Errorf("unknown style: background %s, want %s", got, plain)
 		}

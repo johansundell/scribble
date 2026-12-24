@@ -29,7 +29,7 @@ function press(name) {
 
 // cycleTheme asks theme.js for the next theme: system, light, dark.
 function cycleTheme() {
-	document.dispatchEvent(new Event("cycle-theme"));
+	document.dispatchEvent(new Event("scribble:cycle-theme"));
 	return true;
 }
 

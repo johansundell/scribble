@@ -267,10 +267,21 @@ func TestWebStyles_RoundedFont(t *testing.T) {
 	if got := e.do(get("/assets/css/app.css")).Header().Get("Cache-Control"); got != "" {
 		t.Errorf("app.css: Cache-Control = %q, want none", got)
 	}
+	if got := e.do(get("/assets/fonts/nunito/nope.woff2")).Header().Get("Cache-Control"); got != "" {
+		t.Errorf("missing font: Cache-Control = %q, want none", got)
+	}
 	rules := regexp.MustCompile(`(?s)/\*.*?\*/`).ReplaceAllString(css, "")
 	users := regexp.MustCompile(`([^{}]*)\{[^{}]*--font: "Nunito"`).FindAllStringSubmatch(rules, -1)
 	if len(users) == 0 {
 		t.Error("no style uses Nunito")
+	}
+	// Every style with the rounded font asks for it once it is active.
+	for _, style := range styleNames {
+		set := cssTokens(t, css, `(?m)^:root\[data-style="`+style+`"\],\n\[data-style="`+style+`"\]`)
+		asks := slices.ContainsFunc(users, func(m []string) bool { return strings.Contains(m[1], `:root[data-style="`+style+`"]`) })
+		if rounded := set["--font"] == "var(--font-rounded)"; rounded != asks {
+			t.Errorf("%s: rounded font %v, but asks for Nunito %v", style, rounded, asks)
+		}
 	}
 	for _, m := range users {
 		for sel := range strings.SplitSeq(m[1], ",") {

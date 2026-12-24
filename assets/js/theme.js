@@ -6,14 +6,13 @@
 // JavaScript the page is in the default style and follows the system.
 (function () {
 	"use strict";
-	var THEMES = ["system", "light", "dark"];
+	var THEMES = scribbleLook.themes;
 
-	var root = document.documentElement;
 	var dialog = document.getElementById("appearance");
 	var themeButtons = document.querySelectorAll("[data-theme-choice]");
 	var styleButtons = document.querySelectorAll("[data-style-choice]");
-	var theme = "system";
-	var style = "scribble";
+	var theme = THEMES[0];
+	var style = scribbleLook.styles[0];
 
 	load();
 	// The system switched between light and dark: the bars must follow.
@@ -26,7 +25,7 @@
 	window.addEventListener("pageshow", function (e) {
 		if (e.persisted) load();
 	});
-	document.addEventListener("cycle-theme", function () {
+	document.addEventListener("scribble:cycle-theme", function () {
 		pick(THEMES[(THEMES.indexOf(theme) + 1) % THEMES.length], style);
 	});
 
@@ -48,10 +47,9 @@
 	// look stays as it is.
 	function load() {
 		try {
-			var t = localStorage.getItem("theme");
-			var s = localStorage.getItem("style");
-			theme = THEMES.indexOf(t) >= 0 ? t : "system";
-			style = s || "scribble";
+			var look = scribbleLook.saved();
+			theme = look.theme;
+			style = look.style;
 		} catch (e) {}
 		apply();
 	}
@@ -71,19 +69,12 @@
 	// apply sets the look on <html>, marks it in the dialog and gives the
 	// browser's bars the header's colour.
 	function apply() {
-		if (theme === "system") delete root.dataset.theme;
-		else root.dataset.theme = theme;
-		// No rule matches an unknown style, which leaves app.css's Scribble.
-		if (style === "scribble") delete root.dataset.style;
-		else root.dataset.style = style;
+		scribbleLook.show({ theme: theme, style: style });
 		themeButtons.forEach(function (b) {
 			b.setAttribute("aria-pressed", b.dataset.themeChoice === theme);
 		});
-		var known = Array.from(styleButtons).some(function (b) {
-			return b.dataset.styleChoice === style;
-		});
 		styleButtons.forEach(function (b) {
-			b.setAttribute("aria-pressed", b.dataset.styleChoice === (known ? style : "scribble"));
+			b.setAttribute("aria-pressed", b.dataset.styleChoice === style);
 		});
 		var header = getComputedStyle(document.querySelector(".app-header")).backgroundColor;
 		document.querySelectorAll('meta[name="theme-color"]').forEach(function (m) {

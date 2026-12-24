@@ -6,15 +6,31 @@ default look. */}}
 {{define "look"}}<meta name="theme-color" media="(prefers-color-scheme: light)" content="#ffffff" />
 	<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#1e293b" />
 	<script>
-		(function () {
-			try {
-				var root = document.documentElement;
+		var scribbleLook = {
+			themes: ["system", "light", "dark"],
+			styles: {{styleIDs}},
+			// saved is the look in localStorage, where anything missing or
+			// unknown is the default. It throws where the browser refuses.
+			saved: function () {
 				var theme = localStorage.getItem("theme");
-				if (theme === "light" || theme === "dark") root.dataset.theme = theme;
 				var style = localStorage.getItem("style");
-				if (style && style !== "scribble") root.dataset.style = style;
-			} catch (e) {}
-		})();
+				return {
+					theme: this.themes.includes(theme) ? theme : this.themes[0],
+					style: this.styles.includes(style) ? style : this.styles[0],
+				};
+			},
+			// show dresses the page. The defaults have no attribute.
+			show: function (look) {
+				var data = document.documentElement.dataset;
+				if (look.theme === this.themes[0]) delete data.theme;
+				else data.theme = look.theme;
+				if (look.style === this.styles[0]) delete data.style;
+				else data.style = look.style;
+			},
+		};
+		try {
+			scribbleLook.show(scribbleLook.saved());
+		} catch (e) {}
 	</script>
 	<link rel="stylesheet" href="/assets/css/app.css" />
 	<link rel="stylesheet" href="/assets/css/styles.css" />

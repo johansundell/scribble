@@ -282,6 +282,10 @@
 	opacity: 1;
 }
 
+:root[data-style] .code-field {
+	font-family: inherit;
+}
+
 /* Nunito, the rounded font (SIL Open Font License, its LICENSE is beside
    it). Only the active style asks for it, so a browser fetches it only
    then: the previews make do with the device's rounded font. */

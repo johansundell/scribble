@@ -23,3 +23,12 @@ var webStyles = []webStyle{
 	{"coffee", "Coffee"},
 	{"contrast", "High contrast"},
 }
+
+// styleIDs are the IDs of webStyles, for look.html's script.
+func styleIDs() []string {
+	ids := make([]string, len(webStyles))
+	for i, s := range webStyles {
+		ids[i] = s.ID
+	}
+	return ids
+}
