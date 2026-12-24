@@ -24,6 +24,12 @@ func SetParseMarkdownForTest(fn func(string) *widget.RichText) func() {
 // PendingForTest is the queued edit of note id in ui's local copy.
 func PendingForTest(ui *UI, id int64) (offline.Edit, bool) { return ui.store.Pending(id) }
 
+// QueueForTest queues an edit of note id in ui's local copy, unsent.
+func QueueForTest(ui *UI, id int64, body string, base int64) error {
+	_, err := ui.store.Queue(id, body, base)
+	return err
+}
+
 // SetOpenURLForTest swaps how links are opened.
 func SetOpenURLForTest(fn func(*url.URL) error) func() {
 	old := openURL

@@ -55,7 +55,7 @@ func (ui *UI) setConnected() {
 	ui.ConnDot.FillColor = theme.SuccessColor()
 	ui.ConnDot.Refresh()
 	ui.ConnLabel.SetText("Connected")
-	ui.updateButtons() // Share needs the server
+	ui.updateButtons() // Share and Auto-link need the server
 }
 
 func (ui *UI) setOffline() {

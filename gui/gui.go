@@ -51,6 +51,7 @@ type UI struct {
 	Rename     *widget.Button // retitles the open note and the [[links]] to it
 	Delete     *widget.Button
 	Share      *widget.Button // opens the open note's Share dialog (#142)
+	AutoLink   *widget.Button // links the open note's mentions of other notes (#241)
 
 	// Backlinks is the "Linked from" panel: a button per note that links to
 	// the open one, hidden when there are none.
@@ -82,6 +83,7 @@ type UI struct {
 
 	menu                                                    *fyne.MainMenu
 	saveItem, renameItem, deleteItem, toggleItem, shareItem *fyne.MenuItem // greyed out like their toolbar buttons
+	autoLinkItem                                            *fyne.MenuItem // greyed out like AutoLink
 	pinItem                                                 *fyne.MenuItem // pins or unpins the open note (#140)
 	lastFocus                                               editable       // the text field or viewer that had focus last, nil if another widget did
 
@@ -141,6 +143,7 @@ func New(w fyne.Window, c *client.Client, store *offline.Store) *UI {
 	ui.Rename = widget.NewButton("Rename", ui.askRename)
 	ui.Delete = widget.NewButton("Delete", ui.confirmDelete)
 	ui.Share = widget.NewButton("Share", ui.showShare)
+	ui.AutoLink = widget.NewButton("Auto-link", ui.autoLink)
 	ui.Status = widget.NewLabel("")
 	ui.Status.Wrapping = fyne.TextWrapWord
 	ui.ConnStatus = newConnStatus(ui)
@@ -151,7 +154,7 @@ func New(w fyne.Window, c *client.Client, store *offline.Store) *UI {
 		container.NewHScroll(ui.backlinkButtons))
 	ui.Backlinks.Hide()
 
-	toolbar := container.NewHBox(ui.NewNote, ui.EditToggle, ui.Save, layout.NewSpacer(), ui.Share, ui.Rename, ui.Delete)
+	toolbar := container.NewHBox(ui.NewNote, ui.EditToggle, ui.Save, layout.NewSpacer(), ui.Share, ui.AutoLink, ui.Rename, ui.Delete)
 	split := container.NewHSplit(
 		container.NewBorder(container.NewVBox(ui.Project, ui.Search), nil, nil, nil, ui.List),
 		container.NewBorder(toolbar, ui.Backlinks, nil, nil,
@@ -522,12 +525,18 @@ func (ui *UI) updateButtons() {
 	setEnabled(ui.NewNote, writable)
 	setEnabled(ui.EditToggle, ui.current != nil && (writable || ui.Editor.Visible()))
 	setEnabled(ui.Save, ui.hasUnsavedChanges())
-	// Rename rewrites the note on the server, which would make unsaved
-	// or queued edits stale.
-	setEnabled(ui.Rename, writable && ui.onServer() && !ui.hasUnsavedChanges())
+	setEnabled(ui.Rename, ui.canRewrite())
+	setEnabled(ui.AutoLink, ui.canAutoLink())
 	setEnabled(ui.Delete, writable && ui.isSaved())
 	setEnabled(ui.Share, ui.canShare())
 	ui.updateMenu()
+}
+
+// canRewrite reports whether the server may rewrite the open note, as
+// Rename and Auto-link have it do: that would make unsaved or queued edits
+// stale.
+func (ui *UI) canRewrite() bool {
+	return !ui.outdated.Load() && ui.onServer() && !ui.hasUnsavedChanges()
 }
 
 func setEnabled(b *widget.Button, on bool) {
@@ -637,11 +646,7 @@ func (ui *UI) reloadLatest() {
 	draft := ui.Editor.Text
 	id := ui.store.ServerID(ui.current.ID)
 	ui.Status.SetText("")
-	ctx, cancel := requestContext()
-	defer cancel()
-	r, err := ui.store.Sync(ctx, ui.c)
-	ui.synced(r, err)
-	if err != nil {
+	if ui.syncNow() != nil {
 		ui.Status.SetText(ui.Status.Text + " Your edit is still open.")
 		return
 	}
@@ -787,13 +792,18 @@ func (ui *UI) closeNote() {
 // Sync brings the local copy up to date with the server and shows the
 // result. It runs on the UI thread; StartSync runs it in the background.
 func (ui *UI) Sync() {
-	if ui.outdated.Load() {
-		return
+	if !ui.outdated.Load() {
+		_ = ui.syncNow() // synced has shown it
 	}
+}
+
+// syncNow syncs, shows the result and returns the error, if any.
+func (ui *UI) syncNow() error {
 	ctx, cancel := requestContext()
 	defer cancel()
 	r, err := ui.store.Sync(ctx, ui.c)
 	ui.synced(r, err)
+	return err
 }
 
 // StartSync syncs now and then every interval in the background, until
@@ -968,7 +978,7 @@ func (ui *UI) reportOnline(err error) bool {
 	if err == nil {
 		return false
 	}
-	ui.Status.SetText(ui.serverTrouble(err, "The server is unreachable. Renaming, deleting, sharing and overwriting a note, and exporting and importing notes, need it; try again when it is back."))
+	ui.Status.SetText(ui.serverTrouble(err, "The server is unreachable. Renaming, auto-linking, deleting, sharing and overwriting a note, and exporting and importing notes, need it; try again when it is back."))
 	return true
 }
 
