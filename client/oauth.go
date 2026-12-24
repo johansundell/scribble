@@ -95,6 +95,11 @@ func (c *Client) Login(ctx context.Context, code string) (Tokens, error) {
 func (c *Client) SetTokens(tok Tokens) {
 	c.authMu.Lock()
 	defer c.authMu.Unlock()
+	c.setTokensLocked(tok)
+}
+
+// setTokensLocked is SetTokens with authMu held.
+func (c *Client) setTokensLocked(tok Tokens) {
 	c.Token, c.RefreshToken, c.Expiry, c.RefreshExpiry = tok.Access, tok.Refresh, tok.Expiry, tok.RefreshExpiry
 }
 
@@ -227,12 +232,10 @@ func (c *Client) useSavedLocked(ctx context.Context) bool {
 		return false
 	}
 	for deadline := time.Now().Add(savedWait); ; {
+		// None may be a file that can't be read just now, so keep trying.
 		tok := c.SavedTokens()
-		if tok.Access == "" || tok.Refresh == "" {
-			return false // logged out, or nothing that can be used
-		}
-		if tok.Refresh != c.RefreshToken {
-			c.Token, c.RefreshToken, c.Expiry, c.RefreshExpiry = tok.Access, tok.Refresh, tok.Expiry, tok.RefreshExpiry
+		if tok.Access != "" && tok.Refresh != "" && tok.Refresh != c.RefreshToken {
+			c.setTokensLocked(tok)
 			return true
 		}
 		if time.Now().After(deadline) {
@@ -261,7 +264,7 @@ func (c *Client) tradeLocked(ctx context.Context) error {
 	if tok.Refresh == "" {
 		tok.Refresh, tok.RefreshExpiry = c.RefreshToken, c.RefreshExpiry
 	}
-	c.Token, c.RefreshToken, c.Expiry, c.RefreshExpiry = tok.Access, tok.Refresh, tok.Expiry, tok.RefreshExpiry
+	c.setTokensLocked(tok)
 	if c.TokensChanged != nil {
 		c.TokensChanged(tok)
 	}
