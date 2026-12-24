@@ -161,14 +161,14 @@ func linkImages(doc ast.Node, source []byte) {
 // hasText reports whether n holds any text but spaces.
 func hasText(n ast.Node, source []byte) bool {
 	for c := n.FirstChild(); c != nil; c = c.NextSibling() {
-		var text []byte
+		var value []byte
 		switch c := c.(type) {
 		case *ast.Text:
-			text = c.Segment.Value(source)
+			value = c.Segment.Value(source)
 		case *ast.String:
-			text = c.Value
+			value = c.Value
 		}
-		if len(bytes.TrimSpace(text)) > 0 || hasText(c, source) {
+		if len(bytes.TrimSpace(value)) > 0 || hasText(c, source) {
 			return true
 		}
 	}
