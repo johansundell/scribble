@@ -50,7 +50,7 @@ install_man() {
 		;;
 	esac
 	if ! "$INSTALL_DIR/sn" man </dev/null >sn.1 2>/dev/null; then
-		echo "man page not installed: sn $TAG has none"
+		echo "man page not installed: $INSTALL_DIR/sn did not print one (sn $TAG may be too old)"
 		return 0
 	fi
 	SUDO=

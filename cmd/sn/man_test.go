@@ -19,8 +19,9 @@ var commands = []string{
 	"completion", "man", "version", "login", "logout",
 }
 
-// submatches are the words in the first group of every match of re in s.
-func submatches(re, s string) []string {
+// wordsIn are the words, split at spaces and commas, in the first group of
+// every match of re in s.
+func wordsIn(re, s string) []string {
 	var out []string
 	for _, m := range regexp.MustCompile(re).FindAllStringSubmatch(s, -1) {
 		out = append(out, strings.FieldsFunc(m[1], func(r rune) bool { return r == ' ' || r == ',' })...)
@@ -51,16 +52,16 @@ func TestEveryCommandIsDocumented(t *testing.T) {
 	for _, line := range strings.Split(rows, "\n") {
 		if strings.HasPrefix(line, "| `") {
 			cell, _, _ := strings.Cut(line[2:], " | ")
-			table = append(table, submatches("`([a-z]+)", cell)...)
+			table = append(table, wordsIn("`([a-z]+)", cell)...)
 		}
 	}
 
 	for name, got := range map[string][]string{
-		"man page":        submatches(`(?m)^\.B sn ([a-z]+)`, manCommands),
-		"usage text":      submatches(`(?m)^  sn ([a-z]+)`, usageCommands),
-		"bash completion": submatches(`local commands="([^"]*)"`, bashCompletionScript),
+		"man page":        wordsIn(`(?m)^\.B sn ([a-z]+)`, manCommands),
+		"usage text":      wordsIn(`(?m)^  sn ([a-z]+)`, usageCommands),
+		"bash completion": wordsIn(`local commands="([^"]*)"`, bashCompletionScript),
 		"README table":    table,
-		"README sections": submatches(`(?m)^### ([a-z, ]+)$`, sections),
+		"README sections": wordsIn(`(?m)^### ([a-z, ]+)$`, sections),
 	} {
 		got = slices.DeleteFunc(got, func(c string) bool { return c == "help" })
 		slices.Sort(got)
@@ -88,8 +89,8 @@ func TestMan(t *testing.T) {
 	if err := runWith(&out, []string{"man"}); err != nil {
 		t.Fatal(err)
 	}
-	header := submatches(`(?m)^(\.TH .*)$`, out.String())
-	if !strings.Contains(strings.Join(header, " "), "v9.8.7") {
+	header := regexp.MustCompile(`(?m)^\.TH .*$`).FindString(out.String())
+	if !strings.Contains(header, "v9.8.7") {
 		t.Errorf("the .TH line %q lacks the version", header)
 	}
 	if strings.Contains(out.String(), "@VERSION@") {

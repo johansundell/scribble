@@ -136,10 +136,16 @@ The reason is
 .BR rename ,
 .B link\-rewrite
 (a [[link]] was changed because another note was renamed),
+.BR autolink ,
+.B share\-edit
+(edited through an edit link),
 .BR restore ,
-.B delete
+.BR delete ,
+.B undelete
+or, for a sync conflict with FileMaker,
+.B filemaker\-conflict
 or
-.BR undelete .
+.BR conflict\-kept\-app .
 Saves made within a few minutes of each other are kept as one version, so
 revision numbers can have gaps.
 .TP
@@ -206,27 +212,29 @@ Those that have the same text already are still skipped.
 .SS Login and program
 .TP
 .B sn login [\fIurl\fR]
-Log in to a server and save the login in the configuration file.
+Log in to a server and save the login in the config file.
 It asks for the server's address, unless
 .I url
 is given, and for a 6-digit code from your authenticator app.
 Both answers can be piped in, one per line.
 A code works once.
-After 5 wrong codes the server refuses logins from your address for 15
-minutes.
+After 5 wrong codes within 15 minutes, the server refuses logins from your
+address until the 15 minutes are over.
+After 20 wrong codes from any addresses within 24 hours, it refuses all
+logins for 24 hours.
 .IP
 The login is renewed as you use
 .BR sn ,
 and ends after a year without use.
 .TP
 .B sn logout
-Remove the saved login from the configuration file and keep the server's
+Remove the saved login from the config file and keep the server's
 address.
 The tokens are not revoked on the server, where they expire.
 .TP
 .B sn version
 Print the versions and API levels of the client and the server, the server's
-address, when the login expires, and the configuration file in use.
+address, when the login expires, and the config file in use.
 It also says when the server runs a newer release than the client.
 It works without a login.
 .TP
@@ -240,7 +248,7 @@ Print this page as man source.
 It works without a login or a server.
 .SH CONFIGURATION
 .B sn login
-writes the configuration file, readable only by you, as it holds the login.
+writes the config file, readable only by you, as it holds the login.
 Each setting is taken from the first of these that has it:
 .IP 1. 4
 the environment
@@ -250,7 +258,7 @@ the environment
 if there is no
 .IR \(ti/.scribble :
 .I scribble/.env
-in your configuration folder (see
+in your config folder (see
 .BR FILES )
 .IP 4. 4
 the default
@@ -296,7 +304,7 @@ for scripts and CI.
 It is used instead of the saved login and is not renewed, so it stops working
 when it expires, after 24 hours.
 .PP
-The other settings are read only from the configuration file.
+The other settings are read only from the config file.
 .TP
 .BR VISUAL ", " EDITOR
 The editor for
@@ -317,10 +325,10 @@ does not use colour.
 .SH FILES
 .TP
 .I \(ti/.scribble
-The configuration file.
+The config file.
 .TP
 .I \(ti/.config/scribble/.env
-The configuration file on Linux when there is no
+The config file on Linux when there is no
 .IR \(ti/.scribble .
 With
 .B XDG_CONFIG_HOME

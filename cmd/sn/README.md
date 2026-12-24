@@ -399,8 +399,10 @@ r1  2026-10-18 21:30  create  Draft
 ```
 
 The reason is `create`, `edit`, `rename`, `link-rewrite` (another note was
-renamed and a `[[link]]` in this one was fixed), `restore`, `delete` or
-`undelete`. Saves made within a few minutes of each other are kept as one
+renamed and a `[[link]]` in this one was fixed), `autolink`, `share-edit`
+(edited through an edit link), `restore`, `delete`, `undelete`, or
+`filemaker-conflict` or `conflict-kept-app` (a sync conflict with
+FileMaker). Saves made within a few minutes of each other are kept as one
 version, so revision numbers can have gaps.
 
 ### diff
