@@ -86,8 +86,8 @@ func (ui *UI) setupMenu() {
 	)
 	ui.w.SetMainMenu(ui.menu)
 	// The window only runs menu shortcuts with a modifier, so F1 and F2 are
-	// caught here with nothing focused and by the note list after a click
-	// on it. The text fields catch F1.
+	// caught here with nothing focused, and by the project selector, note
+	// list and viewer after a click on them. The text fields catch F1.
 	ui.w.Canvas().SetOnTypedKey(func(e *fyne.KeyEvent) { ui.typedKey(e) })
 }
 
@@ -162,8 +162,8 @@ func (ui *UI) newToolbarButton(label string, action func()) *widget.Button {
 	return b
 }
 
-// typedKey handles a key press that reached no widget, or the note list or
-// viewer. It reports whether it used the key.
+// typedKey handles a key press that reached no widget, or one that passes
+// its keys here first. It reports whether it used the key.
 func (ui *UI) typedKey(e *fyne.KeyEvent) bool {
 	switch e.Name {
 	case fyne.KeyF1:
@@ -265,6 +265,20 @@ func (l *NoteList) FocusGained() {
 func (l *NoteList) TypedKey(e *fyne.KeyEvent) {
 	if !l.ui.typedKey(e) {
 		l.List.TypedKey(e)
+	}
+}
+
+// ProjectSelect is the project selector. It passes key presses to typedKey
+// first, as NoteList does: a click on it leaves it focused.
+type ProjectSelect struct {
+	widget.Select
+	ui *UI
+}
+
+// TypedKey is called when a key is pressed while the selector has focus.
+func (s *ProjectSelect) TypedKey(e *fyne.KeyEvent) {
+	if !s.ui.typedKey(e) {
+		s.Select.TypedKey(e)
 	}
 }
 

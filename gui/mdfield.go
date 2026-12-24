@@ -109,7 +109,7 @@ func (f *TextField) TypedShortcut(s fyne.Shortcut) {
 			}
 			return
 		case *desktop.CustomShortcut:
-			if fm := formatKeys[s.KeyName]; fm != nil && s.Modifier == fyne.KeyModifierShortcutDefault {
+			if fm := formatKeys[*s]; fm != nil {
 				f.format(fm)
 				return
 			}

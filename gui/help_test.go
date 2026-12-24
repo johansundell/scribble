@@ -4,6 +4,7 @@ import (
 	"errors"
 	"html"
 	"html/template"
+	"maps"
 	"net/url"
 	"regexp"
 	"slices"
@@ -115,22 +116,26 @@ func TestShortcutsListHasEveryShortcut(t *testing.T) {
 	menuItem(t, w, "Help", "Keyboard shortcuts").Action()
 	keys := shortcutKeys(t, w)
 
-	var all []string
-	for _, k := range keys {
-		all = append(all, strings.Split(k, " / ")...)
+	// A row for several items has as many keys, or one for them all.
+	byItem := map[string]string{}
+	for action, k := range keys {
+		items, each := strings.Split(action, " / "), strings.Split(k, " / ")
+		for i, item := range items {
+			byItem[item] = each[min(i, len(each)-1)]
+		}
 	}
 	for _, menu := range w.MainMenu().Items {
 		for _, item := range menu.Items {
 			if item.Shortcut == nil {
 				continue
 			}
-			if want := gui.ShortcutTextForTest(item.Shortcut); !slices.Contains(all, want) {
-				t.Errorf("%s > %s (%s) has no row", menu.Label, item.Label, want)
+			if want, got := gui.ShortcutTextForTest(item.Shortcut), byItem[strings.TrimSuffix(item.Label, "…")]; got != want {
+				t.Errorf("%s > %s has the keys %q in the list, want %q", menu.Label, item.Label, got, want)
 			}
 		}
 	}
 	for _, key := range gui.FormatKeysForTest() {
-		if want := gui.ShortcutTextForTest(ctrl(key)); !slices.Contains(all, want) {
+		if want := gui.ShortcutTextForTest(&key); !slices.Contains(slices.Collect(maps.Values(byItem)), want) {
 			t.Errorf("the formatting shortcut %s has no row", want)
 		}
 	}
@@ -175,7 +180,8 @@ func TestShortcutsListShowsTheGlobalHotkeys(t *testing.T) {
 		{"any spelling", " alt + control+n", "shift+CTRL+f12", 0, "Ctrl+" + alt + "+N", "Ctrl+Shift+F12"},
 		{"off", "none", "OFF", 0, "Off", "Off"},
 		{"taken by another app", "", "", hotkey.KeyN, "Ctrl+" + alt + "+N (not working)", "Ctrl+" + alt + "+S"},
-		{"bad syntax", "Ctrl+Bogus", "n", 0, "Ctrl+Bogus (not working)", "N (not working)"},
+		{"bad syntax", "Ctrl+Bogus", "n", 0, "Ctrl+Bogus (not working)", "n (not working)"},
+		{"more bad syntax", "Ctrl+å", "Ctrl+Foo+N", 0, "Ctrl+å (not working)", "Ctrl+Foo+N (not working)"},
 		{"the same keys", "Ctrl+Alt+N", "alt+ctrl+n", 0, "Ctrl+" + alt + "+N", "Ctrl+" + alt + "+N (not working)"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
@@ -246,6 +252,17 @@ func TestF1OpensTheShortcuts(t *testing.T) {
 	clickNote(t, ui)
 	w.Canvas().Focused().TypedKey(f1)
 	check("the note list")
+
+	test.Tap(ui.Project) // opens its choices and keeps the focus
+	w.Canvas().Overlays().Top().Hide()
+	for _, o := range w.Canvas().Overlays().List() {
+		w.Canvas().Overlays().Remove(o)
+	}
+	if w.Canvas().Focused() != ui.Project {
+		t.Fatal("clicking the project selector should focus it")
+	}
+	w.Canvas().Focused().TypedKey(f1)
+	check("the project selector")
 
 	w.Canvas().Focus(ui.Search)
 	w.Canvas().Focused().TypedKey(f1)

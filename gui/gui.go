@@ -39,7 +39,7 @@ const allNotes = "All notes"
 // UI is the main window's content. The widgets are exported so tests can
 // drive the window the way a user does.
 type UI struct {
-	Project *widget.Select // allNotes or a #project the list is narrowed to
+	Project *ProjectSelect // allNotes or a #project the list is narrowed to
 	Search  *TextField
 	List    *NoteList
 	Viewer  *Viewer         // view mode: the open note rendered as Markdown
@@ -141,8 +141,12 @@ func New(w fyne.Window, c *client.Client, store *offline.Store) *UI {
 			ui.unlessUnsaved(func() { ui.load(id) })
 		}
 	}
-	ui.Project = widget.NewSelect([]string{allNotes}, func(string) { ui.refresh() })
-	ui.Project.Selected = allNotes
+	ui.Project = &ProjectSelect{ui: ui, Select: widget.Select{
+		Options:   []string{allNotes},
+		Selected:  allNotes,
+		OnChanged: func(string) { ui.refresh() },
+	}}
+	ui.Project.ExtendBaseWidget(ui.Project)
 	ui.Search = newTextField(ui)
 	ui.Search.SetPlaceHolder("Search")
 	ui.Search.OnChanged = func(string) { ui.refresh() }

@@ -65,15 +65,24 @@ var hotkeyKeys = map[string]hotkey.Key{
 	"f17": hotkey.KeyF17, "f18": hotkey.KeyF18, "f19": hotkey.KeyF19, "f20": hotkey.KeyF20,
 }
 
+// resolveHotkey is the hotkey specification to use for spec: fallback when it
+// is empty, and "" when it disables the hotkey.
+func resolveHotkey(spec, fallback string) string {
+	spec = strings.TrimSpace(spec)
+	switch strings.ToLower(spec) {
+	case "":
+		return fallback
+	case "none", "off":
+		return ""
+	}
+	return spec
+}
+
 // ParseHotkey parses a hotkey specification like "Ctrl+Alt+N". An empty spec
 // uses fallback; "none" or "off" disables the hotkey and returns (nil, 0, nil).
 func ParseHotkey(spec, fallback string) ([]hotkey.Modifier, hotkey.Key, error) {
-	spec = strings.TrimSpace(spec)
+	spec = resolveHotkey(spec, fallback)
 	if spec == "" {
-		spec = fallback
-	}
-	switch strings.ToLower(spec) {
-	case "none", "off":
 		return nil, 0, nil
 	}
 
@@ -101,47 +110,43 @@ func ParseHotkey(spec, fallback string) ([]hotkey.Modifier, hotkey.Key, error) {
 
 // hotkeyState is a global hotkey as Help > Keyboard shortcuts shows it.
 type hotkeyState struct {
-	keys    string // in words; "" when it is off
+	spec    string // "" when it is off
 	working bool
 }
 
 func (h hotkeyState) String() string {
 	switch {
-	case h.keys == "":
+	case h.spec == "":
 		return "Off"
 	case !h.working:
-		return h.keys + " (not working)"
+		return hotkeyText(h.spec) + " (not working)"
 	}
-	return h.keys
+	return hotkeyText(h.spec)
 }
 
 // hotkeyText is a hotkey specification in words, written the same way
-// whatever its spelling: "control+alt+n" is "Ctrl+Alt+N". What ParseHotkey
-// would refuse stays as it is.
+// whatever its spelling: "control+alt+n" is "Ctrl+Alt+N". One ParseHotkey
+// refuses stays as it is.
 func hotkeyText(spec string) string {
-	parts := strings.Split(spec, "+")
+	parsed, _, err := ParseHotkey(spec, "")
+	if err != nil {
+		return spec
+	}
 	var mods fyne.KeyModifier
-	var unknown string
-	for _, p := range parts[:len(parts)-1] {
-		p = strings.TrimSpace(p)
-		switch m, ok := hotkeyModifiers[strings.ToLower(p)]; {
-		case !ok:
-			unknown += p + "+"
-		case m == ModCtrl:
+	for _, m := range parsed {
+		switch m {
+		case ModCtrl:
 			mods |= fyne.KeyModifierControl
-		case m == ModShift:
+		case ModShift:
 			mods |= fyne.KeyModifierShift
-		case m == ModAlt:
+		case ModAlt:
 			mods |= fyne.KeyModifierAlt
-		case m == ModSuper:
+		case ModSuper:
 			mods |= fyne.KeyModifierSuper
 		}
 	}
-	key := strings.TrimSpace(parts[len(parts)-1])
-	if _, ok := hotkeyKeys[strings.ToLower(key)]; ok {
-		key = strings.ToLower(key)
-	}
-	return unknown + keysText(mods, key, runtime.GOOS)
+	key := spec[strings.LastIndex(spec, "+")+1:]
+	return keysText(mods, strings.ToLower(strings.TrimSpace(key)), runtime.GOOS)
 }
 
 // BindHotkey listens for keydown events and opens a new note on the Fyne UI
@@ -201,18 +206,8 @@ func (ui *UI) RegisterHotkeys(newNoteSpec, showSpec string) []func() error {
 		unregister = append(unregister, unreg)
 		return true
 	}
-	// keys is spec in words, "" when it turns the hotkey off.
-	keys := func(spec, fallback string) string {
-		switch spec = strings.TrimSpace(spec); strings.ToLower(spec) {
-		case "":
-			spec = fallback
-		case "none", "off":
-			return ""
-		}
-		return hotkeyText(spec)
-	}
-	ui.newNoteHotkey = hotkeyState{keys: keys(newNoteSpec, DefaultHotkey)}
-	ui.showHotkey = hotkeyState{keys: keys(showSpec, DefaultShowHotkey)}
+	ui.newNoteHotkey = hotkeyState{spec: resolveHotkey(newNoteSpec, DefaultHotkey)}
+	ui.showHotkey = hotkeyState{spec: resolveHotkey(showSpec, DefaultShowHotkey)}
 
 	newMods, newKey, err := ParseHotkey(newNoteSpec, DefaultHotkey)
 	if err != nil {

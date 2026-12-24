@@ -9,6 +9,7 @@ import (
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/dialog"
+	"fyne.io/fyne/v2/driver/desktop"
 	"fyne.io/fyne/v2/layout"
 	"fyne.io/fyne/v2/widget"
 )
@@ -67,11 +68,11 @@ func (ui *UI) showMarkdownHelp() { ui.showHelp("Markdown help", markdownRows(), 
 // toolbar's order.
 var formatRows = []struct {
 	name string
-	key  fyne.KeyName
+	keys desktop.CustomShortcut
 }{
-	{"Bold", fyne.KeyB},
-	{"Italic", fyne.KeyI},
-	{"Link", fyne.KeyK},
+	{"Bold", boldKeys},
+	{"Italic", italicKeys},
+	{"Link", linkKeys},
 }
 
 // showShortcuts opens the Keyboard shortcuts dialog.
@@ -116,7 +117,7 @@ func (ui *UI) shortcutRows() []helpRow {
 
 	heading("In the editor")
 	for _, f := range formatRows {
-		add(f.name, shortcutText(ctrl(f.key)))
+		add(f.name, shortcutText(&f.keys))
 	}
 	add("Continue a list", keysText(0, "Enter", runtime.GOOS))
 	add("Plain new line", keysText(fyne.KeyModifierShift, "Enter", runtime.GOOS))
