@@ -88,7 +88,9 @@ func TestWebNavBrowser(t *testing.T) {
 			Current int
 		}
 		for i := 0; i < 50 && home.Text != "Select a note or press n to create one."; i++ {
-			d.execInto(&home, `return {text: document.querySelector(".note-view .home-help p").textContent.trim(),
+			// The address changes before the page does.
+			d.execInto(&home, `var p = document.querySelector(".note-view .home-help p");
+				return {text: p ? p.textContent.trim() : "",
 				current: document.querySelectorAll('.note-items a[aria-current]').length}`)
 			time.Sleep(100 * time.Millisecond)
 		}
