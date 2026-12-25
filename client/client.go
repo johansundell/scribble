@@ -75,6 +75,10 @@ type Client struct {
 	// authMu guards Token, RefreshToken, Expiry and RefreshExpiry once
 	// requests start, and lets one request at a time refresh them.
 	authMu sync.Mutex
+	// waitedForSaved is set once the server refused the login in use and a
+	// request waited the full savedWait for another to be saved (#273). New
+	// tokens clear it. Guarded by authMu.
+	waitedForSaved bool
 
 	mu            sync.Mutex
 	serverVersion string // X-Version of the last answer

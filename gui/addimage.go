@@ -280,7 +280,11 @@ func (ui *UI) imageTrouble(failed []imageFailure) string {
 		if len(names[why]) > 1 {
 			verb = " weren't added: "
 		}
-		out = append(out, strings.Join(names[why], ", ")+verb+why+".")
+		end := "."
+		if strings.HasSuffix(why, "…") { // as in "File > Settings…"
+			end = ""
+		}
+		out = append(out, strings.Join(names[why], ", ")+verb+why+end)
 	}
 	return strings.Join(out, " ")
 }

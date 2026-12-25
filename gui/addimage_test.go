@@ -472,3 +472,11 @@ func TestTypingWhileAPasteWaits(t *testing.T) {
 	a.arrive(1)
 	a.assertText("other")
 }
+
+func TestImageRefusedWithTheLogin(t *testing.T) {
+	a := newAdding(t, "note")
+	a.c.SetTokens(client.Tokens{Access: "refused"})
+	a.drop(a.file("one.png", pngOf(t, picture(1, 1))))
+	a.arrive(1)
+	a.assertStatus("one.png wasn't added: The server no longer accepts this login. Log in again in File > Settings…")
+}

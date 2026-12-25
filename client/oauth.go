@@ -100,6 +100,7 @@ func (c *Client) SetTokens(tok Tokens) {
 
 // setTokensLocked is SetTokens with authMu held.
 func (c *Client) setTokensLocked(tok Tokens) {
+	c.waitedForSaved = false
 	c.Token, c.RefreshToken, c.Expiry, c.RefreshExpiry = tok.Access, tok.Refresh, tok.Expiry, tok.RefreshExpiry
 }
 
@@ -225,8 +226,10 @@ func (c *Client) refreshLocked(ctx context.Context) error {
 }
 
 // useSavedLocked switches to the saved login when it is another than the one
-// in use, waiting up to savedWait for that, and reports whether it did. Call
-// with authMu held.
+// in use, and reports whether it did. It waits up to savedWait for that, but
+// only until one wait for the login in use has run its full time: after that
+// it reads the saved login once, so a refused login doesn't hold up every
+// request (#273). Call with authMu held.
 func (c *Client) useSavedLocked(ctx context.Context) bool {
 	if c.SavedTokens == nil {
 		return false
@@ -238,7 +241,8 @@ func (c *Client) useSavedLocked(ctx context.Context) bool {
 			c.setTokensLocked(tok)
 			return true
 		}
-		if time.Now().After(deadline) {
+		if c.waitedForSaved || time.Now().After(deadline) {
+			c.waitedForSaved = true
 			return false
 		}
 		select {

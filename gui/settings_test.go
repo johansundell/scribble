@@ -10,6 +10,7 @@ import (
 	"fyne.io/fyne/v2/canvas"
 	"fyne.io/fyne/v2/test"
 	"fyne.io/fyne/v2/widget"
+	"github.com/johansundell/scribble/client"
 	"github.com/johansundell/scribble/gui"
 )
 
@@ -187,5 +188,24 @@ func TestSettingsSaysWhichFieldsTheEnvironmentOverrides(t *testing.T) {
 	tapDialogButton(t, w, "Save")
 	if len(saved) != 1 || saved[0].Code != "123456" {
 		t.Errorf("saved %v, want the login saved for the .env file", saved)
+	}
+}
+
+// A refused login says what to do about it, which is not to log in again
+// when the environment sets the token (#273).
+func TestRefusedLoginSaysWhatToDo(t *testing.T) {
+	c := newServer(t)
+	ui, _ := open(t, c)
+	c.SetTokens(client.Tokens{Access: "refused"})
+
+	ui.Sync()
+	if want := "The server no longer accepts this login. Log in again in File > Settings…"; ui.Status.Text != want {
+		t.Errorf("status says %q, want %q", ui.Status.Text, want)
+	}
+
+	ui.Overridden = gui.Overridden{Token: true}
+	ui.Sync()
+	if want := "The server rejected SCRIBBLE_TOKEN."; ui.Status.Text != want {
+		t.Errorf("with SCRIBBLE_TOKEN set in the environment, status says %q, want %q", ui.Status.Text, want)
 	}
 }

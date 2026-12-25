@@ -17,6 +17,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/johansundell/scribble/auth"
 	"github.com/johansundell/scribble/client"
+	"github.com/johansundell/scribble/envfile"
 	"github.com/johansundell/scribble/gui"
 	"github.com/johansundell/scribble/handlers"
 	"github.com/johansundell/scribble/oauth"
@@ -147,6 +148,134 @@ func TestLoginWithACode(t *testing.T) {
 		t.Fatal(err)
 	}
 	if env := readEnvFile(t, path); env[envToken] == tok.Access || env[envToken] != c.Tokens().Access {
+		t.Errorf("the renewed token was not saved: %v", env)
+	}
+}
+
+// loggedIn starts a server, logs in to it and saves that in a .env file. It
+// returns the app's client for that login, and the file's path.
+func loggedIn(t *testing.T) (*client.Client, string) {
+	t.Helper()
+	for _, k := range []string{envURL, envToken, envRefresh, envExpiry, envRefreshExpiry} {
+		t.Setenv(k, "")
+	}
+	srvURL := newOAuthServerURL(t)
+	path := filepath.Join(t.TempDir(), ".env")
+	tok, err := login(path, "dev", gui.Settings{URL: srvURL, Code: loginCode()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return newClient(srvURL, "dev", tok, func() (string, error) { return path, nil }), path
+}
+
+// renewElsewhere renews c's login as another program would, which ends the
+// tokens c holds, and returns the new ones.
+func renewElsewhere(t *testing.T, c *client.Client) client.Tokens {
+	t.Helper()
+	other := client.New(c.BaseURL, "")
+	other.ClientID = client.ClientCLI
+	other.SetTokens(c.Tokens())
+	if err := other.Refresh(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	return other.Tokens()
+}
+
+// A login that another program sharing the .env file renewed while the app is
+// open is used (#273).
+func TestLoginRenewedByAnotherProgram(t *testing.T) {
+	c, path := loggedIn(t)
+	renewed := renewElsewhere(t, c)
+	if err := envfile.Write(path, tokenVars(renewed)); err != nil {
+		t.Fatal(err)
+	}
+	// The address in the environment doesn't matter, only the file's.
+	t.Setenv(envURL, "https://elsewhere.example")
+	if _, err := c.List(context.Background(), ""); err != nil {
+		t.Fatalf("list after another program renewed the login: %v", err)
+	}
+	if got := c.Tokens(); got.Access != renewed.Access || got.Refresh != renewed.Refresh {
+		t.Errorf("the client holds %+v, want %+v", got, renewed)
+	}
+}
+
+func TestSavedTokensOnlyForTheSameServer(t *testing.T) {
+	path := filepath.Join(t.TempDir(), ".env")
+	t.Setenv(envURL, "https://a.example")
+	for _, tc := range []struct {
+		name, server, file string
+		want               string
+	}{
+		{"same server", "https://a.example", "SCRIBBLE_URL=https://a.example/\n", "a"},
+		{"another server", "https://a.example", "SCRIBBLE_URL=https://b.example\n", ""},
+		{"no address, on the default server", client.DefaultURL, "", "a"},
+		{"no address, on another server", "https://a.example", "", ""},
+		{"unreadable", "https://a.example", "SCRIBBLE_URL=https://a.example\n!\n", ""},
+	} {
+		if err := os.WriteFile(path, []byte(tc.file+"SCRIBBLE_TOKEN=a\nSCRIBBLE_REFRESH_TOKEN=r\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		c := newClient(tc.server, "dev", client.Tokens{}, func() (string, error) { return path, nil })
+		if got := c.SavedTokens(); got.Access != tc.want {
+			t.Errorf("%s: SavedTokens = %+v, want access token %q", tc.name, got, tc.want)
+		}
+	}
+	c := newClient("https://a.example", "dev", client.Tokens{}, func() (string, error) { return path + ".missing", nil })
+	if got := c.SavedTokens(); got != (client.Tokens{}) {
+		t.Errorf("missing file: SavedTokens = %+v", got)
+	}
+}
+
+// Renewed tokens are not saved over the login to another server, made in
+// Settings while the app still runs on this one, but the app uses them (#273).
+func TestRenewedLoginIsNotSavedForAnotherServer(t *testing.T) {
+	for name, file := range map[string]string{
+		"another server": "SCRIBBLE_URL=https://b.example\nSCRIBBLE_TOKEN=b\nSCRIBBLE_REFRESH_TOKEN=rb\n",
+		"unreadable":     "SCRIBBLE_TOKEN=b\n!\n",
+		"missing":        "",
+	} {
+		t.Run(name, func(t *testing.T) {
+			c, path := loggedIn(t)
+			first := c.Tokens()
+			if err := os.Remove(path); err != nil {
+				t.Fatal(err)
+			}
+			if file != "" {
+				if err := os.WriteFile(path, []byte(file), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			t.Setenv(envToken, "b")
+			if err := c.Refresh(context.Background()); err != nil {
+				t.Fatal(err)
+			}
+			if got, _ := os.ReadFile(path); string(got) != file {
+				t.Errorf("the .env file holds %q, want %q", got, file)
+			}
+			if got := os.Getenv(envToken); got != "b" {
+				t.Errorf("%s in the environment is now %q", envToken, got)
+			}
+			if c.Tokens().Access == first.Access {
+				t.Error("the client does not use the renewed login")
+			}
+			if _, err := c.List(context.Background(), ""); err != nil {
+				t.Errorf("list with the renewed login: %v", err)
+			}
+		})
+	}
+}
+
+// An app started with a token from the environment has no refresh token until
+// it logs in through Settings. That login's renewals are saved too (#273).
+func TestRenewedLoginIsSavedAfterStartingWithAStaticToken(t *testing.T) {
+	c, path := loggedIn(t)
+	tok := c.Tokens()
+	c = newClient(c.BaseURL, "dev", client.Tokens{Access: "static"}, func() (string, error) { return path, nil })
+	c.SetTokens(tok)
+	if err := c.Refresh(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if env := readEnvFile(t, path); env[envToken] != c.Tokens().Access {
 		t.Errorf("the renewed token was not saved: %v", env)
 	}
 }
