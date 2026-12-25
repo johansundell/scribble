@@ -3,8 +3,10 @@ package main
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"strings"
+	"sync"
 	"time"
 
 	"fyne.io/fyne/v2"
@@ -13,6 +15,7 @@ import (
 	"github.com/johansundell/scribble/client"
 	"github.com/johansundell/scribble/envfile"
 	"github.com/johansundell/scribble/gui"
+	"github.com/joho/godotenv"
 )
 
 // The variables a login is saved in (#184, ADR 14). SCRIBBLE_TOKEN holds
@@ -50,17 +53,59 @@ func login(path, ver string, s gui.Settings) (client.Tokens, error) {
 	return tok, saveLogin(path, url, tok)
 }
 
+// savingLogin keeps a login in Settings out of the time between saveTokens
+// checking which server the .env file is for and writing it.
+var savingLogin sync.Mutex
+
 // saveLogin writes url and tok to the .env file at path and sets them in
 // this process's environment too.
 func saveLogin(path, url string, tok client.Tokens) error {
+	savingLogin.Lock()
+	defer savingLogin.Unlock()
 	vars := tokenVars(tok)
 	vars[envURL] = url
 	return saveVars(path, vars)
 }
 
-// saveTokens writes renewed tokens as saveLogin does.
-func saveTokens(path string, tok client.Tokens) error {
+// saveTokens writes tokens renewed on server as saveLogin does. It leaves a
+// file that is not for server, or cannot be read, as it is and returns an
+// error: after logging in to another server in Settings, the file holds that
+// login (#273).
+func saveTokens(path, server string, tok client.Tokens) error {
+	savingLogin.Lock()
+	defer savingLogin.Unlock()
+	if _, err := fileTokens(path, server); err != nil {
+		return err
+	}
 	return saveVars(path, tokenVars(tok))
+}
+
+// fileTokens reads the login in the .env file at path, whatever the
+// environment holds. It is an error if the file is for another server than
+// server; without an address it is for the default one.
+func fileTokens(path, server string) (client.Tokens, error) {
+	vars, err := godotenv.Read(path)
+	if err != nil {
+		return client.Tokens{}, fmt.Errorf("cannot read the .env file: %w", err)
+	}
+	url := vars[envURL]
+	if url == "" {
+		url = client.DefaultURL
+	}
+	if strings.TrimRight(url, "/") != strings.TrimRight(server, "/") {
+		return client.Tokens{}, fmt.Errorf("%s holds the login to %s, not %s", path, url, server)
+	}
+	return tokensFrom(func(name string) string { return vars[name] }), nil
+}
+
+// tokensFrom is the login in the variables get returns, the reverse of
+// tokenVars.
+func tokensFrom(get func(string) string) client.Tokens {
+	tok := client.Tokens{Access: get(envToken), Refresh: get(envRefresh)}
+	// An unreadable expiry is zero: the token is used until refused.
+	tok.Expiry, _ = time.Parse(time.RFC3339, get(envExpiry))
+	tok.RefreshExpiry, _ = time.Parse(time.RFC3339, get(envRefreshExpiry))
+	return tok
 }
 
 func tokenVars(tok client.Tokens) map[string]string {
@@ -89,14 +134,10 @@ func saveVars(path string, vars map[string]string) error {
 // (overridden) is used as it is: the saved refresh token does not belong
 // to it.
 func savedLogin(overridden gui.Overridden) client.Tokens {
-	tok := client.Tokens{Access: os.Getenv(envToken)}
-	if !overridden.Token {
-		tok.Refresh = os.Getenv(envRefresh)
-		// An unreadable expiry is zero: the token is used until refused.
-		tok.Expiry, _ = time.Parse(time.RFC3339, os.Getenv(envExpiry))
-		tok.RefreshExpiry, _ = time.Parse(time.RFC3339, os.Getenv(envRefreshExpiry))
+	if overridden.Token {
+		return client.Tokens{Access: os.Getenv(envToken)}
 	}
-	return tok
+	return tokensFrom(os.Getenv)
 }
 
 // takeAppearance is the look saved in the environment, which holds the .env

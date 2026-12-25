@@ -955,7 +955,7 @@ func (ui *UI) synced(r offline.Report, err error) {
 	}
 	if len(refused) > 0 {
 		e := refused[0]
-		msg := "\"" + notes.TitleOf(e.Body) + "\" could not be synced. " + explain(e.Err) + " Open the note to sort it out."
+		msg := "\"" + notes.TitleOf(e.Body) + "\" could not be synced. " + ui.explain(e.Err) + " Open the note to sort it out."
 		if more := len(refused) - 1; more > 0 {
 			msg += " " + strconv.Itoa(more) + " more edits could not be synced either."
 		}
@@ -1092,7 +1092,7 @@ func (ui *UI) serverTrouble(err error, ifUnreachable string) string {
 	case client.IsUpgradeRequired(err):
 		ui.setOutdated()
 	}
-	return explain(err)
+	return ui.explain(err)
 }
 
 // report shows err in the status line and reports whether there was one.
@@ -1101,20 +1101,23 @@ func (ui *UI) report(err error) bool {
 		ui.setOutdated()
 	}
 	if err != nil {
-		ui.Status.SetText(explain(err))
+		ui.Status.SetText(ui.explain(err))
 	}
 	return err != nil
 }
 
 // explain turns a server error into a sentence for the status line.
-func explain(err error) string {
+func (ui *UI) explain(err error) string {
 	switch {
 	case client.IsStale(err):
 		return "The note was changed elsewhere since you started editing. Your edit is still open: save it again to choose between overwriting that version and reloading it."
 	case client.IsTitleTaken(err):
 		return "Another note already has that title."
 	case client.IsUnauthorized(err):
-		return "The server rejected SCRIBBLE_TOKEN."
+		if ui.Overridden.Token {
+			return "The server rejected SCRIBBLE_TOKEN."
+		}
+		return "The server no longer accepts this login. Log in again in File > Settings…"
 	case client.IsUpgradeRequired(err):
 		return tooOld
 	}

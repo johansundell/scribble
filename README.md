@@ -93,7 +93,8 @@ sn import notes.zip    # skips titles that exist; --overwrite replaces them
 # the scribble-gui binary. Optional SCRIBBLE_HOTKEY (default Ctrl+Alt+N) and
 # SCRIBBLE_SHOW_HOTKEY (default Ctrl+Alt+S) are read from it too, and
 # View > Appearance… saves FYNE_THEME and SCRIBBLE_STYLE there; the
-# environment wins.
+# environment wins. sn may share that .env (see cmd/sn/README.md): a login
+# either one renews is used by the other, also while the app is open.
 make build-gui
 ./scribble-gui
 ```

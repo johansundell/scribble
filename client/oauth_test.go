@@ -335,6 +335,48 @@ func TestRefusedLoginNotRenewedElsewhere(t *testing.T) {
 	}
 }
 
+// Only the first request after a login is refused waits for another process
+// to save a renewed one; later ones read the saved login once (#273).
+func TestRefusedLoginWaitsOnce(t *testing.T) {
+	t.Parallel()
+	c, renewed := renewedElsewhere(t, oauth.Config{})
+	refused := c.Tokens()
+	saved, reads := refused, 0
+	c.SavedTokens = func() client.Tokens { reads++; return saved }
+	// list sends a request and returns how often it read the saved login.
+	list := func(ctx context.Context) (int, error) {
+		reads = 0
+		_, err := c.List(ctx, "")
+		return reads, err
+	}
+	wantRefused := func(when string, ctx context.Context, once bool) {
+		t.Helper()
+		n, err := list(ctx)
+		if !client.IsUnauthorized(err) {
+			t.Fatalf("%s: err = %v, want 401", when, err)
+		}
+		if (n == 1) != once || n == 0 {
+			t.Errorf("%s: read the saved login %d times, want once: %v", when, n, once)
+		}
+	}
+
+	short, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
+	defer cancel()
+	ctx := context.Background()
+	wantRefused("a wait cut short", short, false)
+	wantRefused("the full wait", ctx, false)
+	wantRefused("after the full wait", ctx, true)
+	wantRefused("and again", ctx, true)
+
+	c.SetTokens(refused)
+	wantRefused("after a new login", ctx, false)
+
+	saved = renewed
+	if n, err := list(ctx); err != nil || n != 1 {
+		t.Errorf("with a renewed login saved: %v after %d reads, want it used after one", err, n)
+	}
+}
+
 // Without a refresh token there is nothing to renew.
 func TestRefreshWithoutRefreshToken(t *testing.T) {
 	c := newClient(t)
