@@ -378,7 +378,16 @@ limit stays. Never set it on a server with notes of your own.
   proxies, so nobody else can pick their own address.
 - Web pages are never request-logged and are sent with
   `Cache-Control: no-store`.
-- **The editor** is GitHub-style: a formatting toolbar, Write / Preview
+- **The editor** is live: headings, bold, lists, links and so on look
+  formatted as you type, and the Markdown marks are hidden unless the cursor
+  is on them. A click on a task's box ticks it. The note is still plain
+  Markdown, and opening it never changes its text. 🎨 at the top of the page
+  switches between this **Live** editor and the **Plain** one, which shows the
+  Markdown as text; the choice is saved in the browser. The live editor is
+  [CodeMirror 6](https://codemirror.net/) (MIT), vendored in
+  `assets/js/vendor/codemirror/` and updated with
+  `scripts/build-codemirror.sh`. (#301)
+- **Both editors** are GitHub-style: a formatting toolbar, Write / Preview
   tabs, `Ctrl+B` / `Ctrl+I` / `Ctrl+K` (Cmd on macOS) for bold, italic and
   link, `Ctrl+Shift+P` to switch tabs, lists that continue on Enter, and
   smart paste (a URL over selected text makes a link, spreadsheet cells make

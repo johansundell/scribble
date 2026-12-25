@@ -7,7 +7,7 @@ import (
 )
 
 // TestWebCodeBlockBrowser checks in Chrome that the toolbar's Code block
-// button puts in a fenced block (#176). It needs a WebDriver server, as
+// button puts in a fenced block (#176), in the plain editor. It needs a WebDriver server, as
 // TestWebPhoneBrowser does.
 func TestWebCodeBlockBrowser(t *testing.T) {
 	wd := os.Getenv("SCRIBBLE_WEBDRIVER")
@@ -17,6 +17,7 @@ func TestWebCodeBlockBrowser(t *testing.T) {
 	srv, ns := newBrowserServer(t, "# Alpha\nrun go test now")
 	d := newDriver(t, wd, 1024, 768, 1, false)
 	d.login(srv)
+	d.usePlainEditor()
 	d.open(fmt.Sprintf("%s/note/%d/edit", srv, ns[0].ID))
 	d.waitFor(`return document.querySelector("form.editor").dataset.markdown === "true"`)
 

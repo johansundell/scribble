@@ -1,6 +1,8 @@
 // The web app's Markdown editor (#53): GitHub's toolbar and smart paste, the
 // Write / Preview tabs, the formatting shortcuts and lists that continue on
-// Enter. Without it the editor is the plain textarea from #50.
+// Enter. Without it the editor is the plain textarea from #50. Unless Plain is
+// picked in the Appearance dialog, live.js puts the live editor over that
+// textarea (#301).
 import "./vendor/markdown-toolbar-element/markdown-toolbar-element.js";
 import { installLink, installTable } from "./vendor/paste-markdown/paste-markdown.js";
 
@@ -30,6 +32,53 @@ function grow(text) {
 	text.style.height = text.scrollHeight + 2 + "px";
 }
 
+// editorChoice is the editor picked in the Appearance dialog: "live", the
+// default, or "plain". An edit link's page has no dialog but follows a choice
+// saved in the same browser.
+var editorChoice = "live";
+try {
+	if (localStorage.getItem("editor") === "plain") editorChoice = "plain";
+} catch (e) {
+	// Private windows may refuse.
+}
+
+// live is the live editor on show: its textarea, and unmount to end it.
+var live = null;
+
+// showEditor shows form's text in the chosen editor. Until live.js is
+// loaded, or if it can't be, that is the textarea. form's data-editor says
+// which one is on show.
+function showEditor(form) {
+	var text = editorText(form);
+	if (live && (live.text !== text || editorChoice === "plain")) {
+		live.unmount();
+		live = null;
+	}
+	if (editorChoice === "plain") {
+		form.dataset.editor = "plain";
+		grow(text);
+		return;
+	}
+	if (live) return;
+	import("./live.js").then(function (m) {
+		// The choice or the page may have changed meanwhile.
+		if (live || editorChoice !== "live" || !text.isConnected) return;
+		live = { text: text, unmount: m.mount(form, text) };
+		form.dataset.editor = "live";
+	}).catch(function (e) {
+		console.error("The live editor didn't load:", e);
+		form.dataset.editor = "plain";
+	});
+}
+
+// theme.js runs the dialog and tells which editor is picked.
+document.addEventListener("scribble:editor", function (e) {
+	if (e.detail === editorChoice) return;
+	editorChoice = e.detail;
+	var form = document.querySelector("form.editor");
+	if (form && form.dataset.markdown) showEditor(form);
+});
+
 // previewRun counts preview requests, so an answer to an older one is dropped.
 var previewRun = 0;
 
@@ -57,6 +106,7 @@ function setup() {
 		grow(text);
 	});
 	grow(text);
+	showEditor(form);
 }
 
 function editorText(form) {
@@ -260,10 +310,12 @@ function hasFiles(e) {
 	return !!e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types, "Files") >= 0;
 }
 
-// dropTarget is the editor's textarea e is over, or null.
+// dropTarget is the textarea of the editor, live or plain, that e is over,
+// or null.
 function dropTarget(e) {
-	var text = e.target.closest && e.target.closest("form.editor #note-text");
-	return text && text.form.dataset.markdown ? text : null;
+	var over = e.target.closest && e.target.closest("form.editor #note-text, form.editor .live-editor");
+	var form = over && over.closest("form.editor");
+	return form && form.dataset.markdown ? editorText(form) : null;
 }
 
 document.addEventListener("dragover", function (e) {
@@ -442,7 +494,8 @@ document.addEventListener("keydown", function (e) {
 		return;
 	}
 	var form = e.target.closest && e.target.closest("form.editor");
-	if (!form || !form.dataset.markdown || e.isComposing) return;
+	// The live editor has its own use for some keys.
+	if (!form || !form.dataset.markdown || e.isComposing || e.defaultPrevented) return;
 	var mod = e.ctrlKey || e.metaKey;
 	var key = e.key.toLowerCase();
 	// With two tabs, either arrow key in the tab list goes to the other one.
@@ -452,7 +505,8 @@ document.addEventListener("keydown", function (e) {
 		showTab(form, editorText(form).hidden ? "write" : "preview");
 		return;
 	}
-	if (e.target !== editorText(form)) return;
+	var plain = e.target === editorText(form);
+	if (!plain && !e.target.closest(".live-editor")) return;
 	// Not behind an edit link, whose editor has no Link to note (#197).
 	if (mod && e.shiftKey && !e.altKey && key === "k" && form.querySelector("[data-note-link]")) {
 		e.preventDefault();
@@ -464,7 +518,8 @@ document.addEventListener("keydown", function (e) {
 		form.querySelector(FORMAT_KEYS[key]).click();
 		return;
 	}
-	if (e.key === "Enter" && !mod && !e.shiftKey && !e.altKey && continueList(e.target)) {
+	// The live editor continues lists itself.
+	if (plain && e.key === "Enter" && !mod && !e.shiftKey && !e.altKey && continueList(e.target)) {
 		e.preventDefault();
 	}
 });

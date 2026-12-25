@@ -29,7 +29,7 @@
 }
 
 /* The other things a style sets (#270, styles.css), and the fonts they pick
-   from. The Markdown editor and code are always in --font-mono. */
+   from. The plain Markdown editor and code are always in --font-mono. */
 :root {
 	--font-system: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 	--font-rounded: ui-rounded, "Arial Rounded MT Bold", system-ui, sans-serif;
@@ -377,6 +377,24 @@ a.button {
 	margin-top: 1rem;
 }
 
+.editor-choices {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 0.5rem;
+}
+
+.appearance h3 {
+	margin: 1rem 0 0.5rem;
+	font-size: 1rem;
+}
+
+.choice-note {
+	display: block;
+	color: var(--muted);
+	font-size: 0.875rem;
+	font-weight: 400;
+}
+
 .choice {
 	min-height: 44px;
 	padding: 0.5rem;
@@ -398,7 +416,8 @@ a.button {
 	font-weight: 600;
 }
 
-.choice[aria-pressed="true"]::after {
+.choice[aria-pressed="true"]:not(:has(.choice-name))::after,
+.choice[aria-pressed="true"] .choice-name::after {
 	content: " ✓" / "";
 }
 
@@ -793,6 +812,181 @@ body.web:has(.app-main) {
 .editor-text:focus-visible {
 	outline: 3px solid var(--accent);
 	outline-offset: 2px;
+}
+
+/* The live editor (#301, live.js). CodeMirror adds its own styles after
+   these, so some need its class name too to win. The textarea under it still
+   takes the focus for a moment when the toolbar is used: it is fixed to the
+   screen, so that doesn't scroll the page. */
+.editor-text.live-under {
+	position: fixed;
+	top: 50%;
+	left: 0;
+	width: 1px;
+	height: 1px !important;
+	min-height: 0;
+	padding: 0;
+	border: 0;
+	opacity: 0;
+	pointer-events: none;
+}
+
+.live-editor.cm-editor {
+	border: 1px solid var(--border);
+	border-radius: var(--radius);
+	background: var(--surface);
+	color: var(--text);
+	/* 16px or more, so phones don't zoom in on focus. */
+	font-size: 1rem;
+}
+
+.live-editor.cm-editor[hidden] {
+	display: none !important;
+}
+
+.live-editor.cm-editor.cm-focused {
+	outline: 3px solid var(--accent);
+	outline-offset: 2px;
+}
+
+.live-editor.cm-editor .cm-scroller {
+	font-family: var(--font);
+	line-height: 1.6;
+}
+
+.live-editor.cm-editor .cm-content {
+	min-height: 50vh;
+	padding: 0.75rem;
+	caret-color: var(--text);
+}
+
+.live-editor.cm-editor .cm-line {
+	padding: 0;
+}
+
+.live-editor.cm-editor .cm-cursor {
+	border-left: 2px solid var(--text);
+}
+
+.live-editor.cm-editor .cm-selectionBackground {
+	background: color-mix(in srgb, var(--accent) 30%, transparent) !important;
+}
+
+.live-heading {
+	font-size: 1rem;
+	font-weight: 700;
+	line-height: 1.3;
+}
+
+.live-h1 {
+	font-size: 1.75rem;
+}
+
+.live-h2 {
+	font-size: 1.4rem;
+}
+
+.live-h3 {
+	font-size: 1.15rem;
+}
+
+.live-bold {
+	font-weight: 700;
+}
+
+.live-italic {
+	font-style: italic;
+}
+
+.live-strike {
+	text-decoration: line-through;
+}
+
+.live-code {
+	padding: 0.1em 0.25em;
+	border-radius: calc(var(--radius) / 2);
+	background: var(--bg);
+	font-family: var(--font-mono);
+	font-size: 0.9em;
+}
+
+.live-link {
+	color: var(--accent);
+	text-decoration: underline;
+}
+
+.live-tag {
+	color: var(--accent);
+}
+
+.live-mark {
+	color: var(--muted);
+	font-style: normal;
+	font-weight: 400;
+}
+
+.live-list-mark {
+	color: var(--accent);
+	font-weight: 600;
+}
+
+.live-editor.cm-editor .live-code-block,
+.live-editor.cm-editor .live-table {
+	font-family: var(--font-mono);
+	font-size: 0.9rem;
+}
+
+.live-editor.cm-editor .live-code-block {
+	padding: 0 0.75rem;
+	background: var(--bg);
+}
+
+.live-editor.cm-editor .live-quote {
+	padding-left: 0.75rem;
+	border-left: 3px solid var(--border);
+	color: var(--muted);
+}
+
+.live-rule {
+	height: 1.6em;
+	background: linear-gradient(var(--border), var(--border)) center / 100% 2px no-repeat;
+}
+
+/* A task's box, drawn small in a larger area to click. */
+.live-task {
+	display: inline-flex;
+	align-items: center;
+	width: 1.75rem;
+	height: 1.75rem;
+	vertical-align: middle;
+	cursor: pointer;
+}
+
+.live-task::before {
+	content: "";
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 1.15rem;
+	height: 1.15rem;
+	border: 2px solid var(--muted);
+	border-radius: calc(var(--radius) / 2);
+	color: var(--accent-text);
+	font-size: 0.875rem;
+	font-weight: 700;
+	line-height: 1;
+}
+
+.live-task[aria-checked="true"]::before {
+	content: "✓" / "";
+	border-color: var(--accent);
+	background: var(--accent);
+}
+
+.live-image {
+	max-width: 100%;
+	height: auto;
+	vertical-align: bottom;
 }
 
 /* The Markdown toolbar and the Write / Preview tabs above the textarea. */
@@ -1329,8 +1523,14 @@ body.web:has(.app-main) {
 		resize: none;
 	}
 
-	.editor-preview {
+	.editor-preview,
+	.live-editor.cm-editor .cm-content {
 		min-height: max(10rem, calc(100dvh - 22rem));
+	}
+
+	.live-task {
+		width: 44px;
+		height: 44px;
 	}
 
 	/* Write / Preview tabs on top, then the toolbar on one row that

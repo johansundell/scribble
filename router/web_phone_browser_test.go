@@ -414,6 +414,8 @@ func (d *webDriver) checkPage(page string) {
 		document.querySelectorAll("a[href], button, input:not([type=hidden]), select, textarea, summary, [role=button]").forEach(function (el) {
 			// checkVisibility also leaves out what a closed <details> holds.
 			if (!el.checkVisibility({visibilityProperty: true})) return;
+			// The live editor's textarea (#301), out of sight and out of reach.
+			if (el.getAttribute("aria-hidden") === "true") return;
 			var inText = el.tagName === "A" && el.closest(".note-body");
 			Array.from(el.getClientRects()).forEach(function (r) {
 				if (r.height < 44 || (!inText && r.width < 44)) {
