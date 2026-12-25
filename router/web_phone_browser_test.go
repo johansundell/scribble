@@ -366,37 +366,32 @@ func (d *webDriver) waitPath(want string) {
 	d.t.Fatalf("at %q, want %q", got, want)
 }
 
-// browserSteps hands out TOTP steps for browser logins, which run on the
-// real clock. A server takes each step's code only once, and one step
-// ahead of now too, so two logins fit in a step: now's and the next one's.
-var browserSteps struct {
-	sync.Mutex
-	last int64
-}
+// browserLogins has the cookies of the first browser that logged in to each
+// test server, by its URL.
+var browserLogins sync.Map
 
-// browserCode is a right code for a browser login that no earlier one
-// used, waiting for the next step when it must.
-func browserCode() string {
-	browserSteps.Lock()
-	defer browserSteps.Unlock()
-	for {
-		now := time.Now().Unix() / 30
-		step := max(now, browserSteps.last+1)
-		if step <= now+1 {
-			browserSteps.last = step
-			return auth.Code(webKey, time.Unix(step*30, 0))
-		}
-		time.Sleep(time.Second)
-	}
-}
-
+// login logs the browser in to srv and leaves it on the home page. A server
+// takes a code only once, and the next one is up to 30 s away (#303), so only
+// the first browser on a server uses a code. The others get its session.
 func (d *webDriver) login(srv string) {
 	d.t.Helper()
 	d.open(srv + "/login")
-	// Each login in a test is a new browser session on the same server, and
-	// a code logs in only once: wait for the next one if it was used.
-	d.exec(`document.getElementById("code").value = arguments[0]; document.querySelector(".login-form").requestSubmit()`, browserCode())
+	if cookies, ok := browserLogins.Load(srv); ok {
+		for _, c := range cookies.([]map[string]any) {
+			d.call("POST", "/cookie", map[string]any{"cookie": c}, nil)
+		}
+		d.open(srv + "/")
+		d.waitPath("/")
+		return
+	}
+	d.exec(`document.getElementById("code").value = arguments[0]; document.querySelector(".login-form").requestSubmit()`, auth.Code(webKey, time.Now()))
 	d.waitPath("/")
+	var cookies []map[string]any
+	d.call("GET", "/cookie", nil, &cookies)
+	if len(cookies) == 0 {
+		d.t.Fatal("no cookie after the login")
+	}
+	browserLogins.Store(srv, cookies)
 }
 
 // checkPage checks that the page doesn't scroll sideways and that every tap
