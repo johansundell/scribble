@@ -137,16 +137,16 @@ func saveLogin(path, url string, tok client.Tokens) error {
 // that was renewed.
 var errOtherLogin = errors.New("the file holds another login, or none")
 
-// saveTokens writes tokens renewed with the refresh token used to the file at
-// path. If the file no longer holds used, it was given another login, logged
-// out or deleted since: it is left as it is and the error is errOtherLogin
-// (#296).
-func saveTokens(path, used string, tok client.Tokens) error {
+// saveTokens writes renewed tokens to the file at path, over the login with
+// the refresh token oldRefresh. If the file no longer holds that one, it was
+// given another login, logged out or deleted since: it is left as it is and
+// the error is errOtherLogin (#296).
+func saveTokens(path, oldRefresh string, tok client.Tokens) error {
 	saved, err := readLogin(path)
 	if err != nil {
 		return err
 	}
-	if saved.Refresh != used {
+	if saved.Refresh != oldRefresh {
 		return errOtherLogin
 	}
 	remove, err := keysIn(path, tokenKeys)

@@ -434,6 +434,42 @@ func TestLoginRenewedElsewhereIsRenewedAndSaved(t *testing.T) {
 	}
 }
 
+// When saving a renewed login fails, the next renewal in the same command
+// saves it (#296).
+func TestFailedSaveIsMadeUpForByTheNext(t *testing.T) {
+	if runtime.GOOS == "windows" || os.Getuid() == 0 {
+		t.Skip("needs a folder that cannot be written to")
+	}
+	clearEnv(t)
+	path := dotfile(t)
+	loginTo(t, newOAuthServerURL(t, oauth.Config{AccessTTL: shortTTL}))
+	if err := runWith(&bytes.Buffer{}, []string{"new", "Ideas", "old"}); err != nil {
+		t.Fatal(err)
+	}
+	home := filepath.Dir(path)
+	if err := os.Chmod(home, 0o500); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.Chmod(home, 0o700) })
+	stderr := captureStderr(t)
+	finish := startEdit(t, "Ideas") // renews to get the note
+	if got := stderr(); !strings.Contains(got, "cannot save the renewed login") {
+		t.Errorf("stderr = %q, want a failed save", got)
+	}
+	if err := os.Chmod(home, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := finish(); err != nil {
+		t.Errorf("edit: %v", err)
+	}
+	if got := stderr(); strings.Contains(got, "another login") {
+		t.Errorf("stderr = %q, want no word of another login", got)
+	}
+	if err := runWith(&bytes.Buffer{}, []string{"ls"}); err != nil {
+		t.Errorf("ls with the saved login: %v", err)
+	}
+}
+
 // Commands started together with an expired access token all work: one
 // renews the login and the others use what it saved (#268).
 func TestCommandsRenewingTheLoginTogether(t *testing.T) {

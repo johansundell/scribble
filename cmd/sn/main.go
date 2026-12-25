@@ -149,17 +149,21 @@ func runWith(stdout io.Writer, args []string) error {
 	c.Name, c.Version, c.ClientID = "cli", Version, client.ClientCLI
 	c.RefreshToken, c.Expiry, c.RefreshExpiry = cfg.Refresh, cfg.Expiry, cfg.RefreshExpiry
 	if cfg.Refresh != "" {
-		// inUse is the refresh token the client uses. The client calls both
-		// functions with its lock held, so inUse needs none.
-		inUse := cfg.Refresh
+		// inFile is the refresh token the file holds as long as nothing but
+		// this command changes it: the one the client uses, or an older one if
+		// saving failed. The client calls both functions with its lock held,
+		// so inFile needs none.
+		inFile := cfg.Refresh
 		// Save renewed tokens for the next run (#184), but only over the
 		// login they renew (#296).
 		c.TokensChanged = func(tok client.Tokens) {
-			err := saveTokens(cfg.Source, inUse, tok)
-			inUse = tok.Refresh
-			if errors.Is(err, errOtherLogin) {
+			err := saveTokens(cfg.Source, inFile, tok)
+			switch {
+			case err == nil:
+				inFile = tok.Refresh
+			case errors.Is(err, errOtherLogin):
 				fmt.Fprintf(os.Stderr, "sn: did not save the renewed login: %s now holds another login, or none\n", sourceLabel(cfg.Source))
-			} else if err != nil {
+			default:
 				fmt.Fprintf(os.Stderr, "sn: cannot save the renewed login to %s: %v\n", sourceLabel(cfg.Source), err)
 			}
 		}
@@ -168,7 +172,7 @@ func runWith(stdout io.Writer, args []string) error {
 		c.SavedTokens = func() client.Tokens {
 			tok := savedTokens(cfg)
 			if tok.Access != "" && tok.Refresh != "" {
-				inUse = tok.Refresh
+				inFile = tok.Refresh
 			}
 			return tok
 		}
