@@ -1,6 +1,6 @@
 // The web app's Markdown editor (#53): GitHub's toolbar and smart paste, the
 // Write / Preview tabs, the formatting shortcuts and lists that continue on
-// Enter. Without it the editor is the plain textarea from #50. Unless Plain is
+// Enter. Without it the editor is the plain textarea from #50. Unless OG is
 // picked in the Appearance dialog, live.js puts the live editor over that
 // textarea (#301).
 import "./vendor/markdown-toolbar-element/markdown-toolbar-element.js";

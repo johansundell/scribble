@@ -43,7 +43,7 @@ func TestWebTheme_Dialog(t *testing.T) {
 // The dialog also picks the note editor (#301), once logged in.
 func TestWebTheme_EditorChoice(t *testing.T) {
 	e := newWebEnv(t)
-	wantBody(t, e.do(get("/", e.login(t))), http.StatusOK, `data-editor-choice="live"`, `data-editor-choice="plain"`)
+	wantBody(t, e.do(get("/", e.login(t))), http.StatusOK, `data-editor-choice="live"`, `data-editor-choice="plain"`, ">Gen Z<", ">OG<")
 	wantNot(t, e.do(get("/login")).Body.String(), "data-editor-choice")
 }
 
