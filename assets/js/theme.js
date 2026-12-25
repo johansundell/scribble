@@ -4,6 +4,9 @@
 // theme for shortcuts.js (t, Alt+T), and keeps the browser's bars and other
 // open tabs in step. The help page has no dialog and only follows. Without
 // JavaScript the page is in the default style and follows the system.
+//
+// The dialog also picks the note editor (#301), live or plain, kept the same
+// way. app.js shows it.
 (function () {
 	"use strict";
 	var THEMES = scribbleLook.themes;
@@ -11,6 +14,8 @@
 	var dialog = document.getElementById("appearance");
 	var themeButtons = document.querySelectorAll("[data-theme-choice]");
 	var styleButtons = document.querySelectorAll("[data-style-choice]");
+	var editorButtons = document.querySelectorAll("[data-editor-choice]");
+	var editor = "live";
 	var theme = THEMES[0];
 	var style = scribbleLook.styles[0];
 
@@ -19,7 +24,7 @@
 	matchMedia("(prefers-color-scheme: dark)").addEventListener("change", apply);
 	// Another tab changed the look (key is null when it cleared everything).
 	window.addEventListener("storage", function (e) {
-		if (e.key === null || e.key === "theme" || e.key === "style") load();
+		if (e.key === null || e.key === "theme" || e.key === "style" || e.key === "editor") load();
 	});
 	// A page that comes back with the Back button missed those events.
 	window.addEventListener("pageshow", function (e) {
@@ -40,6 +45,8 @@
 			if (e.target === dialog) dialog.close();
 			var button = e.target.closest("[data-theme-choice], [data-style-choice]");
 			if (button) pick(button.dataset.themeChoice || theme, button.dataset.styleChoice || style);
+			var editorButton = e.target.closest("[data-editor-choice]");
+			if (editorButton) pickEditor(editorButton.dataset.editorChoice);
 		});
 	}
 
@@ -50,8 +57,28 @@
 			var look = scribbleLook.saved();
 			theme = look.theme;
 			style = look.style;
+			editor = localStorage.getItem("editor") === "plain" ? "plain" : "live";
 		} catch (e) {}
 		apply();
+		applyEditor();
+	}
+
+	function pickEditor(newEditor) {
+		editor = newEditor;
+		try {
+			localStorage.setItem("editor", editor);
+		} catch (e) {
+			// As in pick.
+		}
+		applyEditor();
+	}
+
+	// applyEditor marks the editor in the dialog and tells app.js.
+	function applyEditor() {
+		editorButtons.forEach(function (b) {
+			b.setAttribute("aria-pressed", b.dataset.editorChoice === editor);
+		});
+		document.dispatchEvent(new CustomEvent("scribble:editor", { detail: editor }));
 	}
 
 	function pick(newTheme, newStyle) {

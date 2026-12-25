@@ -40,6 +40,34 @@ func TestWebTheme_Dialog(t *testing.T) {
 	}
 }
 
+// The dialog also picks the note editor (#301), once logged in.
+func TestWebTheme_EditorChoice(t *testing.T) {
+	e := newWebEnv(t)
+	wantBody(t, e.do(get("/", e.login(t))), http.StatusOK, `data-editor-choice="live"`, `data-editor-choice="plain"`)
+	wantNot(t, e.do(get("/login")).Body.String(), "data-editor-choice")
+}
+
+// live.js imports the CodeMirror file that is there. Browsers keep it, and it
+// comes with its licence.
+func TestWebLiveEditor_CodeMirror(t *testing.T) {
+	e := newWebEnv(t)
+	m := regexp.MustCompile(`from "\./(vendor/codemirror/codemirror-[0-9a-f]{12}\.js)"`).FindStringSubmatch(e.do(get("/assets/js/live.js")).Body.String())
+	if m == nil {
+		t.Fatal("live.js doesn't import CodeMirror by its hashed name")
+	}
+	w := e.do(get("/assets/js/" + m[1]))
+	wantBody(t, w, http.StatusOK, "CodeMirror 6, MIT")
+	if got := w.Header().Get("Cache-Control"); got != "public, max-age=604800" {
+		t.Errorf("CodeMirror: Cache-Control = %q", got)
+	}
+	wantBody(t, e.do(get("/assets/js/vendor/codemirror/LICENSE")), http.StatusOK, "MIT License")
+	for _, name := range []string{"live.js", "vendor/codemirror/codemirror-nope.js"} {
+		if got := e.do(get("/assets/js/" + name)).Header().Get("Cache-Control"); got != "" {
+			t.Errorf("%s: Cache-Control = %q, want none", name, got)
+		}
+	}
+}
+
 // The app pages, the login screen and /help follow the saved style and
 // theme; both are set before the stylesheets load, so another look never
 // flashes.

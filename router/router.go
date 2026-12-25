@@ -228,7 +228,7 @@ func NewRouter(cfg Config) (*gin.Engine, error) {
 	if err != nil {
 		return nil, err
 	}
-	router.Group("/assets", cacheFonts(fsys)).StaticFS("/", fsys)
+	router.Group("/assets", cacheAssets(fsys)).StaticFS("/", fsys)
 
 	return router, nil
 }
@@ -289,13 +289,15 @@ func AuthMiddleware(tokens TokenValidator, l Logger) func(HandlerFuncWithError) 
 	}
 }
 
-// cacheFonts lets browsers keep the fonts (#270) for a week, so a page
-// doesn't show the device's font first each time. A new font file needs a new
+// cacheAssets lets browsers keep the fonts (#270) and CodeMirror (#301) for a
+// week, so a page doesn't show the device's font first each time and the
+// editor, half a megabyte, opens at once. A new version of either needs a new
 // name. The other assets change with releases and are fetched every time, and
-// so is a font that isn't there.
-func cacheFonts(assets http.FileSystem) gin.HandlerFunc {
+// so is a file that isn't there.
+func cacheAssets(assets http.FileSystem) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		if !strings.HasSuffix(c.Request.URL.Path, ".woff2") {
+		p := c.Request.URL.Path
+		if !strings.HasSuffix(p, ".woff2") && !strings.HasPrefix(p, "/assets/js/vendor/codemirror/codemirror-") {
 			return
 		}
 		f, err := assets.Open(strings.TrimPrefix(c.Request.URL.Path, "/assets"))

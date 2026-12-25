@@ -8,7 +8,8 @@ import (
 	"time"
 )
 
-// TestWebNoteLinkBrowser checks the picker in Chrome. It needs a WebDriver
+// TestWebNoteLinkBrowser checks the picker in Chrome, in the plain editor;
+// TestWebLiveEditorBrowser uses it in the live one. It needs a WebDriver
 // server, as TestWebPhoneBrowser does.
 func TestWebNoteLinkBrowser(t *testing.T) {
 	wd := os.Getenv("SCRIBBLE_WEBDRIVER")
@@ -26,6 +27,7 @@ func TestWebNoteLinkBrowser(t *testing.T) {
 	t.Run("wide", func(t *testing.T) {
 		d := newDriver(t, wd, 1024, 768, 1, false)
 		d.login(srv)
+		d.usePlainEditor()
 		d.open(fmt.Sprintf("%s/note/%d/edit", srv, alpha.ID))
 		d.waitFor(`return document.querySelector("form.editor").dataset.markdown === "true"`)
 
