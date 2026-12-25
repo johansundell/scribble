@@ -546,6 +546,10 @@ while another is running, the other uses the new tokens from the config
 file. To allow for that, `sn` waits up to 2 seconds before it says that the
 server rejected the token.
 
+If you log in again, log out or delete the config file while an `sn` command
+is running, that command leaves the file as it is when it renews its own
+login. It says `did not save the renewed login` on stderr and carries on.
+
 A code logs in once, and wrong codes count towards the same limit as the
 web app's: after 5 wrong codes from one address it is refused for 15
 minutes. A server without `WEB_TOTP_SECRET` does not start, since v4.0.0;
