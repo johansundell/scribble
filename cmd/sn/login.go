@@ -133,8 +133,22 @@ func saveLogin(path, url string, tok client.Tokens) error {
 	return os.Chmod(path, 0o600)
 }
 
-// saveTokens writes renewed tokens to the file at path.
-func saveTokens(path string, tok client.Tokens) error {
+// errOtherLogin is saveTokens leaving a file that no longer holds the login
+// that was renewed.
+var errOtherLogin = errors.New("the file holds another login, or none")
+
+// saveTokens writes tokens renewed with the refresh token used to the file at
+// path. If the file no longer holds used, it was given another login, logged
+// out or deleted since: it is left as it is and the error is errOtherLogin
+// (#296).
+func saveTokens(path, used string, tok client.Tokens) error {
+	saved, err := readLogin(path)
+	if err != nil {
+		return err
+	}
+	if saved.Refresh != used {
+		return errOtherLogin
+	}
 	remove, err := keysIn(path, tokenKeys)
 	if err != nil {
 		return err
@@ -142,11 +156,18 @@ func saveTokens(path string, tok client.Tokens) error {
 	return envfile.Write(path, tokenVars(tok), remove...)
 }
 
+// readLogin reads the login in the file at path, whatever the environment
+// holds. Without an address it is for the default server; a missing file has
+// no tokens.
+func readLogin(path string) (config, error) {
+	return resolveConfig(func(string) string { return "" }, []string{path})
+}
+
 // savedTokens reads the login in cfg's file again. It is the zero Tokens when
 // the file cannot be read, or is now for another server than cfg's, which
 // must not get those tokens.
 func savedTokens(cfg config) client.Tokens {
-	saved, err := resolveConfig(os.Getenv, []string{cfg.Source})
+	saved, err := readLogin(cfg.Source)
 	if err != nil || strings.TrimRight(saved.URL, "/") != strings.TrimRight(cfg.URL, "/") {
 		return client.Tokens{}
 	}

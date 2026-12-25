@@ -246,15 +246,13 @@ func expireSavedToken(t *testing.T, path string) {
 	setInDotfile(t, path, "SCRIBBLE_TOKEN_EXPIRY", time.Now().Add(-time.Hour).UTC().Format(time.RFC3339))
 }
 
-// sn edit saves although another sn command renewed the login while the
-// editor was open (#268).
-func TestEditSavesAfterAnotherCommandRenewedTheLogin(t *testing.T) {
+// startEdit runs sn edit on the note title, with an editor that adds "new" to
+// it, and returns once the editor is open. The function it returns closes the
+// editor and returns the error of sn edit.
+func startEdit(t *testing.T, title string) (finish func() error) {
+	t.Helper()
 	if runtime.GOOS == "windows" {
 		t.Skip("the fake editor is a shell script")
-	}
-	path := loggedIn(t)
-	if err := runWith(&bytes.Buffer{}, []string{"new", "Ideas", "old"}); err != nil {
-		t.Fatal(err)
 	}
 	dir := t.TempDir()
 	opened, closeIt := filepath.Join(dir, "opened"), filepath.Join(dir, "close")
@@ -266,7 +264,7 @@ while [ ! -e "`+closeIt+`" ] && [ $i -lt 100 ]; do sleep 0.1; i=$((i+1)); done
 	t.Setenv("TMPDIR", dir)
 	t.Setenv("VISUAL", "sh "+script)
 	edited := make(chan error, 1)
-	go func() { edited <- runWith(&bytes.Buffer{}, []string{"edit", "Ideas"}) }()
+	go func() { edited <- runWith(&bytes.Buffer{}, []string{"edit", title}) }()
 	for deadline := time.Now().Add(10 * time.Second); ; time.Sleep(10 * time.Millisecond) {
 		if _, err := os.Stat(opened); err == nil {
 			break
@@ -275,11 +273,56 @@ while [ ! -e "`+closeIt+`" ] && [ $i -lt 100 ]; do sleep 0.1; i=$((i+1)); done
 			t.Fatal("the editor did not open")
 		}
 	}
+	return func() error {
+		writeFile(t, closeIt, "")
+		return <-edited
+	}
+}
 
+// captureStderr sends os.Stderr to a file for the rest of the test. The
+// function it returns reads what was written so far.
+func captureStderr(t *testing.T) (written func() string) {
+	t.Helper()
+	f, err := os.Create(filepath.Join(t.TempDir(), "stderr"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := os.Stderr
+	os.Stderr = f
+	t.Cleanup(func() { os.Stderr = old; f.Close() })
+	return func() string {
+		b, err := os.ReadFile(f.Name())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(b)
+	}
+}
+
+// loginTo runs sn login for the server at url.
+func loginTo(t *testing.T, url string) {
+	t.Helper()
+	withStdin(t, loginCode()+"\n")
+	if err := runWith(&bytes.Buffer{}, []string{"login", url}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// shortTTL is an access token lifetime within the client's renewal margin,
+// so sn renews the login before every request.
+const shortTTL = 30 * time.Second
+
+// sn edit saves although another sn command renewed the login while the
+// editor was open (#268).
+func TestEditSavesAfterAnotherCommandRenewedTheLogin(t *testing.T) {
+	path := loggedIn(t)
+	if err := runWith(&bytes.Buffer{}, []string{"new", "Ideas", "old"}); err != nil {
+		t.Fatal(err)
+	}
+	finish := startEdit(t, "Ideas")
 	expireSavedToken(t, path)
 	lsErr := runWith(&bytes.Buffer{}, []string{"ls"})
-	writeFile(t, closeIt, "")
-	if err := <-edited; err != nil {
+	if err := finish(); err != nil {
 		t.Errorf("edit: %v", err)
 	}
 	if lsErr != nil {
@@ -291,6 +334,103 @@ while [ ! -e "`+closeIt+`" ] && [ $i -lt 100 ]; do sleep 0.1; i=$((i+1)); done
 	}
 	if !strings.Contains(out.String(), "new") {
 		t.Errorf("note = %q, want the edit in it", out.String())
+	}
+}
+
+// A login renewed while the config file was given another login, or none, is
+// not saved over it, and the edit still reaches the server it is for (#296).
+func TestRenewedLoginIsNotSavedOverAnother(t *testing.T) {
+	cases := map[string]func(t *testing.T, path, url string, other client.Tokens){
+		"login to another server": func(t *testing.T, _, _ string, _ client.Tokens) {
+			loginTo(t, newOAuthServerURL(t, oauth.Config{}))
+		},
+		"new login to the same server": func(t *testing.T, path, url string, other client.Tokens) {
+			if err := saveLogin(path, url, other); err != nil {
+				t.Fatal(err)
+			}
+		},
+		"logout": func(t *testing.T, _, _ string, _ client.Tokens) {
+			if err := runWith(&bytes.Buffer{}, []string{"logout"}); err != nil {
+				t.Fatal(err)
+			}
+		},
+		"deleted file": func(t *testing.T, path, _ string, _ client.Tokens) {
+			if err := os.Remove(path); err != nil {
+				t.Fatal(err)
+			}
+		},
+	}
+	for name, change := range cases {
+		t.Run(name, func(t *testing.T) {
+			clearEnv(t)
+			path := dotfile(t)
+			url := newOAuthServerURL(t, oauth.Config{AccessTTL: shortTTL})
+			loginTo(t, url)
+			// A second login to the same server, with the next code.
+			c := client.New(url, "")
+			c.ClientID = client.ClientCLI
+			other, err := c.Login(t.Context(), auth.Code(loginKey, time.Now().Add(30*time.Second)))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := c.Create(t.Context(), "# Ideas\n\nold\n"); err != nil {
+				t.Fatal(err)
+			}
+
+			stderr := captureStderr(t)
+			finish := startEdit(t, "Ideas")
+			change(t, path, url, other)
+			want, wantErr := os.ReadFile(path)
+			if err := finish(); err != nil {
+				t.Errorf("edit: %v", err)
+			}
+
+			got, gotErr := os.ReadFile(path)
+			if string(got) != string(want) || os.IsNotExist(gotErr) != os.IsNotExist(wantErr) {
+				t.Errorf("file = %q, %v; want it left as %q, %v", got, gotErr, want, wantErr)
+			}
+			const line = "sn: did not save the renewed login: ~/.scribble now holds another login, or none\n"
+			if got := stderr(); got != line {
+				t.Errorf("stderr = %q, want %q", got, line)
+			}
+			n, err := c.ByTitle(t.Context(), "Ideas")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !strings.Contains(n.Body, "new") {
+				t.Errorf("note = %q, want the edit in it", n.Body)
+			}
+		})
+	}
+}
+
+// After sn takes over a login another command renewed, it can renew that one
+// in turn and save it (#296).
+func TestLoginRenewedElsewhereIsRenewedAndSaved(t *testing.T) {
+	clearEnv(t)
+	path := dotfile(t)
+	loginTo(t, newOAuthServerURL(t, oauth.Config{AccessTTL: shortTTL}))
+	if err := runWith(&bytes.Buffer{}, []string{"new", "Ideas", "old"}); err != nil {
+		t.Fatal(err)
+	}
+	stderr := captureStderr(t)
+	finish := startEdit(t, "Ideas")
+	lsErr := runWith(&bytes.Buffer{}, []string{"ls"})
+	renewed := readDotfile(t, path)
+	if err := finish(); err != nil {
+		t.Errorf("edit: %v", err)
+	}
+	if lsErr != nil {
+		t.Fatalf("ls: %v", lsErr)
+	}
+	if got := readDotfile(t, path); got[keyRefresh] == renewed[keyRefresh] {
+		t.Error("the login renewed again was not saved")
+	}
+	if got := stderr(); got != "" {
+		t.Errorf("stderr = %q, want none", got)
+	}
+	if err := runWith(&bytes.Buffer{}, []string{"ls"}); err != nil {
+		t.Errorf("ls with the saved login: %v", err)
 	}
 }
 
@@ -321,6 +461,18 @@ func TestSavedTokensOnlyForTheSameServer(t *testing.T) {
 	}
 	if got := savedTokens(config{URL: "https://b", Source: path}); got != (client.Tokens{}) {
 		t.Errorf("another server: %+v, want none", got)
+	}
+	// The environment doesn't say which server the file is for (#296).
+	t.Setenv("SCRIBBLE_URL", "https://b")
+	if got := savedTokens(config{URL: "https://b", Source: path}); got != (client.Tokens{}) {
+		t.Errorf("another server, in SCRIBBLE_URL: %+v, want none", got)
+	}
+	noURL := writeFile(t, filepath.Join(t.TempDir(), "dot"), "SCRIBBLE_TOKEN=t\nSCRIBBLE_REFRESH_TOKEN=r\n")
+	if got := savedTokens(config{URL: client.DefaultURL, Source: noURL}); got.Refresh != "r" {
+		t.Errorf("no address, default server: %+v", got)
+	}
+	if got := savedTokens(config{URL: "https://b", Source: noURL}); got != (client.Tokens{}) {
+		t.Errorf("no address, another server: %+v, want none", got)
 	}
 }
 

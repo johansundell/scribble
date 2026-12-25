@@ -11,6 +11,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -148,14 +149,29 @@ func runWith(stdout io.Writer, args []string) error {
 	c.Name, c.Version, c.ClientID = "cli", Version, client.ClientCLI
 	c.RefreshToken, c.Expiry, c.RefreshExpiry = cfg.Refresh, cfg.Expiry, cfg.RefreshExpiry
 	if cfg.Refresh != "" {
-		// Save renewed tokens for the next run (#184).
+		// inUse is the refresh token the client uses. The client calls both
+		// functions with its lock held, so inUse needs none.
+		inUse := cfg.Refresh
+		// Save renewed tokens for the next run (#184), but only over the
+		// login they renew (#296).
 		c.TokensChanged = func(tok client.Tokens) {
-			if err := saveTokens(cfg.Source, tok); err != nil {
+			err := saveTokens(cfg.Source, inUse, tok)
+			inUse = tok.Refresh
+			if errors.Is(err, errOtherLogin) {
+				fmt.Fprintf(os.Stderr, "sn: did not save the renewed login: %s now holds another login, or none\n", sourceLabel(cfg.Source))
+			} else if err != nil {
 				fmt.Fprintf(os.Stderr, "sn: cannot save the renewed login to %s: %v\n", sourceLabel(cfg.Source), err)
 			}
 		}
-		// Another sn may renew the login while this one runs (#268).
-		c.SavedTokens = func() client.Tokens { return savedTokens(cfg) }
+		// Another sn may renew the login while this one runs (#268). The
+		// client switches to what it saved if both tokens are there.
+		c.SavedTokens = func() client.Tokens {
+			tok := savedTokens(cfg)
+			if tok.Access != "" && tok.Refresh != "" {
+				inUse = tok.Refresh
+			}
+			return tok
+		}
 	}
 	// No time limit on the whole command: it may wait for a person, as edit,
 	// restore and login do, or for piped input (#267). The client limits
