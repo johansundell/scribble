@@ -100,7 +100,7 @@ func (c *Client) SetTokens(tok Tokens) {
 
 // setTokensLocked is SetTokens with authMu held.
 func (c *Client) setTokensLocked(tok Tokens) {
-	c.waited = false
+	c.waitedForSaved = false
 	c.Token, c.RefreshToken, c.Expiry, c.RefreshExpiry = tok.Access, tok.Refresh, tok.Expiry, tok.RefreshExpiry
 }
 
@@ -241,8 +241,8 @@ func (c *Client) useSavedLocked(ctx context.Context) bool {
 			c.setTokensLocked(tok)
 			return true
 		}
-		if c.waited || time.Now().After(deadline) {
-			c.waited = true
+		if c.waitedForSaved || time.Now().After(deadline) {
+			c.waitedForSaved = true
 			return false
 		}
 		select {

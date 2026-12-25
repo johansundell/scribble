@@ -80,7 +80,8 @@ type UI struct {
 	// item doing nothing.
 	SaveSettings func(Settings) error
 	// Overridden marks the settings the environment set, for File >
-	// Settings… and View > Appearance… to say so.
+	// Settings… and View > Appearance… to say so, and for what to say when
+	// the server refuses the login.
 	Overridden Overridden
 	// Appearance is the look the app has, for View > Appearance… to mark.
 	Appearance Appearance

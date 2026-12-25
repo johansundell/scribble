@@ -189,7 +189,7 @@ func TestLoginRenewedByAnotherProgram(t *testing.T) {
 	if err := envfile.Write(path, tokenVars(renewed)); err != nil {
 		t.Fatal(err)
 	}
-	// Where the app was started doesn't matter, only what the file says.
+	// The address in the environment doesn't matter, only the file's.
 	t.Setenv(envURL, "https://elsewhere.example")
 	if _, err := c.List(context.Background(), ""); err != nil {
 		t.Fatalf("list after another program renewed the login: %v", err)
