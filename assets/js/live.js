@@ -1,6 +1,6 @@
 // The live editor (#301): Markdown is styled as it is typed, and its marks
 // (**, #, [[ ]]) are hidden unless the cursor is on them. app.js loads it
-// unless Plain is picked in the Appearance dialog.
+// unless OG is picked in the Appearance dialog.
 //
 // The textarea stays the form's field, out of sight, and always holds the
 // same text. Saving, the unsaved-changes check, uploads, the note picker, the

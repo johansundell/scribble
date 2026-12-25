@@ -382,8 +382,8 @@ limit stays. Never set it on a server with notes of your own.
   formatted as you type, and the Markdown marks are hidden unless the cursor
   is on them. A click on a task's box ticks it. The note is still plain
   Markdown, and opening it never changes its text. 🎨 at the top of the page
-  switches between this **Live** editor and the **Plain** one, which shows the
-  Markdown as text; the choice is saved in the browser. The live editor is
+  switches between this editor, **Gen Z**, and the plain one, **OG**, which
+  shows the Markdown as text; the choice is saved in the browser. The live editor is
   [CodeMirror 6](https://codemirror.net/) (MIT), vendored in
   `assets/js/vendor/codemirror/` and updated with
   `scripts/build-codemirror.sh`. (#301)

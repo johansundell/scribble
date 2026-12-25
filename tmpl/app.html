@@ -72,11 +72,11 @@
 				{{- end}}
 			</div>
 			{{- if .LoggedIn}}
-			{{/* The note editor (#301), live unless Plain is picked. */}}
+			{{/* The note editor (#301): the live one is called Gen Z, the plain one OG (#305). */}}
 			<h3 id="editor-choice-heading">Editor</h3>
 			<div class="editor-choices" role="group" aria-labelledby="editor-choice-heading">
-				<button type="button" class="choice" data-editor-choice="live" aria-pressed="false"><span class="choice-name">Live</span> <span class="choice-note">Formatted as you type</span></button>
-				<button type="button" class="choice" data-editor-choice="plain" aria-pressed="false"><span class="choice-name">Plain</span> <span class="choice-note">Markdown as text</span></button>
+				<button type="button" class="choice" data-editor-choice="live" aria-pressed="false"><span class="choice-name">Gen Z</span> <span class="choice-note">Formatted as you type</span></button>
+				<button type="button" class="choice" data-editor-choice="plain" aria-pressed="false"><span class="choice-name">OG</span> <span class="choice-note">Markdown as text</span></button>
 			</div>
 			{{- end}}
 			<form method="dialog">
