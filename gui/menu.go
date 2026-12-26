@@ -196,7 +196,7 @@ func (ui *UI) aboutContent() *fyne.Container {
 	content := container.NewVBox(
 		widget.NewLabelWithStyle("Scribble "+appVersion(), fyne.TextAlignLeading, fyne.TextStyle{Bold: true}),
 		widget.NewLabel("Tomboy-inspired Markdown notes"),
-		widget.NewLabel("Johan Sundell · MPL-2.0"),
+		widget.NewLabel("© Johan & Isabel Sundell · MIT"),
 		widget.NewHyperlink(repoURL, u),
 		widget.NewLabel(ui.c.BaseURL),
 	)
