@@ -654,7 +654,9 @@ docker compose start scribble-server
 
 If the archive is damaged, `gunzip` stops the restore with an error before the database is touched. Otherwise the previous database is kept as `scribble-server.db.before-restore`.
 
-Then check `/healthz` and that notes are what you expect.
+Then check `/healthz` and that notes are what you expect. The desktop app notices the restore at its next sync and downloads every note again; edits it had not sent yet become new notes.
+
+Archives made by v4.0.16 or earlier still contain the old database ID, so the desktop app does not notice when one is restored. After restoring one, quit the app and delete its copy file (`scribble/<host>-<hash of the server URL>.json` in the user config directory). That loses its unsent edits.
 
 **Going back to an older release.** Database migrations only go forward. An older `scribble-server` refuses to start on a database that a newer release has migrated, with `database schema version N is newer than this binary (M)`. To go back, stop the service, put the older binary in place and restore an archive taken before the upgrade, as above.
 

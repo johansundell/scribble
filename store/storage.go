@@ -53,9 +53,9 @@ func (s *SQLStore) SchemaVersion() (int, bool) {
 	return s.schema, s.schema > 0
 }
 
-// DatabaseID returns the database's ID, made when it was created, that sync
-// clients use to tell a replaced database from the one they copied (#167,
-// ADR 2). It is false when there is none.
+// DatabaseID returns the database's ID, made when it was created or restored
+// from a backup, that sync clients use to tell a replaced database from the
+// one they copied (#167, #311, ADR 2). It is false when there is none.
 func (s *SQLStore) DatabaseID() (string, bool) {
 	return s.databaseID, s.databaseID != ""
 }

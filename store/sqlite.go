@@ -37,8 +37,8 @@ func NewSQLite(file string) (*SQLStore, error) {
 		db.Close()
 		return nil, fmt.Errorf("read schema version: %w", err)
 	}
-	var dbID string
-	if err := db.QueryRow("SELECT database_id FROM database_info WHERE id = 1").Scan(&dbID); err != nil {
+	dbID, err := readDatabaseID(db)
+	if err != nil {
 		db.Close()
 		return nil, fmt.Errorf("read database ID: %w", err)
 	}
@@ -47,6 +47,24 @@ func NewSQLite(file string) (*SQLStore, error) {
 		schema:     schema,
 		databaseID: dbID,
 	}, nil
+}
+
+// readDatabaseID returns the database's ID. A blank one means the database
+// was restored from a backup, so it first gets a new ID: its note IDs and seq
+// no longer match what clients synced from the old one (#311, ADR 2).
+func readDatabaseID(db *sql.DB) (string, error) {
+	const query = "SELECT database_id FROM database_info WHERE id = 1"
+	var id string
+	if err := db.QueryRow(query).Scan(&id); err != nil || id != "" {
+		return id, err
+	}
+	// Read it back rather than keep what this wrote: another process may
+	// have opened the database and given it an ID first.
+	if _, err := db.Exec("UPDATE database_info SET database_id = lower(hex(randomblob(16))) WHERE id = 1 AND database_id = ''"); err != nil {
+		return "", err
+	}
+	err := db.QueryRow(query).Scan(&id)
+	return id, err
 }
 
 // timeArg converts a timestamp into the SQLite text the time columns hold.

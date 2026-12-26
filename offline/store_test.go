@@ -79,11 +79,22 @@ func newServer(t *testing.T) (*client.Client, *network) {
 // (#161) or a rebuilt server does.
 func newResettableServer(t *testing.T) (*client.Client, *network, func()) {
 	t.Helper()
+	c, net, serve := newServerOn(t, filepath.Join(t.TempDir(), "offline.db"))
+	return c, net, func() {
+		t.Helper()
+		serve(filepath.Join(t.TempDir(), "offline.db"))
+	}
+}
+
+// newServerOn is newServer on the SQLite file, with a serve that swaps the
+// server's database for the one in another file, at the same URL.
+func newServerOn(t *testing.T, file string) (c *client.Client, net *network, serve func(file string)) {
+	t.Helper()
 	gin.SetMode(gin.TestMode)
 	var current atomic.Pointer[http.Handler]
-	reset := func() {
+	serve = func(file string) {
 		t.Helper()
-		s, err := store.NewSQLite(filepath.Join(t.TempDir(), "offline.db"))
+		s, err := store.NewSQLite(file)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -107,15 +118,15 @@ func newResettableServer(t *testing.T) (*client.Client, *network, func()) {
 		var handler http.Handler = r
 		current.Store(&handler)
 	}
-	reset()
+	serve(file)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		(*current.Load()).ServeHTTP(w, r)
 	}))
 	t.Cleanup(srv.Close)
-	net := &network{}
-	c := client.New(srv.URL, "tok")
+	net = &network{}
+	c = client.New(srv.URL, "tok")
 	c.HTTP.Transport = net
-	return c, net, reset
+	return c, net, serve
 }
 
 func create(t *testing.T, c *client.Client, body string) notes.Note {
