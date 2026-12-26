@@ -783,13 +783,13 @@ func (ui *UI) askRename() {
 	if !ui.isSaved() || ui.hasUnsavedChanges() {
 		return
 	}
-	id := ui.current.ID
+	id, resets := ui.current.ID, ui.resets
 	title := widget.NewEntry()
 	title.SetText(ui.current.Title)
 	d := dialog.NewForm("Rename note", "Rename", "Cancel",
 		[]*widget.FormItem{widget.NewFormItem("Title", title)},
 		func(ok bool) {
-			if ok {
+			if ok && !ui.resetSince(resets, "Nothing was renamed.") {
 				ui.rename(id, title.Text)
 			}
 		}, ui.w)
@@ -828,10 +828,10 @@ func (ui *UI) confirmDelete() {
 	if !ui.isSaved() {
 		return
 	}
-	n := *ui.current
+	n, resets := *ui.current, ui.resets
 	d := dialog.NewConfirm("Delete note", "Delete \""+n.Title+"\"? This cannot be undone.",
 		func(ok bool) {
-			if ok {
+			if ok && !ui.resetSince(resets, "Nothing was deleted.") {
 				ui.delete(n)
 			}
 		}, ui.w)
@@ -975,6 +975,18 @@ func (ui *UI) synced(r offline.Report, err error) {
 // resetNotice is the status line after a sync found the server's database
 // replaced (#167).
 const resetNotice = "The server's notes were replaced, so this computer's copy was too. Edits not yet sent were saved as new notes."
+
+// resetSince reports whether a sync has found the server's database replaced
+// since ui.resets was resets, as when a dialog opened: a note ID from then
+// now names another note. If so the status line says it, and outcome, what
+// was not done because of it.
+func (ui *UI) resetSince(resets int, outcome string) bool {
+	if ui.resets == resets {
+		return false
+	}
+	ui.Status.SetText(resetNotice + " " + outcome)
+	return true
+}
 
 // followReset keeps the open note after the server's database was replaced:
 // as the new note its unsent edit became (moved), or, with unsaved text in
