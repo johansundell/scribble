@@ -19,11 +19,21 @@ import (
 // token that expires at Expiry and Refresh, which expires at RefreshExpiry
 // (#193), renews; with SCRIBBLE_TOKEN from the environment, an access token
 // that is not renewed, Refresh is "" and both expiries zero.
+//
+// SavedFor is the server the login in the file is for, "" when the file
+// holds none. If that is not URL, the login is not used (#299).
 type config struct {
 	URL, Token, Source string
+	SavedFor           string
 	Refresh            string
 	Expiry             time.Time
 	RefreshExpiry      time.Time
+}
+
+// loginIsForAnother reports whether there is no token to use because the
+// login in the file is for another server than URL.
+func (cfg config) loginIsForAnother() bool {
+	return cfg.Token == "" && cfg.SavedFor != ""
 }
 
 // configFiles are the files sn reads its settings from, first found wins
@@ -42,7 +52,8 @@ func configFiles() []string {
 
 // resolveConfig reads the first of files that exists and takes each
 // setting from getenv when it is set and not empty, else from that file,
-// else the default. A file that exists but cannot be read is an error.
+// else the default. The file's tokens are used only for the server the file
+// is for (#299). A file that exists but cannot be read is an error.
 func resolveConfig(getenv func(string) string, files []string) (config, error) {
 	var cfg config
 	for _, path := range files {
@@ -67,16 +78,22 @@ func resolveConfig(getenv func(string) string, files []string) (config, error) {
 		cfg.RefreshExpiry, _ = time.Parse(time.RFC3339, setting(vars, "scribble_refresh_expiry", "refresh_expiry"))
 		break
 	}
+	if cfg.URL == "" {
+		cfg.URL = client.DefaultURL
+	}
+	if cfg.Token != "" {
+		cfg.SavedFor = strings.TrimRight(cfg.URL, "/")
+	}
 	if v := getenv("SCRIBBLE_URL"); v != "" {
+		if !client.SameServer(v, cfg.URL) {
+			cfg.Token, cfg.Refresh, cfg.Expiry, cfg.RefreshExpiry = "", "", time.Time{}, time.Time{}
+		}
 		cfg.URL = v
 	}
 	if v := getenv("SCRIBBLE_TOKEN"); v != "" {
 		// A token from the environment is used as it is: the saved
 		// login's refresh token doesn't belong to it.
 		cfg.Token, cfg.Refresh, cfg.Expiry, cfg.RefreshExpiry = v, "", time.Time{}, time.Time{}
-	}
-	if cfg.URL == "" {
-		cfg.URL = client.DefaultURL
 	}
 	return cfg, nil
 }

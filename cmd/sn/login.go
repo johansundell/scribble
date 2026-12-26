@@ -168,7 +168,7 @@ func readLogin(path string) (config, error) {
 // must not get those tokens.
 func savedTokens(cfg config) client.Tokens {
 	saved, err := readLogin(cfg.Source)
-	if err != nil || strings.TrimRight(saved.URL, "/") != strings.TrimRight(cfg.URL, "/") {
+	if err != nil || !client.SameServer(saved.URL, cfg.URL) {
 		return client.Tokens{}
 	}
 	return client.Tokens{Access: saved.Token, Refresh: saved.Refresh, Expiry: saved.Expiry, RefreshExpiry: saved.RefreshExpiry}
@@ -217,8 +217,8 @@ func keysIn(path string, names []string) ([]string, error) {
 }
 
 // cmdLogout removes the saved login, and any other token, from the file
-// sn read its settings from, keeping the URL. The tokens are not revoked
-// on the server; they expire.
+// sn read its settings from, keeping the URL, whichever server the login is
+// for. The tokens are not revoked on the server; they expire.
 func cmdLogout(cfg config, out io.Writer) error {
 	if cfg.Source == "" {
 		fmt.Fprintln(out, "Not logged in: there is no settings file.")
@@ -232,6 +232,10 @@ func cmdLogout(cfg config, out io.Writer) error {
 	if err := envfile.Write(cfg.Source, nil, remove...); err != nil {
 		return err
 	}
-	fmt.Fprintf(out, "Logged out; removed the tokens from %s\n", sourceLabel(cfg.Source))
+	server := ""
+	if cfg.SavedFor != "" {
+		server = " of " + cfg.SavedFor
+	}
+	fmt.Fprintf(out, "Logged out%s; removed the tokens from %s\n", server, sourceLabel(cfg.Source))
 	return nil
 }

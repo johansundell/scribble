@@ -14,7 +14,9 @@
 // SCRIBBLE_TOKEN_EXPIRY and SCRIBBLE_REFRESH_EXPIRY) there, renewing the
 // tokens as they expire (#184). View > Appearance… saves SCRIBBLE_STYLE and
 // FYNE_THEME there (#280). Variables already in the environment win. The
-// file is read before Fyne starts, so Fyne's own variables (such as
+// saved login is used only for the server it is for: with SCRIBBLE_URL set to
+// another address in the environment, log in there or set SCRIBBLE_TOKEN too
+// (#299). The file is read before Fyne starts, so Fyne's own variables (such as
 // FYNE_SCALE=1.2) work there too.
 //
 // It keeps a copy of the notes on disk (see offline.DefaultPath), so it
@@ -90,15 +92,12 @@ func main() {
 	start = func(envErr error) {
 		current := gui.Settings{URL: client.ServerURL()}
 		tok := savedLogin(overridden)
-		retry := func() { start(nil) }
-		switch {
-		case envErr != nil:
-			w.SetContent(setupScreen(w, "Cannot read the .env file next to scribble-gui: "+envErr.Error(), current, overridden, save, retry))
-		case tok.Access == "":
-			w.SetContent(setupScreen(w, "Not logged in. Choose Settings… and enter the server's address and a code from the authenticator app you set up for the web app.", current, overridden, save, retry))
-		default:
-			cleanup = append(cleanup, startUI(a, w, ver, current.URL, tok, appearance, overridden)...)
+		if msg := setupMessage(envErr, tok); msg != "" {
+			retry := func() { start(nil) }
+			w.SetContent(setupScreen(w, msg, current, overridden, save, retry))
+			return
 		}
+		cleanup = append(cleanup, startUI(a, w, ver, current.URL, tok, appearance, overridden)...)
 	}
 	start(envErr)
 	// After start-up, so it overrides the title bar Fyne sets from the
@@ -140,7 +139,7 @@ func startUI(a fyne.App, w fyne.Window, ver, url string, tok client.Tokens, appe
 			return err
 		}
 		tok, err := login(path, ver, s)
-		if err == nil && strings.TrimRight(s.URL, "/") == c.BaseURL {
+		if err == nil && client.SameServer(s.URL, c.BaseURL) {
 			c.SetTokens(tok)
 		}
 		return err
@@ -239,12 +238,32 @@ func envPathNextToExecutable() (string, error) {
 	return filepath.Join(filepath.Dir(exe), ".env"), nil
 }
 
-// loadEnv sets the variables in dir/.env that are not set yet. A missing
-// file is not an error.
+// loadEnv sets the variables in dir/.env that are not set yet, but not the
+// login if SCRIBBLE_URL is set to another server than the file is for (#299).
+// The error is then an otherLoginError, unless SCRIBBLE_TOKEN is set and used
+// instead. A missing file is not an error.
 func loadEnv(dir string) error {
-	err := godotenv.Load(filepath.Join(dir, ".env"))
+	vars, err := godotenv.Read(filepath.Join(dir, ".env"))
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil
+	}
+	if err != nil {
+		return err
+	}
+	_, urlSet := os.LookupEnv(envURL)
+	_, tokenSet := os.LookupEnv(envToken)
+	if server, savedFor := client.ServerURL(), serverIn(vars); urlSet && !client.SameServer(server, savedFor) {
+		if vars[envToken] != "" && !tokenSet {
+			err = &otherLoginError{server: strings.TrimRight(server, "/"), savedFor: strings.TrimRight(savedFor, "/")}
+		}
+		for k := range tokenVars(client.Tokens{}) {
+			delete(vars, k)
+		}
+	}
+	for k, v := range vars {
+		if _, set := os.LookupEnv(k); !set {
+			os.Setenv(k, v)
+		}
 	}
 	return err
 }

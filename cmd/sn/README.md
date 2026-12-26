@@ -110,6 +110,19 @@ Each setting is taken from the first of these that has it:
    on macOS, `%AppData%\scribble\.env` on Windows)
 4. the default above
 
+The saved login is used only for the server the file is for. If
+`SCRIBBLE_URL` in the environment is another address, `sn` sends neither the
+access token nor the refresh token there, and fails with:
+
+```
+sn: not logged in to https://a.example.com: ~/.scribble holds the login to https://b.example.com. Unset SCRIBBLE_URL to use that one, or run sn login to replace it
+```
+
+Only a `/` at the end is ignored when comparing the addresses, so `http://` and
+`https://` are different servers. A file without an address is for the default
+server. To use a second server without replacing the login, set both
+`SCRIBBLE_URL` and `SCRIBBLE_TOKEN`.
+
 Only one file is read: when `~/.scribble` exists, the other is ignored.
 A file that exists but cannot be read is an error. `sn version` prints
 which file was used (see [version](#version)).
@@ -556,7 +569,10 @@ minutes. A server without `WEB_TOTP_SECRET` does not start, since v4.0.0;
 an older one may have no such login, and `sn login` then says the server
 has no authenticator code login.
 
-`sn logout` removes the tokens from the config file and keeps the address.
+`sn logout` removes the tokens from the config file and keeps the address. It
+does so whichever server the login is for, also when `SCRIBBLE_URL` names
+another, and says which: `Logged out of https://notes.example.com; removed the
+tokens from ~/.scribble`.
 It does not revoke them on the server, where they expire.
 
 ### version
@@ -577,6 +593,7 @@ The login is shown as one of:
 | Login | Shown |
 | --- | --- |
 | none | `token: (not logged in)` |
+| none for the server in `SCRIBBLE_URL`; the config file is for another | `token: (not logged in; the config file holds the login to https://notes.example.com)` |
 | `SCRIBBLE_TOKEN` in the environment, with no refresh token | `token: access token (no refresh token, so not renewed)` |
 | `sn login` | `access token expires: 2026-11-13 09:30:00 UTC (in 23 hours)`<br>`refresh token expires: 2027-11-12 09:30:00 UTC (in 364 days)` |
 | `sn login`, and renewing the expired access token fails, or the refresh token has expired | `access token: expired`<br>`refresh token: expired (run sn login to re-authenticate)` |
