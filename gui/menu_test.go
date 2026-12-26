@@ -488,7 +488,7 @@ func TestAboutDialogShowsAppAndServerDetails(t *testing.T) {
 		for _, want := range []string{
 			wantTitle,
 			"Tomboy-inspired Markdown notes",
-			"Johan Sundell · MPL-2.0",
+			"© Johan & Isabel Sundell · MIT",
 			c.BaseURL,
 		} {
 			if !slices.Contains(texts, want) {

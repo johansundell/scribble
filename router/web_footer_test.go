@@ -20,13 +20,27 @@ func TestWebFooter(t *testing.T) {
 	edit := "/e/" + e.shareEdit(t, n)
 
 	// The app and the login page show the version.
-	wantBody(t, e.do(get("/login")), http.StatusOK, link+" v9.8.7 · © Johan Sundell")
-	wantBody(t, e.do(get("/", c)), http.StatusOK, link+" v9.8.7 · © Johan Sundell", "Export notes")
+	wantBody(t, e.do(get("/login")), http.StatusOK, link+" v9.8.7 · © Johan &amp; Isabel Sundell")
+	wantBody(t, e.do(get("/", c)), http.StatusOK, link+" v9.8.7 · © Johan &amp; Isabel Sundell", "Export notes")
 
 	// Share links don't tell strangers which release the server runs.
 	for _, path := range []string{share, edit} {
 		w := e.do(get(path))
-		wantBody(t, w, http.StatusOK, "Shared from "+link+" · © Johan Sundell")
+		wantBody(t, w, http.StatusOK, "Shared from "+link+" · © Johan &amp; Isabel Sundell")
+		wantNot(t, w.Body.String(), "v9.8.7")
+	}
+
+	// Neither do the help page and a share link that no longer works.
+	for _, page := range []struct {
+		path   string
+		status int
+		footer string
+	}{
+		{"/help", http.StatusOK, link + " · © Johan &amp; Isabel Sundell"},
+		{"/s/gone", http.StatusNotFound, "Shared from " + link + " · © Johan &amp; Isabel Sundell"},
+	} {
+		w := e.do(get(page.path))
+		wantBody(t, w, page.status, page.footer)
 		wantNot(t, w.Body.String(), "v9.8.7")
 	}
 }
