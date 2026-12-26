@@ -46,6 +46,14 @@ func plug(c *client.Client) *cable {
 // like scribble-gui starting up.
 func openCached(t *testing.T, c *client.Client, path string) (*gui.UI, fyne.Window) {
 	t.Helper()
+	ui, w, _ := openWithCache(t, c, path)
+	return ui, w
+}
+
+// openWithCache is openCached that also returns the copy, to sync it
+// behind the GUI's back as the background sync does.
+func openWithCache(t *testing.T, c *client.Client, path string) (*gui.UI, fyne.Window, *offline.Store) {
+	t.Helper()
 	gui.NewAppearance(gui.ThemeDark, "").Apply(test.NewTempApp(t))
 	w := test.NewWindow(nil)
 	cache, err := offline.Open(path)
@@ -61,7 +69,7 @@ func openCached(t *testing.T, c *client.Client, path string) (*gui.UI, fyne.Wind
 	ui := gui.New(w, c, cache)
 	ui.Sync()
 	w.Resize(fyne.NewSize(900, 600))
-	return ui, w
+	return ui, w, cache
 }
 
 func TestBrowsesAndSearchesSavedNotesWhileServerIsDown(t *testing.T) {

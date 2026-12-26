@@ -5,14 +5,31 @@ import (
 	"testing"
 
 	"fyne.io/fyne/v2/test"
+	"github.com/johansundell/scribble/client"
 	"github.com/johansundell/scribble/gui"
 	"github.com/johansundell/scribble/notes"
+	"github.com/johansundell/scribble/offline"
 )
 
 // A sync that finds the server's database replaced while a dialog about a
 // note is open (#311): the note's ID now names another note, which
 // confirming the dialog must leave alone.
 func TestDialogsChangeNothingAfterAReset(t *testing.T) {
+	testDialogsAfterAReset(t, func(ui *gui.UI, _ *offline.Store, _ *client.Client) { ui.Sync() })
+}
+
+// The same while a background sync that found the reset is still sending
+// edits, so the GUI has not been told yet.
+func TestDialogsChangeNothingDuringTheSyncThatFindsAReset(t *testing.T) {
+	testDialogsAfterAReset(t, func(_ *gui.UI, cache *offline.Store, c *client.Client) {
+		if r, err := cache.Sync(t.Context(), c); err != nil || !r.Reset {
+			t.Fatalf("sync: %+v, %v", r, err)
+		}
+	})
+}
+
+func testDialogsAfterAReset(t *testing.T, sync func(*gui.UI, *offline.Store, *client.Client)) {
+	t.Helper()
 	for _, tc := range []struct {
 		name   string
 		shared bool // both notes have a view link
@@ -44,12 +61,12 @@ func TestDialogsChangeNothingAfterAReset(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			ui, w := open(t, c)
+			ui, w, cache := openWithCache(t, c, "")
 			ui.List.Select(0)
 			tc.open(ui)
 
 			c.BaseURL = fresh.BaseURL
-			ui.Sync()
+			sync(ui, cache, c)
 			tapDialogButton(t, w, tc.button)
 
 			assertNoDialog(t, w)

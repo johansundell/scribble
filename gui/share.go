@@ -224,10 +224,10 @@ func (s *shareDialog) show(sh notes.Share, failed *shareTab, problem string) {
 }
 
 // closeIfReset closes the dialog if the server's database was replaced since
-// it opened, and says so with outcome (see resetSince). It reports whether
+// it opened, and says so with outcome (see refuseAfterReset). It reports whether
 // it did.
 func (s *shareDialog) closeIfReset(outcome string) bool {
-	if !s.ui.resetSince(s.resets, outcome) {
+	if !s.ui.refuseAfterReset(s.resets, outcome) {
 		return false
 	}
 	s.d.Hide()

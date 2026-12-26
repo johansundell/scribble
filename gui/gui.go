@@ -789,7 +789,7 @@ func (ui *UI) askRename() {
 	d := dialog.NewForm("Rename note", "Rename", "Cancel",
 		[]*widget.FormItem{widget.NewFormItem("Title", title)},
 		func(ok bool) {
-			if ok && !ui.resetSince(resets, "Nothing was renamed.") {
+			if ok && !ui.refuseAfterReset(resets, "Nothing was renamed.") {
 				ui.rename(id, title.Text)
 			}
 		}, ui.w)
@@ -831,7 +831,7 @@ func (ui *UI) confirmDelete() {
 	n, resets := *ui.current, ui.resets
 	d := dialog.NewConfirm("Delete note", "Delete \""+n.Title+"\"? This cannot be undone.",
 		func(ok bool) {
-			if ok && !ui.resetSince(resets, "Nothing was deleted.") {
+			if ok && !ui.refuseAfterReset(resets, "Nothing was deleted.") {
 				ui.delete(n)
 			}
 		}, ui.w)
@@ -976,12 +976,13 @@ func (ui *UI) synced(r offline.Report, err error) {
 // replaced (#167).
 const resetNotice = "The server's notes were replaced, so this computer's copy was too. Edits not yet sent were saved as new notes."
 
-// resetSince reports whether a sync has found the server's database replaced
-// since ui.resets was resets, as when a dialog opened: a note ID from then
-// now names another note. If so the status line says it, and outcome, what
-// was not done because of it.
-func (ui *UI) resetSince(resets int, outcome string) bool {
-	if ui.resets == resets {
+// refuseAfterReset reports whether a sync has found the server's database
+// replaced since ui.resets was resets, as when a dialog opened: a note ID
+// from then now names another note, so the caller must not use it. If so the
+// status line says it, and outcome, what was not done because of it.
+func (ui *UI) refuseAfterReset(resets int, outcome string) bool {
+	// A background sync may have found a reset that synced has not shown.
+	if ui.resets == resets && !ui.store.ResetWaiting() {
 		return false
 	}
 	ui.Status.SetText(resetNotice + " " + outcome)

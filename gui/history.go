@@ -245,7 +245,7 @@ func (h *historyDialog) restoreShown() {
 // another database. It reports whether it did.
 func (h *historyDialog) closeIfLost() bool {
 	const outcome = "Nothing was restored."
-	if !h.ui.resetSince(h.resets, outcome) {
+	if !h.ui.refuseAfterReset(h.resets, outcome) {
 		if h.ui.current != nil && h.ui.current.ID == h.id {
 			return false
 		}

@@ -602,6 +602,14 @@ func (s *Store) TakeReset() (moved map[int64]int64, ok bool) {
 	return moved, ok
 }
 
+// ResetWaiting reports whether there is a reset for TakeReset to return. A
+// sync that found one may still be sending edits.
+func (s *Store) ResetWaiting() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.moved != nil
+}
+
 func (s *Store) push(ctx context.Context, c *client.Client, r *Report, queue []Edit) error {
 	for _, e := range queue {
 		if e.Err != nil {
