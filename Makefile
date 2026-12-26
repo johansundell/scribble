@@ -3,7 +3,7 @@ GHACCOUNT := johansundell
 # binary and Docker image.
 GHREPO := scribble
 NAME := scribble-server
-VERSION := v4.0.18
+VERSION := v4.0.19
 
 build:
 	go build -ldflags "-X 'main.Version=$(VERSION)'"
