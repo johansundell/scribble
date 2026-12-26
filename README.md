@@ -95,7 +95,8 @@ sn import notes.zip    # skips titles that exist; --overwrite replaces them
 # View > Appearance… saves FYNE_THEME and SCRIBBLE_STYLE there; the
 # environment wins, but the saved login is used only for the server it is
 # for. sn may share that .env (see cmd/sn/README.md): a login
-# either one renews is used by the other, also while the app is open.
+# either one renews is used by the other, also while the app is open. After
+# sn logout, an open app stays logged in until it is closed.
 make build-gui
 ./scribble-gui
 ```

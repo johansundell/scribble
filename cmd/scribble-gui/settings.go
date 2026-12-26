@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"strings"
 	"sync"
@@ -54,7 +55,8 @@ func login(path, ver string, s gui.Settings) (client.Tokens, error) {
 }
 
 // savingLogin keeps a login in Settings out of the time between saveTokens
-// checking which server the .env file is for and writing it.
+// checking which login the .env file holds and writing it. It also guards the
+// refresh token newClient remembers from that file.
 var savingLogin sync.Mutex
 
 // saveLogin writes url and tok to the .env file at path and sets them in
@@ -67,14 +69,17 @@ func saveLogin(path, url string, tok client.Tokens) error {
 	return saveVars(path, vars)
 }
 
-// saveTokens writes tokens renewed on server as saveLogin does. It leaves a
-// file that is not for server, or cannot be read, as it is and returns an
-// error: after logging in to another server in Settings, the file holds that
-// login (#273).
-func saveTokens(path, server string, tok client.Tokens) error {
-	savingLogin.Lock()
-	defer savingLogin.Unlock()
-	if _, err := fileTokens(path, server); err != nil {
+// saveTokens writes tokens renewed on server as saveLogin does, over the
+// login with the refresh token oldRefresh. If the file is for another server
+// (#273) or no longer holds that login, it was given another one, logged out
+// or deleted since (#298): it is left as it is, as is one that cannot be
+// read, and the result is an error. Call with savingLogin held.
+func saveTokens(path, server, oldRefresh string, tok client.Tokens) error {
+	saved, err := fileTokens(path, server)
+	if errors.Is(err, fs.ErrNotExist) || (err == nil && saved.Refresh != oldRefresh) {
+		return fmt.Errorf("%s now holds another login, or none", path)
+	}
+	if err != nil {
 		return err
 	}
 	return saveVars(path, tokenVars(tok))
