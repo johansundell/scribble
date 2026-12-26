@@ -1,31 +1,50 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="100%" height="100%">
   <defs>
-    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
-      <stop offset="0%" stop-color="#1e293b"/>
-      <stop offset="100%" stop-color="#0f172a"/>
-    </linearGradient>
-    <linearGradient id="strokeGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-      <stop offset="0%" stop-color="#38bdf8"/>
-      <stop offset="50%" stop-color="#818cf8"/>
-      <stop offset="100%" stop-color="#c084fc"/>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#040919"/>
+      <stop offset="35%" stop-color="#060d22"/>
+      <stop offset="100%" stop-color="#0f224d"/>
     </linearGradient>
   </defs>
 
   <!-- Squircle Background -->
   <rect width="512" height="512" rx="115" fill="url(#bg)"/>
 
-  <!-- Dynamic Scribble Loop -->
-  <path d="M 110 350 C 140 190, 290 190, 250 320 C 220 410, 140 310, 240 230 C 310 175, 390 240, 355 340"
+  <!-- Back loop rising over top crest and sweeping down to the pencil -->
+  <path d="M 130 236 C 130 186, 170 124, 218 124 C 266 124, 281 190, 287 272 C 292 332, 304 352, 336 350 C 357 349, 374 337, 392 323"
         fill="none"
-        stroke="url(#strokeGrad)"
-        stroke-width="36"
+        stroke="#ffb5c2"
+        stroke-width="32"
         stroke-linecap="round"
         stroke-linejoin="round"/>
 
-  <!-- Minimalist Pen / Stylus Nib -->
-  <g transform="translate(355, 340) rotate(-35)">
-    <polygon points="0,0 -22,-65 22,-65" fill="#f8fafc"/>
-    <polygon points="0,0 -9,-26 9,-26" fill="#38bdf8"/>
-    <rect x="-22" y="-155" width="44" height="82" rx="8" fill="#e2e8f0"/>
+  <!-- Front loop: tail curving up-left, arching across, looping down through the clitellum -->
+  <path d="M 122 382 C 84 345, 72 303, 72 263 C 72 184, 130 144, 180 146 C 216 148, 227 178, 220 214 C 211 256, 185 273, 160 270 C 138 268, 130 252, 130 236"
+        fill="none"
+        stroke="#ffb5c2"
+        stroke-width="32"
+        stroke-linecap="round"
+        stroke-linejoin="round"/>
+
+  <!-- Worm Clitellum (lighter pink band on the inner loop) -->
+  <rect x="-19" y="-21" width="38" height="42" rx="6" ry="6"
+        fill="#fdc7d1"
+        transform="translate(209, 238) rotate(28)"/>
+
+  <!-- Worm Eyes -->
+  <circle cx="370" cy="325" r="4.5" fill="#55131d"/>
+  <circle cx="377.5" cy="339" r="4.5" fill="#55131d"/>
+
+  <!-- Striped Pencil -->
+  <g transform="translate(350, 218) rotate(-26.5)">
+    <!-- Rounded yellow pencil body -->
+    <path d="M -15.5 164 L -15.5 12 C -15.5 2.5, -8.6 0, 0 0 C 8.6 0, 15.5 2.5, 15.5 12 L 15.5 164 Z" fill="#fcdd3f"/>
+    <!-- Dark brown stripes following the rounded top -->
+    <path d="M -10.2 164 L -10.2 3.8 C -8.2 1.6, -6 0.6, -4.3 0.3 L -4.3 164 Z" fill="#5a380a"/>
+    <path d="M 4.3 164 L 4.3 0.3 C 6 0.6, 8.2 1.6, 10.2 3.8 L 10.2 164 Z" fill="#5a380a"/>
+    <!-- Sharpened wood cone -->
+    <polygon points="-15.5,164 15.5,164 0,209" fill="#ebd3b1"/>
+    <!-- Graphite tip -->
+    <polygon points="-5.6,192.5 5.6,192.5 0,209" fill="#464646"/>
   </g>
 </svg>
