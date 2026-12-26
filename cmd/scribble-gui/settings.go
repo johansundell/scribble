@@ -76,7 +76,7 @@ func saveLogin(path, url string, tok client.Tokens) error {
 // read, and the result is an error. Call with savingLogin held.
 func saveTokens(path, server, oldRefresh string, tok client.Tokens) error {
 	saved, err := fileTokens(path, server)
-	if errors.Is(err, fs.ErrNotExist) || err == nil && saved.Refresh != oldRefresh {
+	if errors.Is(err, fs.ErrNotExist) || (err == nil && saved.Refresh != oldRefresh) {
 		return fmt.Errorf("%s now holds another login, or none", path)
 	}
 	if err != nil {

@@ -165,7 +165,8 @@ func newClient(url, ver string, tok client.Tokens, envPath func() (string, error
 	c.SetTokens(tok)
 	// inFile is the refresh token the file holds as long as nothing but this
 	// app changes it: the one the client uses, or an older one if saving
-	// failed. Guarded by savingLogin.
+	// failed. It is "" with a token from the environment, until a login
+	// through Settings. Guarded by savingLogin.
 	inFile := tok.Refresh
 	// Set without a refresh token too: logging in through Settings gives one.
 	c.TokensChanged = func(tok client.Tokens) {
@@ -175,12 +176,11 @@ func newClient(url, ver string, tok client.Tokens, envPath func() (string, error
 		if err == nil {
 			err = saveTokens(path, c.BaseURL, inFile, tok)
 		}
-		if err == nil {
-			inFile = tok.Refresh
-		}
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "scribble-gui: the renewed login was not saved: %v\n", err)
+			return
 		}
+		inFile = tok.Refresh
 	}
 	c.SavedTokens = func() client.Tokens {
 		savingLogin.Lock()
