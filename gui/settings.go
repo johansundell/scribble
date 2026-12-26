@@ -8,6 +8,7 @@ import (
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/dialog"
 	"fyne.io/fyne/v2/widget"
+	"github.com/johansundell/scribble/client"
 )
 
 // Settings is what the Settings dialog asks for to log in (#184, ADR 14):
@@ -88,8 +89,8 @@ func validateCode(s string) error {
 }
 
 // showSettings opens the Settings dialog for File > Settings…. Logging in
-// again to the same server takes effect at once; another server needs a
-// restart.
+// again to the same server takes effect at once, with a sync; another server
+// needs a restart.
 func (ui *UI) showSettings() {
 	if ui.SaveSettings == nil {
 		return
@@ -99,7 +100,13 @@ func (ui *UI) showSettings() {
 		if err := ui.SaveSettings(s); err != nil {
 			return err
 		}
-		if strings.TrimRight(s.URL, "/") == current.URL {
+		if client.SameServer(s.URL, current.URL) {
+			// Before the user can click anything: if the server's database
+			// was replaced, the open note's ID now names another note, and
+			// the sync closes it (#287). The old status line may still ask
+			// for this login.
+			ui.Status.SetText("")
+			ui.Sync()
 			dialog.ShowInformation("Logged in", "Logged in to "+s.URL+".", ui.w)
 			return nil
 		}
