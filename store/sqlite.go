@@ -37,10 +37,10 @@ func NewSQLite(file string) (*SQLStore, error) {
 		db.Close()
 		return nil, fmt.Errorf("read schema version: %w", err)
 	}
-	dbID, err := readDatabaseID(db)
+	dbID, err := ensureDatabaseID(db)
 	if err != nil {
 		db.Close()
-		return nil, fmt.Errorf("read database ID: %w", err)
+		return nil, fmt.Errorf("database ID: %w", err)
 	}
 	return &SQLStore{
 		db:         db,
@@ -49,10 +49,10 @@ func NewSQLite(file string) (*SQLStore, error) {
 	}, nil
 }
 
-// readDatabaseID returns the database's ID. A blank one means the database
+// ensureDatabaseID returns the database's ID. A blank one means the database
 // was restored from a backup, so it first gets a new ID: its note IDs and seq
 // no longer match what clients synced from the old one (#311, ADR 2).
-func readDatabaseID(db *sql.DB) (string, error) {
+func ensureDatabaseID(db *sql.DB) (string, error) {
 	const query = "SELECT database_id FROM database_info WHERE id = 1"
 	var id string
 	if err := db.QueryRow(query).Scan(&id); err != nil || id != "" {

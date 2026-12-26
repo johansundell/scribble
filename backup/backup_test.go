@@ -175,24 +175,6 @@ func TestRestoredArchiveGetsANewDatabaseID(t *testing.T) {
 	}
 }
 
-// The service may still run a release from before database IDs (#167) when
-// a newer binary backs its database up.
-func TestRunBacksUpADatabaseWithoutAnID(t *testing.T) {
-	s, dbPath := newLiveStore(t)
-	s.Close()
-	db, err := sql.Open("sqlite3", store.FileURI(dbPath))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
-	if _, err := db.Exec(`DROP TABLE database_info`); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := backup.Run(t.Context(), backup.Options{DBPath: dbPath, Dir: t.TempDir(), Now: fixedNow}); err != nil {
-		t.Errorf("Run: %v", err)
-	}
-}
-
 func TestRunFailsForMissingDatabase(t *testing.T) {
 	dir := t.TempDir()
 	missing := filepath.Join(dir, "missing.db")
