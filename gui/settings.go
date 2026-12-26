@@ -102,9 +102,9 @@ func (ui *UI) showSettings() {
 		}
 		if client.SameServer(s.URL, current.URL) {
 			// Before the user can click anything: if the server's database
-			// was replaced, the open note's ID now names another note, and
-			// the sync closes it (#287). The old status line may still ask
-			// for this login.
+			// was replaced, the open note's ID now names another note. The
+			// sync closes it, or keeps its unsaved text as a new note
+			// (#287). The old status line may still ask for this login.
 			ui.Status.SetText("")
 			ui.Sync()
 			dialog.ShowInformation("Logged in", "Logged in to "+s.URL+".", ui.w)

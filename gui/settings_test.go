@@ -78,15 +78,7 @@ func TestSettingsMenuLogsInWithACode(t *testing.T) {
 func TestSettingsLoginToTheSameServer(t *testing.T) {
 	c := newServer(t)
 	ui, w := open(t, c)
-	ui.SaveSettings = func(gui.Settings) error { return nil }
-
-	menuItem(t, w, "File", "Settings…").Action()
-	_, code := settingsFields(t, w)
-	code.SetText("123456")
-	tapDialogButton(t, w, "Save")
-	if text := dialogText(w); !strings.Contains(text, "Logged in") || strings.Contains(text, "Restart") {
-		t.Errorf("after logging in again, the dialog says %q", text)
-	}
+	logInAgain(t, ui, w, c)
 }
 
 // logInAgain logs in to the same server in File > Settings…, which gives c
@@ -101,7 +93,7 @@ func logInAgain(t *testing.T, ui *gui.UI, w fyne.Window, c *client.Client) {
 	_, code := settingsFields(t, w)
 	code.SetText("123456")
 	tapDialogButton(t, w, "Save")
-	if text := dialogText(w); !strings.Contains(text, "Logged in") {
+	if text := dialogText(w); !strings.Contains(text, "Logged in") || strings.Contains(text, "Restart") {
 		t.Errorf("after logging in again, the dialog says %q", text)
 	}
 	tapDialogButton(t, w, "OK")
