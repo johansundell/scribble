@@ -88,14 +88,45 @@ func fileTokens(path, server string) (client.Tokens, error) {
 	if err != nil {
 		return client.Tokens{}, fmt.Errorf("cannot read the .env file: %w", err)
 	}
-	url := vars[envURL]
-	if url == "" {
-		url = client.DefaultURL
-	}
-	if strings.TrimRight(url, "/") != strings.TrimRight(server, "/") {
+	url := serverIn(vars)
+	if !client.SameServer(url, server) {
 		return client.Tokens{}, fmt.Errorf("%s holds the login to %s, not %s", path, url, server)
 	}
 	return tokensFrom(func(name string) string { return vars[name] }), nil
+}
+
+// serverIn is the server a .env file holding vars is for.
+func serverIn(vars map[string]string) string {
+	if url := vars[envURL]; url != "" {
+		return url
+	}
+	return client.DefaultURL
+}
+
+// otherLoginError is SCRIBBLE_URL in the environment naming another server
+// than the one the login in the .env file is for, which is then not used
+// (#299).
+type otherLoginError struct {
+	server, savedFor string
+}
+
+func (e *otherLoginError) Error() string {
+	return fmt.Sprintf("the saved login is for %s, not %s", e.savedFor, e.server)
+}
+
+// setupMessage is what the setup screen says when scribble-gui cannot start
+// with the login tok after loadEnv returned envErr, or "" when it can.
+func setupMessage(envErr error, tok client.Tokens) string {
+	var other *otherLoginError
+	switch {
+	case errors.As(envErr, &other):
+		return fmt.Sprintf("Not logged in to %s, the address in SCRIBBLE_URL. The saved login is for %s. Choose Settings… to log in, which replaces it, or unset SCRIBBLE_URL and start again.", other.server, other.savedFor)
+	case envErr != nil:
+		return "Cannot read the .env file next to scribble-gui: " + envErr.Error()
+	case tok.Access == "":
+		return "Not logged in. Choose Settings… and enter the server's address and a code from the authenticator app you set up for the web app."
+	}
+	return ""
 }
 
 // tokensFrom is the login in the variables get returns, the reverse of

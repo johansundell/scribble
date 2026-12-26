@@ -229,8 +229,8 @@ The login is renewed as you use
 and ends after a year without use.
 .TP
 .B sn logout
-Remove the saved login from the config file and keep the server's
-address.
+Remove the saved login from the config file, whichever server it is for, and
+keep the server's address.
 The tokens are not revoked on the server, where they expire.
 .TP
 .B sn version
@@ -267,6 +267,16 @@ the default
 Only one file is read.
 It is an error if it exists but cannot be read.
 .PP
+The saved login is used only for the server the file is for.
+If
+.B SCRIBBLE_URL
+in the environment is another address, unset it, log in there, which replaces
+the saved login, or set
+.B SCRIBBLE_TOKEN
+too.
+Only a / at the end is ignored when comparing the addresses.
+A file without an address is for the default server.
+.PP
 The file has one
 .IB KEY = VALUE
 per line.
@@ -297,6 +307,7 @@ An empty variable counts as unset.
 .TP
 .B SCRIBBLE_URL
 The address of the server.
+The saved login is not used if it is for another one.
 .TP
 .B SCRIBBLE_TOKEN
 An access token from

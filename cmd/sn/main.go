@@ -183,11 +183,15 @@ func runWith(stdout io.Writer, args []string) error {
 	ctx := context.Background()
 	switch args[0] {
 	case "version":
-		return cmdVersion(ctx, c, stdout, cfg.Source) // /healthz needs no token
+		return cmdVersion(ctx, c, stdout, cfg) // /healthz needs no token
 	case "login":
 		return cmdLogin(ctx, cfg, stdin, stdout, args[1:])
 	case "logout":
 		return cmdLogout(cfg, stdout)
+	}
+	if cfg.loginIsForAnother() {
+		return fmt.Errorf("not logged in to %s: %s holds the login to %s. Unset SCRIBBLE_URL to use that one, or run sn login to replace it",
+			strings.TrimRight(cfg.URL, "/"), sourceLabel(cfg.Source), cfg.SavedFor)
 	}
 	if cfg.Token == "" {
 		return fmt.Errorf("not logged in: run sn login, or set SCRIBBLE_TOKEN (in the environment or in ~/.scribble)")
@@ -285,11 +289,18 @@ func runWith(stdout io.Writer, args []string) error {
 // the token itself, #193), and the config file they came from, and says
 // when the server runs a newer release. Only this command says so, so
 // scripts using the others aren't affected.
-func cmdVersion(ctx context.Context, c *client.Client, w io.Writer, source string) error {
+func cmdVersion(ctx context.Context, c *client.Client, w io.Writer, cfg config) error {
+	printLogin := func(failed bool) {
+		status := tokenStatus(c.Tokens(), time.Now(), failed)
+		if cfg.loginIsForAnother() {
+			status = fmt.Sprintf("token: (not logged in; the config file holds the login to %s)\n", cfg.SavedFor)
+		}
+		fmt.Fprintf(w, "url: %s\n%sconfig: %s\n", c.BaseURL, status, sourceLabel(cfg.Source))
+	}
 	fmt.Fprintf(w, "client %s (API level %d)\n", Version, client.APILevel)
 	h, err := c.Health(ctx)
 	if err != nil {
-		fmt.Fprintf(w, "url: %s\n%sconfig: %s\n", c.BaseURL, tokenStatus(c.Tokens(), time.Now(), false), sourceLabel(source))
+		printLogin(false)
 		return fmt.Errorf("cannot ask the server for its version: %w", err)
 	}
 	schema := ""
@@ -307,7 +318,7 @@ func cmdVersion(ctx context.Context, c *client.Client, w io.Writer, source strin
 			fmt.Fprintf(os.Stderr, "sn: cannot renew the login: %v\n", err)
 		}
 	}
-	fmt.Fprintf(w, "url: %s\n%sconfig: %s\n", c.BaseURL, tokenStatus(c.Tokens(), time.Now(), failed), sourceLabel(source))
+	printLogin(failed)
 	if client.NewerRelease(Version, h.Version) {
 		fmt.Fprintf(w, "update available: %s\n", client.ReleasesURL)
 		if h := installHint(runtime.GOOS, "run: "); h != "" {

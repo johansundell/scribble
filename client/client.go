@@ -40,6 +40,12 @@ func ServerURL() string {
 	return DefaultURL
 }
 
+// SameServer reports whether a and b are the same server address, apart from
+// a trailing /. A saved login is used only for the server it is for (#299).
+func SameServer(a, b string) bool {
+	return strings.TrimRight(a, "/") == strings.TrimRight(b, "/")
+}
+
 // Client talks to one scribble server.
 type Client struct {
 	BaseURL string // e.g. http://localhost:8080
