@@ -99,7 +99,7 @@ func TestSavedLoginIsNotSentToAnotherServer(t *testing.T) {
 			t.Cleanup(a.Close)
 
 			tok, _ := startWith(t, file, map[string]string{envURL: a.URL})
-			c := newClient(client.ServerURL(), "dev", tok, func() (string, error) { return "", os.ErrNotExist })
+			c, _ := newClient(client.ServerURL(), "dev", tok, func() (string, error) { return "", os.ErrNotExist })
 			_, _ = c.List(context.Background(), "") // refused
 			mu.Lock()
 			defer mu.Unlock()

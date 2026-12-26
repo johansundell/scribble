@@ -130,20 +130,9 @@ func startUI(a fyne.App, w fyne.Window, ver, url string, tok client.Tokens, appe
 		return nil
 	}
 	cleanup := []func(){func() { cache.Close() }}
-	c := newClient(url, ver, tok, envPathNextToExecutable)
+	c, saveSettings := newClient(url, ver, tok, envPathNextToExecutable)
 	ui := gui.New(w, c, cache)
-	// Logging in again to the same server takes effect at once.
-	ui.SaveSettings = func(s gui.Settings) error {
-		path, err := envPathNextToExecutable()
-		if err != nil {
-			return err
-		}
-		tok, err := login(path, ver, s)
-		if err == nil && client.SameServer(s.URL, c.BaseURL) {
-			c.SetTokens(tok)
-		}
-		return err
-	}
+	ui.SaveSettings = saveSettings
 	ui.Overridden = overridden
 	ui.Appearance = appearance
 	ui.SaveAppearance = func(ap gui.Appearance) error {
@@ -167,22 +156,35 @@ func startUI(a fyne.App, w fyne.Window, ver, url string, tok client.Tokens, appe
 // newClient is the client for the server at url with the login tok. Tokens
 // it renews are saved to the .env file envPath names, and ones another
 // program renewed are read from it (#273), both only while that file is for
-// the server at url.
-func newClient(url, ver string, tok client.Tokens, envPath func() (string, error)) *client.Client {
-	c := client.New(url, "")
+// the server at url. Renewed tokens are saved only over the login they renew
+// (#298). saveSettings is File > Settings…: it logs in and saves that, and a
+// login to the same server takes effect at once.
+func newClient(url, ver string, tok client.Tokens, envPath func() (string, error)) (c *client.Client, saveSettings func(gui.Settings) error) {
+	c = client.New(url, "")
 	c.Name, c.Version, c.ClientID = "gui", ver, client.ClientGUI
 	c.SetTokens(tok)
+	// inFile is the refresh token the file holds as long as nothing but this
+	// app changes it: the one the client uses, or an older one if saving
+	// failed. Guarded by savingLogin.
+	inFile := tok.Refresh
 	// Set without a refresh token too: logging in through Settings gives one.
 	c.TokensChanged = func(tok client.Tokens) {
+		savingLogin.Lock()
+		defer savingLogin.Unlock()
 		path, err := envPath()
 		if err == nil {
-			err = saveTokens(path, c.BaseURL, tok)
+			err = saveTokens(path, c.BaseURL, inFile, tok)
+		}
+		if err == nil {
+			inFile = tok.Refresh
 		}
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "scribble-gui: the renewed login was not saved: %v\n", err)
 		}
 	}
 	c.SavedTokens = func() client.Tokens {
+		savingLogin.Lock()
+		defer savingLogin.Unlock()
 		path, err := envPath()
 		if err != nil {
 			return client.Tokens{}
@@ -191,9 +193,30 @@ func newClient(url, ver string, tok client.Tokens, envPath func() (string, error
 		if err != nil {
 			return client.Tokens{}
 		}
+		// The client switches to this login if both tokens are there.
+		if tok.Access != "" && tok.Refresh != "" {
+			inFile = tok.Refresh
+		}
 		return tok
 	}
-	return c
+	saveSettings = func(s gui.Settings) error {
+		path, err := envPath()
+		if err != nil {
+			return err
+		}
+		tok, err := login(path, ver, s)
+		if err == nil && client.SameServer(s.URL, c.BaseURL) {
+			// In this order: a renewal of the old login that is under way
+			// ends before SetTokens returns, and must not be saved over the
+			// new one.
+			c.SetTokens(tok)
+			savingLogin.Lock()
+			inFile = tok.Refresh
+			savingLogin.Unlock()
+		}
+		return err
+	}
+	return c, saveSettings
 }
 
 // newApp loads the .env file, then creates the app, so variables Fyne reads

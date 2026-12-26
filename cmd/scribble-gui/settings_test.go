@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -143,7 +144,7 @@ func TestLoginWithACode(t *testing.T) {
 
 	// The client renews the token and saves the new one.
 	tok.Expiry = time.Now().Add(-time.Minute)
-	c := newClient(srvURL, "dev", tok, func() (string, error) { return path, nil })
+	c, _ := newClient(srvURL, "dev", tok, func() (string, error) { return path, nil })
 	if _, err := c.List(context.Background(), ""); err != nil {
 		t.Fatal(err)
 	}
@@ -165,7 +166,140 @@ func loggedIn(t *testing.T) (*client.Client, string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return newClient(srvURL, "dev", tok, func() (string, error) { return path, nil }), path
+	c, _ := newClient(srvURL, "dev", tok, func() (string, error) { return path, nil })
+	return c, path
+}
+
+// nextCode is the code after loginCode's, for a second login: the server
+// takes each code once.
+func nextCode() string { return auth.Code(loginKey, time.Now().Add(30*time.Second)) }
+
+// captureStderr sends this process's stderr to a file until the test ends.
+// written returns what is in it so far.
+func captureStderr(t *testing.T) (written func() string) {
+	t.Helper()
+	f, err := os.Create(filepath.Join(t.TempDir(), "stderr"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	old := os.Stderr
+	os.Stderr = f
+	t.Cleanup(func() { os.Stderr = old; f.Close() })
+	return func() string {
+		b, err := os.ReadFile(f.Name())
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(b)
+	}
+}
+
+// wantSaved checks that the .env file at path holds the login c uses.
+func wantSaved(t *testing.T, c *client.Client, path string) {
+	t.Helper()
+	env, tok := readEnvFile(t, path), c.Tokens()
+	if env[envToken] != tok.Access || env[envRefresh] != tok.Refresh {
+		t.Errorf("the renewed login %+v was not saved: %v", tok, env)
+	}
+}
+
+// Renewed tokens are saved only over the login they renew: a logout, another
+// login to the same server or a deleted file stays, and the app keeps
+// working (#298).
+func TestRenewedLoginIsNotSavedOverAnother(t *testing.T) {
+	for name, change := range map[string]func(t *testing.T, c *client.Client, path string){
+		"logout": func(t *testing.T, _ *client.Client, path string) {
+			// As sn logout does.
+			if err := envfile.Write(path, nil, envToken, envRefresh, envExpiry, envRefreshExpiry); err != nil {
+				t.Fatal(err)
+			}
+		},
+		"new login to the same server": func(t *testing.T, c *client.Client, path string) {
+			other := client.New(c.BaseURL, "")
+			other.ClientID = client.ClientCLI
+			tok, err := other.Login(t.Context(), nextCode())
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := envfile.Write(path, tokenVars(tok)); err != nil {
+				t.Fatal(err)
+			}
+		},
+		"deleted file": func(t *testing.T, _ *client.Client, path string) {
+			if err := os.Remove(path); err != nil {
+				t.Fatal(err)
+			}
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			c, path := loggedIn(t)
+			first := c.Tokens()
+			change(t, c, path)
+			want, wantErr := os.ReadFile(path)
+			stderr := captureStderr(t)
+
+			if err := c.Refresh(t.Context()); err != nil {
+				t.Fatal(err)
+			}
+
+			got, err := os.ReadFile(path)
+			if string(got) != string(want) || os.IsNotExist(err) != os.IsNotExist(wantErr) {
+				t.Errorf("the .env file holds %q (%v), want %q (%v)", got, err, want, wantErr)
+			}
+			line := "scribble-gui: the renewed login was not saved: " + path + " now holds another login, or none\n"
+			if got := stderr(); got != line {
+				t.Errorf("stderr = %q, want %q", got, line)
+			}
+			if c.Tokens().Access == first.Access {
+				t.Error("the client does not use the renewed login")
+			}
+			if _, err := c.List(t.Context(), ""); err != nil {
+				t.Errorf("list with the renewed login: %v", err)
+			}
+		})
+	}
+}
+
+// When saving a renewed login fails, the next renewal is saved (#298).
+func TestFailedSaveIsMadeUpForByTheNext(t *testing.T) {
+	if runtime.GOOS == "windows" || os.Getuid() == 0 {
+		t.Skip("needs a folder that cannot be written to")
+	}
+	c, path := loggedIn(t)
+	dir := filepath.Dir(path)
+	if err := os.Chmod(dir, 0o500); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { os.Chmod(dir, 0o700) })
+	stderr := captureStderr(t)
+	if err := c.Refresh(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if got := stderr(); !strings.Contains(got, "was not saved") {
+		t.Fatalf("stderr = %q, want a failed save", got)
+	}
+	if err := os.Chmod(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.Refresh(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	wantSaved(t, c, path)
+}
+
+// After a login through Settings to the same server, renewals of that login
+// are saved (#298).
+func TestRenewedLoginIsSavedAfterLoggingInThroughSettings(t *testing.T) {
+	c, path := loggedIn(t)
+	c, saveSettings := newClient(c.BaseURL, "dev", c.Tokens(), func() (string, error) { return path, nil })
+	if err := saveSettings(gui.Settings{URL: c.BaseURL, Code: nextCode()}); err != nil {
+		t.Fatal(err)
+	}
+	wantSaved(t, c, path)
+	if err := c.Refresh(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	wantSaved(t, c, path)
 }
 
 // renewElsewhere renews c's login as another program would, which ends the
@@ -197,6 +331,14 @@ func TestLoginRenewedByAnotherProgram(t *testing.T) {
 	if got := c.Tokens(); got.Access != renewed.Access || got.Refresh != renewed.Refresh {
 		t.Errorf("the client holds %+v, want %+v", got, renewed)
 	}
+	// The app renews that login in turn, and saves it (#298).
+	if err := c.Refresh(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if c.Tokens().Refresh == renewed.Refresh {
+		t.Fatal("the login was not renewed again")
+	}
+	wantSaved(t, c, path)
 }
 
 func TestSavedTokensOnlyForTheSameServer(t *testing.T) {
@@ -215,12 +357,12 @@ func TestSavedTokensOnlyForTheSameServer(t *testing.T) {
 		if err := os.WriteFile(path, []byte(tc.file+"SCRIBBLE_TOKEN=a\nSCRIBBLE_REFRESH_TOKEN=r\n"), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		c := newClient(tc.server, "dev", client.Tokens{}, func() (string, error) { return path, nil })
+		c, _ := newClient(tc.server, "dev", client.Tokens{}, func() (string, error) { return path, nil })
 		if got := c.SavedTokens(); got.Access != tc.want {
 			t.Errorf("%s: SavedTokens = %+v, want access token %q", tc.name, got, tc.want)
 		}
 	}
-	c := newClient("https://a.example", "dev", client.Tokens{}, func() (string, error) { return path + ".missing", nil })
+	c, _ := newClient("https://a.example", "dev", client.Tokens{}, func() (string, error) { return path + ".missing", nil })
 	if got := c.SavedTokens(); got != (client.Tokens{}) {
 		t.Errorf("missing file: SavedTokens = %+v", got)
 	}
@@ -269,15 +411,14 @@ func TestRenewedLoginIsNotSavedForAnotherServer(t *testing.T) {
 // it logs in through Settings. That login's renewals are saved too (#273).
 func TestRenewedLoginIsSavedAfterStartingWithAStaticToken(t *testing.T) {
 	c, path := loggedIn(t)
-	tok := c.Tokens()
-	c = newClient(c.BaseURL, "dev", client.Tokens{Access: "static"}, func() (string, error) { return path, nil })
-	c.SetTokens(tok)
+	c, saveSettings := newClient(c.BaseURL, "dev", client.Tokens{Access: "static"}, func() (string, error) { return path, nil })
+	if err := saveSettings(gui.Settings{URL: c.BaseURL, Code: nextCode()}); err != nil {
+		t.Fatal(err)
+	}
 	if err := c.Refresh(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if env := readEnvFile(t, path); env[envToken] != c.Tokens().Access {
-		t.Errorf("the renewed token was not saved: %v", env)
-	}
+	wantSaved(t, c, path)
 }
 
 func TestSetupScreenOffersSettings(t *testing.T) {
