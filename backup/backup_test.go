@@ -31,7 +31,8 @@ func newLiveStore(t *testing.T) (*store.SQLStore, string) {
 	return s, dbPath
 }
 
-func restore(t *testing.T, archive string) *sql.DB {
+// unpack writes the database in archive to a new file and returns its path.
+func unpack(t *testing.T, archive string) string {
 	t.Helper()
 	f, err := os.Open(archive)
 	if err != nil {
@@ -53,7 +54,12 @@ func restore(t *testing.T, archive string) *sql.DB {
 	if err := out.Close(); err != nil {
 		t.Fatal(err)
 	}
-	db, err := sql.Open("sqlite3", store.FileURI(restored)+"?mode=ro")
+	return restored
+}
+
+func restore(t *testing.T, archive string) *sql.DB {
+	t.Helper()
+	db, err := sql.Open("sqlite3", store.FileURI(unpack(t, archive))+"?mode=ro")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -128,6 +134,44 @@ func TestRunIncludesWALWrites(t *testing.T) {
 	}
 	if count != 5 {
 		t.Errorf("restored notes count = %d, want 5 (WAL writes must be captured)", count)
+	}
+}
+
+// openedID is the ID of the database in file once a server has opened it.
+func openedID(t *testing.T, file string) string {
+	t.Helper()
+	s, err := store.NewSQLite(file)
+	if err != nil {
+		t.Fatalf("NewSQLite: %v", err)
+	}
+	defer s.Close()
+	id, _ := s.DatabaseID()
+	if len(id) != 32 {
+		t.Fatalf("database ID %q, want 32 characters", id)
+	}
+	return id
+}
+
+// Each restore of an archive is a new database to the clients (#311), and
+// then keeps its ID. The live database keeps the one it has.
+func TestRestoredArchiveGetsANewDatabaseID(t *testing.T) {
+	s, dbPath := newLiveStore(t)
+	live, _ := s.DatabaseID()
+	archive, err := backup.Run(t.Context(), backup.Options{DBPath: dbPath, Dir: t.TempDir(), Now: fixedNow})
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	if got := openedID(t, dbPath); got != live {
+		t.Errorf("the backup changed the live database's ID from %q to %q", live, got)
+	}
+
+	file := unpack(t, archive)
+	first, second := openedID(t, file), openedID(t, unpack(t, archive))
+	if first == live || second == live || first == second {
+		t.Errorf("IDs: live %q, first restore %q, second restore %q; want three different ones", live, first, second)
+	}
+	if again := openedID(t, file); again != first {
+		t.Errorf("a restart changed the restored database's ID from %q to %q", first, again)
 	}
 }
 

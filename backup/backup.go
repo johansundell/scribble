@@ -36,11 +36,12 @@ type Options struct {
 }
 
 // Run snapshots the database at opts.DBPath with VACUUM INTO, checks the
-// snapshot with PRAGMA integrity_check and stores it gzipped in opts.Dir as
-// scribble_<timestamp>.db.gz. It returns the archive path. The service may keep
-// reading and writing meanwhile: in WAL mode the snapshot is one read
-// transaction and doesn't block writers. Run never overwrites an archive, and
-// when it fails it leaves no files behind in opts.Dir.
+// snapshot with PRAGMA integrity_check, blanks its database ID and stores it
+// gzipped in opts.Dir as scribble_<timestamp>.db.gz. It returns the archive
+// path. The service may keep reading and writing meanwhile: in WAL mode the
+// snapshot is one read transaction and doesn't block writers. Run never
+// overwrites an archive, and when it fails it leaves no files behind in
+// opts.Dir.
 func Run(ctx context.Context, opts Options) (string, error) {
 	now := opts.Now
 	if now == nil {
@@ -99,8 +100,9 @@ func takeSnapshot(ctx context.Context, src, dst string) error {
 	return nil
 }
 
-// finalizeSnapshot runs PRAGMA integrity_check on the snapshot, then switches
-// it out of WAL mode so the archive restores as a single file.
+// finalizeSnapshot runs PRAGMA integrity_check on the snapshot, blanks its
+// database ID, then switches it out of WAL mode so the archive restores as a
+// single file.
 func finalizeSnapshot(ctx context.Context, file string) error {
 	db, err := sql.Open("sqlite3", store.FileURI(file)+"?mode=rw")
 	if err != nil {
@@ -129,6 +131,11 @@ func finalizeSnapshot(ctx context.Context, file string) error {
 	}
 	if len(problems) > 0 {
 		return fmt.Errorf("snapshot failed integrity check: %w", errors.Join(problems...))
+	}
+	// The server gives a database with a blank ID a new one when it opens it
+	// after a restore (#311, ADR 2).
+	if _, err := db.ExecContext(ctx, `UPDATE database_info SET database_id = ''`); err != nil {
+		return fmt.Errorf("snapshot database ID: %w", err)
 	}
 	if _, err := db.ExecContext(ctx, `PRAGMA journal_mode=DELETE`); err != nil {
 		return fmt.Errorf("snapshot journal mode: %w", err)

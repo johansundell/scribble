@@ -244,15 +244,13 @@ func (h *historyDialog) restoreShown() {
 // it was opened for: the note was deleted, or its ID now names a note of
 // another database. It reports whether it did.
 func (h *historyDialog) closeIfLost() bool {
-	replaced := h.ui.resets != h.resets
-	if !replaced && h.ui.current != nil && h.ui.current.ID == h.id {
-		return false
+	const outcome = "Nothing was restored."
+	if !h.ui.refuseAfterReset(h.resets, outcome) {
+		if h.ui.current != nil && h.ui.current.ID == h.id {
+			return false
+		}
+		h.ui.Status.SetText("The note was deleted elsewhere. " + outcome)
 	}
 	h.d.Hide()
-	msg := "The note was deleted elsewhere."
-	if replaced {
-		msg = resetNotice
-	}
-	h.ui.Status.SetText(msg + " Nothing was restored.")
 	return true
 }
