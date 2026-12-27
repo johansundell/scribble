@@ -86,7 +86,7 @@ func TestFormatBarShowsItsActionsInEditModeOnly(t *testing.T) {
 			got = append(got, strings.TrimSuffix(item.Icon.Name()[strings.LastIndex(item.Icon.Name(), "_")+1:], ".svg"))
 		}
 	}
-	want := "heading bold italic | quote code link image | list-unordered list-ordered tasklist"
+	want := "heading bold italic | quote code link file image | list-unordered list-ordered tasklist"
 	if strings.Join(got, " ") != want {
 		t.Fatalf("toolbar is %q, want %q", strings.Join(got, " "), want)
 	}

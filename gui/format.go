@@ -77,6 +77,7 @@ func (ui *UI) newFormatBar() *widget.Toolbar {
 		button("quote", prefixWith(quotePrefix)),
 		button("code", insertCodeBlock),
 		button("link", link),
+		widget.NewToolbarAction(octicon("file"), ui.linkToNote),
 		widget.NewToolbarAction(octicon("image"), func() { ui.afterPaste(ui.askImage) }),
 		widget.NewToolbarSeparator(),
 		button("list-unordered", prefixWith(bulletPrefix)),

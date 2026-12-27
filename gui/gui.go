@@ -100,6 +100,7 @@ type UI struct {
 	saveItem, renameItem, deleteItem, toggleItem, shareItem *fyne.MenuItem // greyed out like their toolbar buttons
 	autoLinkItem, historyItem                               *fyne.MenuItem // greyed out like AutoLink and History
 	pinItem                                                 *fyne.MenuItem // pins or unpins the open note (#140)
+	noteLinkItem                                            *fyne.MenuItem // Link to note…, greyed out in view mode (#285)
 	lastFocus                                               editable       // the text field or viewer that had focus last, nil if another widget did
 
 	shortcutsItem             *fyne.MenuItem // opens the Keyboard shortcuts dialog, as F1 does (#281)
