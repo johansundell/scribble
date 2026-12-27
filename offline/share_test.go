@@ -18,9 +18,9 @@ func share(t *testing.T, c *client.Client, id int64, edit bool) {
 	t.Helper()
 	var err error
 	if edit {
-		_, err = c.ShareEditNote(context.Background(), id, "1d")
+		_, err = c.ShareEditNote(context.Background(), id, "1d", "")
 	} else {
-		_, err = c.ShareNote(context.Background(), id, "never")
+		_, err = c.ShareNote(context.Background(), id, "never", "")
 	}
 	if err != nil {
 		t.Fatal(err)

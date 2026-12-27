@@ -232,7 +232,7 @@ func TestWebImages_Render(t *testing.T) {
 	wantNot(t, w.Body.String(), id+`.svg"`, `src="/healthz"`, `src="/images/../`, `src="images/`)
 
 	// A share link's page shows them the same way.
-	tok, err := e.store.ShareNote(context.Background(), n.ID, nil)
+	tok, err := e.store.ShareNote(context.Background(), n.ID, nil, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -271,7 +271,7 @@ func TestWebImages_OpenInNewTab(t *testing.T) {
 			n := e.note(t, "# "+tc.name+"\n\n"+tc.md)
 			wantBody(t, e.do(get(notePath(n), c)), http.StatusOK, tc.want)
 
-			tok, err := e.store.ShareNote(context.Background(), n.ID, nil)
+			tok, err := e.store.ShareNote(context.Background(), n.ID, nil, "")
 			if err != nil {
 				t.Fatal(err)
 			}

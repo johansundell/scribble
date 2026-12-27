@@ -29,23 +29,25 @@ var ErrShareExpired = fmt.Errorf("share link expired: %w", ErrNoteNotFound)
 const reasonShareEdit = "share-edit"
 
 // Share is a note's share link: its token, when it stops working (nil for
-// never) and, for an edit link, when it was made.
+// never), the style its pages are shown in ("" for the default, #323) and,
+// for an edit link, when it was made.
 type Share struct {
 	Token     string
 	ExpiresAt *time.Time
+	Style     string
 	CreatedAt time.Time
 }
 
 // shareLink names the columns of one kind of share link.
 type shareLink struct {
-	token, expires string
+	token, expires, style string
 	// created is "" for the view link, which keeps no creation time.
 	created string
 }
 
 var (
-	viewLink = shareLink{token: "share_token", expires: "share_expires_at"}
-	editLink = shareLink{token: "share_edit_token", expires: "share_edit_expires_at", created: "share_edit_created_at"}
+	viewLink = shareLink{token: "share_token", expires: "share_expires_at", style: "share_style"}
+	editLink = shareLink{token: "share_edit_token", expires: "share_edit_expires_at", style: "share_edit_style", created: "share_edit_created_at"}
 )
 
 // live is the SQL condition of a link that has not expired; it takes the
@@ -71,7 +73,7 @@ func (l shareLink) createdCol() string {
 
 // clear is the SET clause that revokes the link.
 func (l shareLink) clear() string {
-	set := l.token + ` = NULL, ` + l.expires + ` = NULL`
+	set := l.token + ` = NULL, ` + l.expires + ` = NULL, ` + l.style + ` = NULL`
 	if l.created != "" {
 		set += `, ` + l.created + ` = NULL`
 	}
@@ -105,15 +107,16 @@ func parseExpiry(v sql.NullString) *time.Time {
 	return &t
 }
 
-// share gives note id link l, keeping a live token (and its creation time),
-// sets its expiry and returns the token.
-func (s *SQLStore) share(ctx context.Context, l shareLink, id int64, expires *time.Time) (string, error) {
+// share gives note id link l, keeping a live token (with its style and
+// creation time), sets its expiry and returns the token.
+func (s *SQLStore) share(ctx context.Context, l shareLink, id int64, expires *time.Time, style string) (string, error) {
 	now := timeArg(time.Now())
 	keep := l.working()
-	set := l.token + ` = CASE WHEN ` + keep + ` THEN ` + l.token + ` ELSE ? END, ` + l.expires + ` = ?`
-	args := []any{now, newShareToken(), expiryArg(expires)}
+	set := l.token + ` = CASE WHEN ` + keep + ` THEN ` + l.token + ` ELSE ? END, ` + l.expires + ` = ?, ` +
+		l.style + ` = CASE WHEN ` + keep + ` THEN ` + l.style + ` ELSE ? END`
+	// SET reads the row as it was, so keep sees the old token and expiry.
+	args := []any{now, newShareToken(), expiryArg(expires), now, sql.NullString{String: style, Valid: style != ""}}
 	if l.created != "" {
-		// SET reads the row as it was, so keep sees the old token.
 		set = l.created + ` = CASE WHEN ` + keep + ` THEN ` + l.created + ` ELSE ? END, ` + set
 		args = append([]any{now, now}, args...)
 	}
@@ -140,22 +143,22 @@ func (s *SQLStore) unshare(ctx context.Context, l shareLink, id int64) error {
 
 // noteShare is note id's live link l, or the zero Share.
 func (s *SQLStore) noteShare(ctx context.Context, l shareLink, id int64) (Share, error) {
-	var tok, exp, created sql.NullString
+	var tok, exp, style, created sql.NullString
 	var live bool
-	err := s.db.QueryRowContext(ctx, `SELECT `+l.token+`, `+l.expires+`, `+l.createdCol()+`, `+l.live()+`
-		FROM notes WHERE id = ? AND deleted = 0`, timeArg(time.Now()), id).Scan(&tok, &exp, &created, &live)
+	err := s.db.QueryRowContext(ctx, `SELECT `+l.token+`, `+l.expires+`, `+l.style+`, `+l.createdCol()+`, `+l.live()+`
+		FROM notes WHERE id = ? AND deleted = 0`, timeArg(time.Now()), id).Scan(&tok, &exp, &style, &created, &live)
 	if errors.Is(err, sql.ErrNoRows) {
 		return Share{}, ErrNoteNotFound
 	}
 	if err != nil || !tok.Valid || !live {
 		return Share{}, err
 	}
-	return shareOf(tok.String, exp, created), nil
+	return shareOf(tok.String, exp, style, created), nil
 }
 
 // shareOf is the Share read back from a link's columns.
-func shareOf(tok string, exp, created sql.NullString) Share {
-	sh := Share{Token: tok, ExpiresAt: parseExpiry(exp)}
+func shareOf(tok string, exp, style, created sql.NullString) Share {
+	sh := Share{Token: tok, ExpiresAt: parseExpiry(exp), Style: style.String}
 	if created.Valid {
 		sh.CreatedAt, _ = time.Parse(sqliteTimeLayout, created.String)
 	}
@@ -168,23 +171,23 @@ func (s *SQLStore) sharedNote(ctx context.Context, x dbx, l shareLink, token str
 	if token == "" {
 		return nil, Share{}, ErrNoteNotFound
 	}
-	var exp, created sql.NullString
+	var exp, style, created sql.NullString
 	var live bool
 	// live() is in the SELECT, so its time comes before the token.
-	r := x.QueryRowContext(ctx, `SELECT `+noteCols+`, `+l.expires+`, `+l.createdCol()+`, `+l.live()+` FROM notes
+	r := x.QueryRowContext(ctx, `SELECT `+noteCols+`, `+l.expires+`, `+l.style+`, `+l.createdCol()+`, `+l.live()+` FROM notes
 		WHERE `+l.token+` = ? AND deleted = 0`, timeArg(time.Now()), token)
-	n, err := scanNote(scanFunc(func(dest ...any) error { return r.Scan(append(dest, &exp, &created, &live)...) }))
+	n, err := scanNote(scanFunc(func(dest ...any) error { return r.Scan(append(dest, &exp, &style, &created, &live)...) }))
 	if err != nil {
 		return nil, Share{}, err
 	}
 	if !live {
 		return nil, Share{}, ErrShareExpired
 	}
-	return n, shareOf(token, exp, created), nil
+	return n, shareOf(token, exp, style, created), nil
 }
 
-func (s *SQLStore) ShareNote(ctx context.Context, id int64, expires *time.Time) (string, error) {
-	return s.share(ctx, viewLink, id, expires)
+func (s *SQLStore) ShareNote(ctx context.Context, id int64, expires *time.Time, style string) (string, error) {
+	return s.share(ctx, viewLink, id, expires, style)
 }
 
 func (s *SQLStore) UnshareNote(ctx context.Context, id int64) error {
@@ -195,13 +198,12 @@ func (s *SQLStore) NoteShare(ctx context.Context, id int64) (Share, error) {
 	return s.noteShare(ctx, viewLink, id)
 }
 
-func (s *SQLStore) GetSharedNote(ctx context.Context, token string) (*notes.Note, *time.Time, error) {
-	n, sh, err := s.sharedNote(ctx, s.db, viewLink, token)
-	return n, sh.ExpiresAt, err
+func (s *SQLStore) GetSharedNote(ctx context.Context, token string) (*notes.Note, Share, error) {
+	return s.sharedNote(ctx, s.db, viewLink, token)
 }
 
-func (s *SQLStore) ShareNoteEdit(ctx context.Context, id int64, expires *time.Time) (string, error) {
-	return s.share(ctx, editLink, id, expires)
+func (s *SQLStore) ShareNoteEdit(ctx context.Context, id int64, expires *time.Time, style string) (string, error) {
+	return s.share(ctx, editLink, id, expires, style)
 }
 
 func (s *SQLStore) UnshareNoteEdit(ctx context.Context, id int64) error {

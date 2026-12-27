@@ -240,7 +240,7 @@ func TestClientShare(t *testing.T) {
 	if sh, err := c.GetShare(ctx, n.ID); err != nil || sh.Token != "" || sh.URL != "" {
 		t.Fatalf("private note: %+v %v", sh, err)
 	}
-	sh, err := c.ShareNote(ctx, n.ID, "")
+	sh, err := c.ShareNote(ctx, n.ID, "", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -251,11 +251,11 @@ func TestClientShare(t *testing.T) {
 		t.Fatalf("GetShare: %+v %v", got, err)
 	}
 	// Sharing again keeps the token and sets the expiry asked for (#157).
-	again, err := c.ShareNote(ctx, n.ID, "1d")
+	again, err := c.ShareNote(ctx, n.ID, "1d", "")
 	if err != nil || again.Token != sh.Token || again.ExpiresAt == nil || time.Until(*again.ExpiresAt).Round(time.Minute) != 24*time.Hour {
 		t.Fatalf("sharing again for 1d: %+v %v", again, err)
 	}
-	if _, err := c.ShareNote(ctx, n.ID, "2y"); err == nil {
+	if _, err := c.ShareNote(ctx, n.ID, "2y", ""); err == nil {
 		t.Fatal("ShareNote took ttl 2y")
 	}
 	if err := c.UnshareNote(ctx, n.ID); err != nil {
@@ -264,7 +264,7 @@ func TestClientShare(t *testing.T) {
 	if got, err := c.GetShare(ctx, n.ID); err != nil || got.Token != "" {
 		t.Fatalf("after UnshareNote: %+v %v", got, err)
 	}
-	if _, err := c.ShareNote(ctx, 999, ""); !client.IsNotFound(err) {
+	if _, err := c.ShareNote(ctx, 999, "", ""); !client.IsNotFound(err) {
 		t.Fatalf("missing note: want not-found, got %v", err)
 	}
 }
@@ -276,7 +276,7 @@ func TestClientShareEdit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	sh, err := c.ShareEditNote(ctx, n.ID, "7d")
+	sh, err := c.ShareEditNote(ctx, n.ID, "7d", "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -292,7 +292,17 @@ func TestClientShareEdit(t *testing.T) {
 	if got, err := c.GetShare(ctx, n.ID); err != nil || got.EditURL != "" {
 		t.Fatalf("after UnshareEditNote: %+v %v", got, err)
 	}
-	if _, err := c.ShareEditNote(ctx, 999, "1d"); !client.IsNotFound(err) {
+	// The style is sent (#323): the server refuses one it doesn't know.
+	if _, err := c.ShareEditNote(ctx, n.ID, "", "rose"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.ShareEditNote(ctx, n.ID, "", "plaid"); err == nil {
+		t.Fatal("an edit link in an unknown style")
+	}
+	if _, err := c.ShareNote(ctx, n.ID, "", "plaid"); err == nil {
+		t.Fatal("a view link in an unknown style")
+	}
+	if _, err := c.ShareEditNote(ctx, 999, "1d", ""); !client.IsNotFound(err) {
 		t.Fatalf("missing note: want not-found, got %v", err)
 	}
 	if err := c.UnshareEditNote(ctx, 999); !client.IsNotFound(err) {
@@ -307,7 +317,7 @@ func TestClientShareRefusedWithTheWebAppOff(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := c.ShareNote(ctx, n.ID, ""); !client.IsSharingOff(err) {
+	if _, err := c.ShareNote(ctx, n.ID, "", ""); !client.IsSharingOff(err) {
 		t.Fatalf("want sharing-off, got %v", err)
 	}
 }

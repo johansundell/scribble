@@ -25,7 +25,7 @@ func (e *webEnv) editToken(t *testing.T, n *notes.Note) string {
 // shareEdit gives n an edit link that never expires and returns its token.
 func (e *webEnv) shareEdit(t *testing.T, n *notes.Note) string {
 	t.Helper()
-	tok, err := e.store.ShareNoteEdit(context.Background(), n.ID, nil)
+	tok, err := e.store.ShareNoteEdit(context.Background(), n.ID, nil, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -125,7 +125,7 @@ func TestWebShareEdit_Page(t *testing.T) {
 	wantNot(t, w.Body.String(), "<script>alert", "note-list", "Log out", "Delete", "Rename", "Pin", "/note/")
 
 	// The view token is no edit token, nor the other way round.
-	view, _ := e.store.ShareNote(context.Background(), n.ID, nil)
+	view, _ := e.store.ShareNote(context.Background(), n.ID, nil, "")
 	for _, bad := range []string{"/e/" + view, "/e/nope", "/e/" + strings.ToUpper(tok), "/e/" + tok + "x/edit", "/e/nope/history"} {
 		w := e.do(get(bad))
 		if w.Code != http.StatusNotFound {
@@ -139,12 +139,12 @@ func TestWebShareEdit_Page(t *testing.T) {
 
 	// An expiry is shown; an expired link is gone (#210).
 	soon := time.Now().Add(time.Hour)
-	if _, err := e.store.ShareNoteEdit(context.Background(), n.ID, &soon); err != nil {
+	if _, err := e.store.ShareNoteEdit(context.Background(), n.ID, &soon, ""); err != nil {
 		t.Fatal(err)
 	}
 	wantBody(t, e.do(get("/e/"+tok)), http.StatusOK, "Expires on "+soon.UTC().Format("2006-01-02 15:04 UTC"))
 	past := time.Now().Add(-time.Minute)
-	e.store.ShareNoteEdit(context.Background(), n.ID, &past)
+	e.store.ShareNoteEdit(context.Background(), n.ID, &past, "")
 	for _, p := range []string{"", "/edit", "/history"} {
 		if w := e.do(get("/e/" + tok + p)); w.Code != http.StatusGone {
 			t.Errorf("expired GET /e/…%s = %d, want 410", p, w.Code)
@@ -216,7 +216,7 @@ func TestWebShareEdit_Editor(t *testing.T) {
 
 	// An expired link saves nothing either, and says the same (#210).
 	past := time.Now().Add(-time.Minute)
-	if _, err := e.store.ShareNoteEdit(context.Background(), n.ID, &past); err != nil {
+	if _, err := e.store.ShareNoteEdit(context.Background(), n.ID, &past, ""); err != nil {
 		t.Fatal(err)
 	}
 	w = e.do(postForm(path, url.Values{"body": {"# Shared\nlate"}, "revision": {"4"}, "action": {"save"}}))

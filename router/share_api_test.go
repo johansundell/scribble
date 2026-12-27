@@ -147,10 +147,10 @@ func TestShareAPI_ExpiredLinks(t *testing.T) {
 	e := newWebEnv(t)
 	n := e.note(t, "# Alpha")
 	past := time.Now().Add(-time.Minute)
-	if _, err := e.store.ShareNote(context.Background(), n.ID, &past); err != nil {
+	if _, err := e.store.ShareNote(context.Background(), n.ID, &past, ""); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := e.store.ShareNoteEdit(context.Background(), n.ID, &past); err != nil {
+	if _, err := e.store.ShareNoteEdit(context.Background(), n.ID, &past, ""); err != nil {
 		t.Fatal(err)
 	}
 	if got := decodeShare(t, e.apiDo("GET", apiSharePath(n)), http.StatusOK); got != (notes.Share{}) {
@@ -193,7 +193,7 @@ func TestShareAPI(t *testing.T) {
 
 	// GET reports an expiry set in the web app's share pane.
 	exp := time.Now().Add(time.Hour)
-	if _, err := e.store.ShareNote(context.Background(), n.ID, &exp); err != nil {
+	if _, err := e.store.ShareNote(context.Background(), n.ID, &exp, ""); err != nil {
 		t.Fatal(err)
 	}
 	if got := decodeShare(t, e.apiDo("GET", path), http.StatusOK); got.ExpiresAt == nil || got.ExpiresAt.Sub(exp).Abs() > time.Second {
@@ -205,7 +205,7 @@ func TestShareAPI(t *testing.T) {
 		t.Fatalf("no edit link, yet GET answers %+v", got)
 	}
 	editExp := time.Now().Add(2 * time.Hour)
-	editTok, err := e.store.ShareNoteEdit(context.Background(), n.ID, &editExp)
+	editTok, err := e.store.ShareNoteEdit(context.Background(), n.ID, &editExp, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -240,10 +240,10 @@ func TestShareAPI(t *testing.T) {
 func TestShareAPI_WebOff(t *testing.T) {
 	on := newWebEnv(t)
 	n := on.note(t, "# Alpha")
-	if _, err := on.store.ShareNote(context.Background(), n.ID, nil); err != nil {
+	if _, err := on.store.ShareNote(context.Background(), n.ID, nil, ""); err != nil {
 		t.Fatal(err)
 	}
-	editTok, err := on.store.ShareNoteEdit(context.Background(), n.ID, nil)
+	editTok, err := on.store.ShareNoteEdit(context.Background(), n.ID, nil, "")
 	if err != nil {
 		t.Fatal(err)
 	}

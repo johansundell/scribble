@@ -34,6 +34,12 @@
 		pick(THEMES[(THEMES.indexOf(theme) + 1) % THEMES.length], style);
 	});
 
+	// A new share link keeps the style in use (#323).
+	document.addEventListener("submit", function (e) {
+		var field = e.target.querySelector("[data-current-style]");
+		if (field) field.value = style;
+	}, true);
+
 	var opener = document.querySelector("[data-appearance-open]");
 	if (opener && dialog) {
 		opener.hidden = false;

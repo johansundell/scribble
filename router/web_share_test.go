@@ -218,7 +218,7 @@ func TestWebShare_Expiry(t *testing.T) {
 
 	// An expired link is gone (#210), and the pane offers a new one.
 	past := time.Now().Add(-time.Minute)
-	tok, err := e.store.ShareNote(ctx, n.ID, &past)
+	tok, err := e.store.ShareNote(ctx, n.ID, &past, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -256,11 +256,11 @@ func TestWebShare_GonePage(t *testing.T) {
 	// share gives n a view and an edit link that never expire.
 	share := func(t *testing.T, id int64) (view, edit string) {
 		t.Helper()
-		view, err := e.store.ShareNote(ctx, id, nil)
+		view, err := e.store.ShareNote(ctx, id, nil, "")
 		if err != nil {
 			t.Fatal(err)
 		}
-		if edit, err = e.store.ShareNoteEdit(ctx, id, nil); err != nil {
+		if edit, err = e.store.ShareNoteEdit(ctx, id, nil, ""); err != nil {
 			t.Fatal(err)
 		}
 		return view, edit
@@ -268,11 +268,11 @@ func TestWebShare_GonePage(t *testing.T) {
 
 	t.Run("expired", func(t *testing.T) {
 		n := e.note(t, "# Secret Title\nsecret body")
-		view, err := e.store.ShareNote(ctx, n.ID, &past)
+		view, err := e.store.ShareNote(ctx, n.ID, &past, "")
 		if err != nil {
 			t.Fatal(err)
 		}
-		edit, err := e.store.ShareNoteEdit(ctx, n.ID, &past)
+		edit, err := e.store.ShareNoteEdit(ctx, n.ID, &past, "")
 		if err != nil {
 			t.Fatal(err)
 		}

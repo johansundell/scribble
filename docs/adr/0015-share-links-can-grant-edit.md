@@ -1,7 +1,7 @@
 # 15. Share links can grant edit
 
 - **Status:** Accepted (amends [ADR 11](0011-public-share-links.md))
-- **Tickets:** #195, #197, #157
+- **Tickets:** #195, #197, #157, #323
 
 ## Context
 
@@ -19,6 +19,7 @@ A share link ([ADR 11](0011-public-share-links.md)) lets anyone with it read one
 - The save and the preview take no same-origin check: the key is the token in the path, not a cookie a cross-site form could ride on, and with `no-referrer` browsers send `Origin: null`.
 - The web app's share pane has two sections, View link and Edit link, each with its own expiry, Share, Revoke, URL and QR code; the edit section warns that anyone with the link can change the note. `GET /notes/:id/share` adds `edit_url` and `edit_expires_at`.
 - **Note (#157):** the API can now make and revoke an edit link (`POST` and `DELETE /notes/:id/share/edit`, API level 8), and both `POST`s take an expiry (`{"ttl": "1h"|"1d"|"7d"|"30d"|"never"}`). The desktop app's Share dialog has a View link tab and an Edit link tab, like the web pane. A new edit link defaults to expiring in 1 day, in the web pane and the desktop app; the view link still defaults to never.
+- **Note (#323):** an edit link has a style of its own (`notes.share_edit_style`), which works as the view link's does ([ADR 11](0011-public-share-links.md)) and applies to its note, editor and history pages.
 
 ## Consequences
 

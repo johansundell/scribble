@@ -23,7 +23,7 @@ func TestShareNoteEdit(t *testing.T) {
 	}
 
 	before := time.Now()
-	tok, err := s.ShareNoteEdit(ctx, n.ID, nil)
+	tok, err := s.ShareNoteEdit(ctx, n.ID, nil, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -41,7 +41,7 @@ func TestShareNoteEdit(t *testing.T) {
 	if _, _, err := s.GetSharedNote(ctx, tok); !errors.Is(err, ErrNoteNotFound) {
 		t.Errorf("edit token works as a view token: %v", err)
 	}
-	viewTok, err := s.ShareNote(ctx, n.ID, nil)
+	viewTok, err := s.ShareNote(ctx, n.ID, nil, "")
 	if err != nil || viewTok == tok {
 		t.Fatalf("view token %q %v", viewTok, err)
 	}
@@ -58,7 +58,7 @@ func TestShareNoteEdit(t *testing.T) {
 		t.Errorf("sharing changed revision or seq: %+v", got)
 	}
 	// Sharing a live link again keeps it and its history window.
-	if again, err := s.ShareNoteEdit(ctx, n.ID, nil); err != nil || again != tok {
+	if again, err := s.ShareNoteEdit(ctx, n.ID, nil, ""); err != nil || again != tok {
 		t.Errorf("share again: %q %v, want %q", again, err, tok)
 	}
 	if again, _ := s.NoteEditShare(ctx, n.ID); !again.CreatedAt.Equal(sh.CreatedAt) {
@@ -81,7 +81,7 @@ func TestShareNoteEdit(t *testing.T) {
 		t.Errorf("after revoke: %v %v %v (%v), want NULL", left, leftExp, leftAt, err)
 	}
 	// A new edit link gets a new token and a new window.
-	fresh, err := s.ShareNoteEdit(ctx, n.ID, nil)
+	fresh, err := s.ShareNoteEdit(ctx, n.ID, nil, "")
 	if err != nil || fresh == tok {
 		t.Fatalf("reshare: %q %v, want a new token", fresh, err)
 	}
@@ -100,7 +100,7 @@ func TestShareNoteEdit(t *testing.T) {
 		Scan(&left, &leftExp, &leftAt); err != nil || left.Valid || leftExp.Valid || leftAt.Valid {
 		t.Errorf("tombstone: %v %v %v (%v), want NULL", left, leftExp, leftAt, err)
 	}
-	if _, err := s.ShareNoteEdit(ctx, n.ID, nil); !errors.Is(err, ErrNoteNotFound) {
+	if _, err := s.ShareNoteEdit(ctx, n.ID, nil, ""); !errors.Is(err, ErrNoteNotFound) {
 		t.Errorf("share deleted note: %v", err)
 	}
 	if err := s.UnshareNoteEdit(ctx, n.ID); !errors.Is(err, ErrNoteNotFound) {
@@ -118,7 +118,7 @@ func TestShareNoteEdit_Expiry(t *testing.T) {
 	s := newNoteStore(t)
 	n, _ := s.CreateNote(ctx, "# Timed\nbody")
 	later := time.Now().Add(time.Hour).UTC().Truncate(time.Microsecond)
-	tok, err := s.ShareNoteEdit(ctx, n.ID, &later)
+	tok, err := s.ShareNoteEdit(ctx, n.ID, &later, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -126,7 +126,7 @@ func TestShareNoteEdit_Expiry(t *testing.T) {
 		t.Fatalf("before expiry: %+v %v, want expiry %v", sh, err, later)
 	}
 	past := time.Now().Add(-time.Minute)
-	if _, err := s.ShareNoteEdit(ctx, n.ID, &past); err != nil {
+	if _, err := s.ShareNoteEdit(ctx, n.ID, &past, ""); err != nil {
 		t.Fatal(err)
 	}
 	if _, _, err := s.GetEditSharedNote(ctx, tok); !errors.Is(err, ErrShareExpired) {
@@ -140,7 +140,7 @@ func TestShareNoteEdit_Expiry(t *testing.T) {
 	if _, err := s.UpdateEditSharedNote(ctx, tok, "# Timed\nnew", n.Revision); !errors.Is(err, ErrShareExpired) || !errors.Is(err, ErrNoteNotFound) {
 		t.Errorf("save through an expired link: %v", err)
 	}
-	if fresh, err := s.ShareNoteEdit(ctx, n.ID, nil); err != nil || fresh == tok {
+	if fresh, err := s.ShareNoteEdit(ctx, n.ID, nil, ""); err != nil || fresh == tok {
 		t.Errorf("reshare after expiry: %q %v, want a new token", fresh, err)
 	}
 }
@@ -149,7 +149,7 @@ func TestUpdateEditSharedNote(t *testing.T) {
 	ctx := context.Background()
 	s := newNoteStore(t)
 	n, _ := s.CreateNote(ctx, "# Shared\nbody")
-	tok, err := s.ShareNoteEdit(ctx, n.ID, nil)
+	tok, err := s.ShareNoteEdit(ctx, n.ID, nil, "")
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -10,7 +10,7 @@
    The code colours are shared (app.css). For them to stay readable, keep
    --surface near white in light and near black in dark; the tests check it.
 
-   Share pages don't load this file: they keep the default look. */
+   A share page loads this file when its link has a style (#323). */
 
 /* Scribble, the default. A page in it has no data-style and gets app.css's
    colours; these, for its preview, must match them. */

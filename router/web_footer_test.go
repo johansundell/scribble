@@ -13,7 +13,7 @@ func TestWebFooter(t *testing.T) {
 	e := newWebEnv(t)
 	c := e.login(t)
 	n := e.note(t, "# Shared")
-	if _, err := e.store.ShareNote(t.Context(), n.ID, nil); err != nil {
+	if _, err := e.store.ShareNote(t.Context(), n.ID, nil, ""); err != nil {
 		t.Fatal(err)
 	}
 	share := "/s/" + e.shareToken(t, n)

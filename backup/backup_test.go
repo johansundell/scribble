@@ -192,6 +192,8 @@ func TestMigratedDatabaseBacksUpAndRestores(t *testing.T) {
 	}
 	_, err = db.Exec(`DROP INDEX notes_title_key;
 ALTER TABLE notes DROP COLUMN title_key;
+ALTER TABLE notes DROP COLUMN share_style;
+ALTER TABLE notes DROP COLUMN share_edit_style;
 CREATE UNIQUE INDEX notes_title ON notes(lower(title)) WHERE deleted = 0;
 INSERT INTO notes (title, body, seq, created_at, updated_at) VALUES ('öl', '# öl', 3, 'x', 'x');
 PRAGMA user_version = 10;`)

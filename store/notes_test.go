@@ -166,7 +166,7 @@ func TestShareNote(t *testing.T) {
 	if tok, err := s.NoteShare(ctx, n.ID); err != nil || tok != (Share{}) {
 		t.Fatalf("a new note is shared: %+v %v", tok, err)
 	}
-	tok, err := s.ShareNote(ctx, n.ID, nil)
+	tok, err := s.ShareNote(ctx, n.ID, nil, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -174,15 +174,15 @@ func TestShareNote(t *testing.T) {
 		t.Errorf("token %q is not 128 bits of hex", tok)
 	}
 	// Sharing again keeps the link.
-	if again, err := s.ShareNote(ctx, n.ID, nil); err != nil || again != tok {
+	if again, err := s.ShareNote(ctx, n.ID, nil, ""); err != nil || again != tok {
 		t.Errorf("share again: %q %v, want %q", again, err, tok)
 	}
 	if got, err := s.NoteShare(ctx, n.ID); err != nil || got != (Share{Token: tok}) {
 		t.Errorf("NoteShare: %+v %v, want %q and no expiry", got, err, tok)
 	}
-	got, exp, err := s.GetSharedNote(ctx, tok)
-	if err != nil || got.ID != n.ID || got.Body != n.Body || exp != nil {
-		t.Fatalf("GetSharedNote: %v %+v expires %v", err, got, exp)
+	got, sh, err := s.GetSharedNote(ctx, tok)
+	if err != nil || got.ID != n.ID || got.Body != n.Body || sh != (Share{Token: tok}) {
+		t.Fatalf("GetSharedNote: %v %+v link %+v", err, got, sh)
 	}
 	// Sharing is not an edit: synced clients have nothing to fetch.
 	if got.Revision != n.Revision || got.Seq != n.Seq {
@@ -190,7 +190,7 @@ func TestShareNote(t *testing.T) {
 	}
 
 	other, _ := s.CreateNote(ctx, "# Other")
-	otherTok, err := s.ShareNote(ctx, other.ID, nil)
+	otherTok, err := s.ShareNote(ctx, other.ID, nil, "")
 	if err != nil || otherTok == tok {
 		t.Errorf("second note's token %q (%v) repeats %q", otherTok, err, tok)
 	}
@@ -205,7 +205,7 @@ func TestShareNote(t *testing.T) {
 		t.Errorf("share %+v left after unsharing", sh)
 	}
 	// Sharing anew gives a new link; the old one stays dead.
-	if fresh, err := s.ShareNote(ctx, n.ID, nil); err != nil || fresh == tok {
+	if fresh, err := s.ShareNote(ctx, n.ID, nil, ""); err != nil || fresh == tok {
 		t.Errorf("reshare: %q %v, want a new token", fresh, err)
 	}
 
@@ -225,7 +225,7 @@ func TestShareNote(t *testing.T) {
 	if err := s.db.QueryRow(`SELECT share_token, share_expires_at FROM notes WHERE id = ?`, other.ID).Scan(&left, &leftExp); err != nil || left.Valid || leftExp.Valid {
 		t.Errorf("tombstone share_token = %v, share_expires_at = %v (%v), want NULL", left, leftExp, err)
 	}
-	if _, err := s.ShareNote(ctx, other.ID, nil); !errors.Is(err, ErrNoteNotFound) {
+	if _, err := s.ShareNote(ctx, other.ID, nil, ""); !errors.Is(err, ErrNoteNotFound) {
 		t.Errorf("share deleted note: want ErrNoteNotFound, got %v", err)
 	}
 	if err := s.UnshareNote(ctx, other.ID); !errors.Is(err, ErrNoteNotFound) {
@@ -241,30 +241,30 @@ func TestShareNote_Expiry(t *testing.T) {
 		t.Fatal(err)
 	}
 	later := time.Now().Add(time.Hour).UTC().Truncate(time.Microsecond)
-	tok, err := s.ShareNote(ctx, n.ID, &later)
+	tok, err := s.ShareNote(ctx, n.ID, &later, "")
 	if err != nil {
 		t.Fatal(err)
 	}
 	// Before it expires the link works and says when it stops.
-	got, exp, err := s.GetSharedNote(ctx, tok)
-	if err != nil || got.ID != n.ID || exp == nil || !exp.Equal(later) {
-		t.Fatalf("GetSharedNote before expiry: %v %+v expires %v, want %v", err, got, exp, later)
+	got, sh, err := s.GetSharedNote(ctx, tok)
+	if err != nil || got.ID != n.ID || sh.ExpiresAt == nil || !sh.ExpiresAt.Equal(later) {
+		t.Fatalf("GetSharedNote before expiry: %v %+v expires %v, want %v", err, got, sh.ExpiresAt, later)
 	}
 	if sh, err := s.NoteShare(ctx, n.ID); err != nil || sh.Token != tok || sh.ExpiresAt == nil || !sh.ExpiresAt.Equal(later) {
 		t.Errorf("NoteShare: %+v %v, want %q expiring %v", sh, err, tok, later)
 	}
 
 	// Sharing a live link again keeps its token and takes the new expiry.
-	if again, err := s.ShareNote(ctx, n.ID, nil); err != nil || again != tok {
+	if again, err := s.ShareNote(ctx, n.ID, nil, ""); err != nil || again != tok {
 		t.Fatalf("share again: %q %v, want %q", again, err, tok)
 	}
-	if _, exp, err := s.GetSharedNote(ctx, tok); err != nil || exp != nil {
-		t.Errorf("made permanent: expires %v (%v), want never", exp, err)
+	if _, sh, err := s.GetSharedNote(ctx, tok); err != nil || sh.ExpiresAt != nil {
+		t.Errorf("made permanent: expires %v (%v), want never", sh.ExpiresAt, err)
 	}
 
 	// Once expired the link says so (#210), and the note reads as private.
 	past := time.Now().Add(-time.Minute)
-	if _, err := s.ShareNote(ctx, n.ID, &past); err != nil {
+	if _, err := s.ShareNote(ctx, n.ID, &past, ""); err != nil {
 		t.Fatal(err)
 	}
 	if _, _, err := s.GetSharedNote(ctx, tok); !errors.Is(err, ErrShareExpired) {
@@ -274,7 +274,7 @@ func TestShareNote_Expiry(t *testing.T) {
 		t.Errorf("expired share reads as %+v %v, want none", sh, err)
 	}
 	// Sharing again makes a new link; the expired one stays dead.
-	fresh, err := s.ShareNote(ctx, n.ID, &later)
+	fresh, err := s.ShareNote(ctx, n.ID, &later, "")
 	if err != nil || fresh == tok {
 		t.Fatalf("reshare after expiry: %q %v, want a new token", fresh, err)
 	}

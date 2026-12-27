@@ -269,7 +269,7 @@ available".
 | POST | `/notes/:id/pin` | `{"pinned": true}` pins the note, `false` unpins it, and no body toggles; returns the note, with `"pinned": true` while pinned. Takes a new seq, so it reaches `/changes`, but keeps the revision, `updated_at` and history |
 | POST | `/notes/:id/autolink` | `{"base_revision": 3}` (**412** as for `PUT`); turns bare mentions of other notes' titles in the note into `[[links]]` and returns `{"note": {…}, "linked": 2}`. The new version's `reason` is `autolink`; with `"linked": 0` nothing is saved (#240, API level 9) |
 | GET | `/notes/:id/share` | the note's live [share link](#web-app): `{"token": "…", "url": "https://…/s/<token>", "expires_at": "…"}` (`expires_at` left out for never), and its [edit link](#web-app) as `edit_url` and `edit_expires_at` (#195); empty `token`, `url` and `edit_url` while the note has no such link, the link has expired, or the web app is off |
-| POST | `/notes/:id/share` | body (optional) `{"ttl": "1h"\|"1d"\|"7d"\|"30d"\|"never"}`; shares the note with a view link that expires after `ttl` (no body: never, #157, API level 8), keeping a live link's token, and returns both links as for `GET`. **400** for another `ttl`; **501** while the web app is off (`WEB_TOTP_SECRET` unset), since it serves the links |
+| POST | `/notes/:id/share` | body (optional) `{"ttl": "1h"\|"1d"\|"7d"\|"30d"\|"never", "style": "rose"}`; shares the note with a view link that expires after `ttl` (left out: never, #157, API level 8) and whose page is in `style`, a style's ID (left out: the default, #323, API level 12), keeping a live link's token and style, and returns both links as for `GET`. **400** for another `ttl` or `style`; **501** while the web app is off (`WEB_TOTP_SECRET` unset), since it serves the links |
 | DELETE | `/notes/:id/share` | 204; revokes the view link, which answers 404 at once; the edit link stays |
 | POST | `/notes/:id/share/edit` | as `POST /notes/:id/share`, for the [edit link](#web-app) (#157, API level 8) |
 | DELETE | `/notes/:id/share/edit` | 204; revokes the edit link; the view link stays |
@@ -433,8 +433,8 @@ limit stays. Never set it on a server with notes of your own.
   Light or Dark, and one of 15 styles. A style sets the colours, the font and
   the corner roundness, and works in light and dark. `t` or `Alt+T` cycles
   system, light and dark. Both choices are saved in the browser, not on the
-  server, and `/help` follows them; share links' pages always have the default
-  look. The styles are in `assets/css/styles.css`, and their names in
+  server, and `/help` follows them; a share link's pages keep the style it was made
+  in (#323). The styles are in `assets/css/styles.css`, and their names in
   `styles/styles.go`; the desktop app has the same ones, with their colours in
   `gui/palette.go`. The rounded font is Nunito (SIL Open Font
   License), kept in `assets/fonts/nunito/` and fetched only by the styles
@@ -458,7 +458,9 @@ limit stays. Never set it on a server with notes of your own.
   of the web app: with `WEB_TOTP_SECRET` unset they answer 404. Deleting a note
   revokes its link. (#83) A link can expire in 1 hour, 1 day, 7 days or 30
   days, or never (the default); the pane and the public page show when, and
-  an expired link answers 410. (#145) The desktop app
+  an expired link answers 410. (#145) The page is in the style you use when
+  you make the link, light or dark as the reader's system is. To change the
+  style, revoke the link and share again. (#323) The desktop app
   has the same in its **Share** button and File → Share note…: Create
   public link, Copy link, a QR code and Revoke link. (#142) Against a
   server at API level 8 its dialog has a **View link** tab and an **Edit

@@ -5,12 +5,14 @@ import (
 	"fmt"
 	"html/template"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/johansundell/scribble/httperror"
 	"github.com/johansundell/scribble/store"
+	"github.com/johansundell/scribble/styles"
 	"rsc.io/qr"
 )
 
@@ -40,6 +42,7 @@ const (
 var (
 	errUnknownAction = errors.New("unknown action")
 	errUnknownTTL    = errors.New("unknown ttl")
+	errUnknownStyle  = errors.New("unknown style")
 )
 
 // shareTTLs are how long a new share link can work (#145), by the "ttl"
@@ -62,6 +65,31 @@ func shareExpiry(ttl string) (*time.Time, error) {
 	}
 	t := time.Now().Add(d)
 	return &t, nil
+}
+
+// shareStyle is the style to keep with a link shared from style id (#323):
+// "" for the default, which is also what no id means.
+func shareStyle(id string) (string, error) {
+	if id == "" || id == styles.All[0].ID {
+		return "", nil
+	}
+	if !slices.Contains(styles.IDs(), id) {
+		return "", errUnknownStyle
+	}
+	return id, nil
+}
+
+// shareOptions are the expiry and style of a link shared now, from the ttl
+// and style of a share form or API request. An unknown one is a 400.
+func shareOptions(ttl, style string) (*time.Time, string, error) {
+	expires, err := shareExpiry(ttl)
+	if err == nil {
+		style, err = shareStyle(style)
+	}
+	if err != nil {
+		return nil, "", httperror.ReturnWithHTTPStatus(err, http.StatusBadRequest)
+	}
+	return expires, style, nil
 }
 
 // expiresText says when a share link expires, "" for never, in UTC: the
@@ -131,9 +159,9 @@ func (h *Handler) AppShareForm(c *gin.Context) error {
 	return h.renderNotes(c, http.StatusOK, p)
 }
 
-// AppShare shares the note with a view or edit link for the chosen ttl
-// (keeping the link if it is live) or revokes one, and goes back to the
-// share pane.
+// AppShare shares the note with a view or edit link for the chosen ttl, in
+// the browser's style (keeping the link if it is live), or revokes one, and
+// goes back to the share pane.
 func (h *Handler) AppShare(c *gin.Context) error {
 	p, ns, n, err := h.webNote(c)
 	if err != nil || n == nil {
@@ -142,18 +170,16 @@ func (h *Handler) AppShare(c *gin.Context) error {
 	ctx := c.Request.Context()
 	action := c.PostForm("action")
 	switch action {
-	case actionShare:
-		expires, terr := shareExpiry(c.PostForm("ttl"))
-		if terr != nil {
-			return httperror.ReturnWithHTTPStatus(terr, http.StatusBadRequest)
+	case actionShare, actionShareEdit:
+		expires, style, oerr := shareOptions(c.PostForm("ttl"), c.PostForm("style"))
+		if oerr != nil {
+			return oerr
 		}
-		_, err = ns.ShareNote(ctx, n.ID, expires)
-	case actionShareEdit:
-		expires, terr := shareExpiry(c.PostForm("ttl"))
-		if terr != nil {
-			return httperror.ReturnWithHTTPStatus(terr, http.StatusBadRequest)
+		share := ns.ShareNote
+		if action == actionShareEdit {
+			share = ns.ShareNoteEdit
 		}
-		_, err = ns.ShareNoteEdit(ctx, n.ID, expires)
+		_, err = share(ctx, n.ID, expires, style)
 	case actionUnshare:
 		err = ns.UnshareNote(ctx, n.ID)
 	case actionUnshareEdit:
@@ -178,7 +204,7 @@ func (h *Handler) AppShare(c *gin.Context) error {
 func (h *Handler) Shared(c *gin.Context) error {
 	publicHeaders(c)
 	ns := h.store
-	n, expires, err := ns.GetSharedNote(c.Request.Context(), c.Param("token"))
+	n, sh, err := ns.GetSharedNote(c.Request.Context(), c.Param("token"))
 	if err != nil {
 		return h.renderShareGone(c, err)
 	}
@@ -190,7 +216,8 @@ func (h *Handler) Shared(c *gin.Context) error {
 		Title:    n.Title,
 		NoteHTML: out,
 		Updated:  n.UpdatedAt.UTC().Format("2006-01-02 15:04 UTC"),
-		Expires:  expiresText(expires),
+		Expires:  expiresText(sh.ExpiresAt),
+		Style:    sh.Style,
 	})
 }
 

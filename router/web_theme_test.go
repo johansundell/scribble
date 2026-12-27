@@ -91,8 +91,9 @@ func TestWebTheme_SavedLook(t *testing.T) {
 	wantNot(t, e.do(get("/help")).Body.String(), "data-appearance-open", `id="appearance"`)
 }
 
-// Share pages keep the default look, whatever is saved.
-func TestWebTheme_SharePagesKeepTheDefault(t *testing.T) {
+// The link-gone page keeps the default look, whatever is saved: it has no
+// link to take a style from.
+func TestWebTheme_LinkGoneKeepsTheDefault(t *testing.T) {
 	e := newWebEnv(t)
 	w := e.do(get("/s/nope"))
 	wantBody(t, w, http.StatusNotFound, "/assets/css/app.css")

@@ -77,7 +77,7 @@ func TestWebShareEdit_Preview(t *testing.T) {
 		t.Errorf("huge preview = %d, want 413", w.Code)
 	}
 
-	view, _ := e.store.ShareNote(context.Background(), n.ID, nil)
+	view, _ := e.store.ShareNote(context.Background(), n.ID, nil, "")
 	for _, bad := range []string{"/e/nope/preview", "/e/" + view + "/preview"} {
 		w := e.do(postForm(bad, url.Values{"body": {"# x"}}))
 		if w.Code != http.StatusNotFound {
