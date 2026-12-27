@@ -1,7 +1,7 @@
 # 1. Notes are plain Markdown, and the title is the first line
 
 - **Status:** Accepted
-- **Tickets:** none (the app has always worked this way; see the README's "Notes model")
+- **Tickets:** none (the app has always worked this way; see the README's "Notes model"), #15 (what "ignoring case" means)
 
 ## Context
 
@@ -10,7 +10,8 @@ Scribble is a small notes system in the spirit of Tomboy. Notes are written in a
 ## Decision
 
 - A note is one Markdown text. Its **title is the first non-empty line**, with leading `#` marks and spaces removed (`notes.TitleOf`). Clients never send a separate title.
-- Titles are unique among live notes, ignoring case (a unique index on `lower(title)`).
+- Titles are unique among live notes, ignoring case.
+- "Ignoring case" means all letters, everywhere: titles, links and search (#15). It is Unicode simple case folding, as in Go's `strings.EqualFold`: `Ö` = `ö` and `É` = `é`, but `ß` ≠ `ss`, and `é` as one character is not `e` plus a combining accent. `notes.FoldKey` is the one rule. The server stores a title's key in `notes.title_key`, which has the unique index, since SQLite's own `lower()` and `LIKE` only know A–Z.
 - `[[Title]]` links to a note by its title, ignoring case. The server only stores text, answers backlink queries, and rewrites links when a note is renamed.
 - `#project` tags live in the text only. There are no tag, link or project tables: the server finds them by reading the text.
 

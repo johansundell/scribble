@@ -44,8 +44,10 @@ is in [`docs/demo.md`](docs/demo.md) (nginx beside the real site:
 
 - A note is Markdown text. Its **title is the first non-empty line**
   (leading `#` ignored), so `# Groceries` and `Groceries` are the same title.
-  Titles are unique, case-insensitively.
-- `[[Another Note]]` links to a note by title. The server stays simple: it only
+  Titles are unique, ignoring case. For titles, links and search that means
+  the case of all letters, not only A–Z: `Öl` and `öl` are the same title
+  (but `ß` is not `ss`).
+- `[[Another Note]]` links to a note by title, ignoring case. The server stays simple: it only
   stores text, answers backlink queries, and rewrites links when you rename.
 - `#project` puts a note in a project; a note can be in several. A tag is
   `#` plus an ASCII letter and then letters, digits, `_` or `-`, at the start

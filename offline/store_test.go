@@ -182,6 +182,8 @@ func TestInitialSyncDownloadsEveryNote(t *testing.T) {
 
 	assertTitles(t, s.List("", ""), "Ideas", "Groceries")
 	assertTitles(t, s.List("", "MILK"), "Groceries")
+	assertTitles(t, s.List("", "FLY, SEE"), "Ideas")
+	assertTitles(t, s.List("", "ſee"), "Ideas") // folds as the server does (#15)
 	assertTitles(t, s.List("#home", ""), "Groceries")
 	if got := s.Projects(); !slices.Equal(got, []string{"home"}) {
 		t.Fatalf("projects %q", got)

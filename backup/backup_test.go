@@ -175,6 +175,52 @@ func TestRestoredArchiveGetsANewDatabaseID(t *testing.T) {
 	}
 }
 
+// A database upgraded to the title_key column (#15) backs up and restores.
+func TestMigratedDatabaseBacksUpAndRestores(t *testing.T) {
+	ctx := t.Context()
+	s, dbPath := newLiveStore(t)
+	if _, err := s.CreateNote(ctx, "# Öl"); err != nil {
+		t.Fatal(err)
+	}
+	s.Close()
+
+	// Take the database back to the schema before title_key, with a title
+	// that schema allowed beside "Öl".
+	db, err := sql.Open("sqlite3", store.FileURI(dbPath))
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = db.Exec(`DROP INDEX notes_title_key;
+ALTER TABLE notes DROP COLUMN title_key;
+CREATE UNIQUE INDEX notes_title ON notes(lower(title)) WHERE deleted = 0;
+INSERT INTO notes (title, body, seq, created_at, updated_at) VALUES ('öl', '# öl', 3, 'x', 'x');
+PRAGMA user_version = 10;`)
+	db.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s, err = store.NewSQLite(dbPath); err != nil {
+		t.Fatalf("migrate: %v", err)
+	}
+	defer s.Close()
+
+	// Run fails when the snapshot's integrity check does.
+	archive, err := backup.Run(ctx, backup.Options{DBPath: dbPath, Dir: t.TempDir(), Now: fixedNow})
+	if err != nil {
+		t.Fatalf("Run: %v", err)
+	}
+	restored, err := store.NewSQLite(unpack(t, archive))
+	if err != nil {
+		t.Fatalf("open the restored database: %v", err)
+	}
+	defer restored.Close()
+	for title, id := range map[string]int64{"öl": 2, "ÖL-2": 3} {
+		if n, err := restored.GetNoteByTitle(ctx, title); err != nil || n.ID != id {
+			t.Errorf("restored %q = %+v, %v, want note %d", title, n, err, id)
+		}
+	}
+}
+
 func TestRunFailsForMissingDatabase(t *testing.T) {
 	dir := t.TempDir()
 	missing := filepath.Join(dir, "missing.db")

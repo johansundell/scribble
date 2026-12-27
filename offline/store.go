@@ -501,10 +501,9 @@ func (s *Store) all() []notes.Note {
 func (s *Store) List(project, q string) []notes.Note {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	q = strings.ToLower(q)
 	out := []notes.Note{}
 	for _, n := range s.all() {
-		if q != "" && !strings.Contains(strings.ToLower(n.Title), q) && !strings.Contains(strings.ToLower(n.Body), q) {
+		if q != "" && !n.Matches(q) {
 			continue
 		}
 		if project != "" && !notes.HasProject(n.Body, project) {

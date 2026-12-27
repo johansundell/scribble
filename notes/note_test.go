@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"unicode"
 
 	"fyne.io/fyne/v2/widget"
 )
@@ -30,6 +31,52 @@ func TestSetTitleKeepsHeading(t *testing.T) {
 	}
 	if got := SetTitle("Old\ntext", "New"); got != "New\ntext" {
 		t.Errorf("got %q", got)
+	}
+	// A line with only '#' marks is not the title line.
+	if got := SetTitle("##\n# Old\ntext", "New"); got != "##\n# New\ntext" {
+		t.Errorf("got %q", got)
+	}
+}
+
+// Two strings have the same FoldKey exactly when strings.EqualFold holds.
+func TestFoldKeyAgreesWithEqualFold(t *testing.T) {
+	byKey := map[string]rune{}
+	for r := rune(0); r <= unicode.MaxRune; r++ {
+		s := string(r)
+		key := FoldKey(s)
+		if !strings.EqualFold(s, key) {
+			t.Fatalf("FoldKey(%q) = %q, which is another letter", s, key)
+		}
+		if next := string(unicode.SimpleFold(r)); FoldKey(next) != key {
+			t.Fatalf("%q and %q are the same letter but have the keys %q and %q", s, next, key, FoldKey(next))
+		}
+		if first, ok := byKey[key]; !ok {
+			byKey[key] = r
+		} else if !strings.EqualFold(string(first), s) {
+			t.Fatalf("%q and %q share the key %q", string(first), s, key)
+		}
+	}
+
+	for _, tc := range [][2]string{
+		{"Öl", "öl"}, {"École", "ÉCOLE"}, {"ΣΟΦΟΣ", "σοφος"}, {"σοφοσ", "σοφος"},
+		{"Kilo", "\u212Ailo"}, {"Straße", "STRAẞE"}, {"Straße", "strasse"},
+		{"é", "e\u0301"}, {"a\xff", "A\ufffd"}, {"a", "ab"}, {"", ""},
+	} {
+		if got, want := FoldKey(tc[0]) == FoldKey(tc[1]), strings.EqualFold(tc[0], tc[1]); got != want {
+			t.Errorf("same key for %q and %q: %v, want %v", tc[0], tc[1], got, want)
+		}
+	}
+}
+
+func TestMatches(t *testing.T) {
+	n := Note{Title: "Öl", Body: "# Öl\nÉcole, 100% ΣΟΦΟΣ"}
+	for q, want := range map[string]bool{
+		"": true, "öl": true, "éCOLE": true, "σοφος": true, "0%": true,
+		"# ol": false, "1%0": false, "É_ole": false,
+	} {
+		if got := n.Matches(q); got != want {
+			t.Errorf("Matches(%q) = %v, want %v", q, got, want)
+		}
 	}
 }
 
@@ -300,34 +347,20 @@ func TestAutoLinkOverlaps(t *testing.T) {
 }
 
 func TestAutoLinkFoldsCase(t *testing.T) {
-	// The store folds only ASCII case when it resolves a link, so a mention
-	// that differs from the title in any other way links the title's spelling.
+	// Links resolve ignoring the case of all letters, so a link keeps the
+	// mention's own spelling.
 	cases := map[string]struct{ title, in, want string }{
 		"ascii case":   {"Straße", "T\nSTRAßE", "T\n[[STRAßE]]"},
-		"sharp s":      {"Straße", "T\nSTRAẞE", "T\n[[Straße]]"},
-		"kelvin sign":  {"kilo", "T\nKilo", "T\n[[kilo]]"},
-		"accents":      {"École", "T\nécole", "T\n[[École]]"},
+		"sharp s":      {"Straße", "T\nSTRAẞE", "T\n[[STRAẞE]]"},
+		"kelvin sign":  {"kilo", "T\nKilo", "T\n[[\u212Ailo]]"},
+		"accents":      {"École", "T\nsee école", "T\nsee [[école]]"},
+		"own title":    {"École", "# École\nsee École, école", "# École\nsee École, école"},
 		"bad title":    {"a]]b", "T\na]]b", "T\na]]b"},
 		"newline only": {"\n", "T\nx", "T\nx"},
 	}
 	for name, tc := range cases {
 		if got, _ := AutoLink(tc.in, []string{tc.title}); got != tc.want {
 			t.Errorf("%s: got %q, want %q", name, got, tc.want)
-		}
-	}
-}
-
-func TestAutoLinkPrefersTitleAsWritten(t *testing.T) {
-	// "École" and "école" can both exist, since the store folds only ASCII
-	// case. A mention links the one it spells, whatever the title order.
-	for _, titles := range [][]string{{"École", "école"}, {"école", "École"}} {
-		for in, want := range map[string]string{
-			"T\nécole": "T\n[[école]]",
-			"T\nÉCOLE": "T\n[[ÉCOLE]]",
-		} {
-			if got, _ := AutoLink(in, titles); got != want {
-				t.Errorf("AutoLink(%q, %q) = %q, want %q", in, titles, got, want)
-			}
 		}
 	}
 }
