@@ -73,6 +73,7 @@ func TestWebNoteLookBrowser(t *testing.T) {
 			d.selectText("end", 0)
 			d.waitFor(`return !!document.querySelector(".live-rule")`)
 			d.eachLook(dev.styles, func(look string) { looks[look] = d.look("live") })
+			d.wantBackgrounds("live editor", ".live-editor", dev.styles)
 			noteCard := d.card(".live-editor")
 			d.open(short + "/edit")
 			d.waitEditor("live")
@@ -85,11 +86,13 @@ func TestWebNoteLookBrowser(t *testing.T) {
 			d.waitFor(`return !!document.querySelector("#note-preview h1")`)
 			d.wantLooks("Preview", dev.styles, looks)
 			d.wantCard("Preview", "#note-preview", noteCard)
+			d.wantBackgrounds("Preview", "#note-preview", dev.styles)
 			d.wantReadOnly("Preview")
 
 			d.open(note)
 			d.wantLooks("note", dev.styles, looks)
 			d.wantCard("note", ".note-body", noteCard)
+			d.wantBackgrounds("note", ".note-body", dev.styles)
 			if phone {
 				d.wantScrollInside("note")
 			}
@@ -110,6 +113,7 @@ func TestWebNoteLookBrowser(t *testing.T) {
 			d.open(note + "/history")
 			d.wantLooks("History", dev.styles, looks)
 			d.wantCard("History", ".note-body", noteCard)
+			d.wantBackgrounds("History", ".note-body", dev.styles)
 			d.wantReadOnly("History")
 
 			// Both kinds of share page, in the default style, against the edit
@@ -142,6 +146,8 @@ func TestWebNoteLookBrowser(t *testing.T) {
 				if got, want := d.look("page"), looks["scribble light"]; !maps.Equal(got, want) {
 					t.Errorf("%s: %s", kind, lookDiff(got, want))
 				}
+				// Last, as it changes the look.
+				d.wantBackgrounds(kind, ".note-body", dev.styles)
 			}
 
 			// Help has the text but no card.
@@ -159,13 +165,15 @@ func TestWebNoteLookBrowser(t *testing.T) {
 			if h2 != "22.4px" || body != "25.6px" {
 				t.Errorf("help: h2 is %s and lines are %s, want the editor's 22.4px and 25.6px", h2, body)
 			}
-			// Code stands out from the page there too.
-			var flat bool
-			d.execInto(&flat, `var bg = getComputedStyle(document.body).backgroundColor;
-				return ["p code", "pre"].some(function (s) { return getComputedStyle(document.querySelector(".note-body " + s)).backgroundColor === bg; })`)
-			if flat {
-				t.Error("help: code has the page's own background")
-			}
+			d.wantBackgrounds("Help", "body", dev.styles)
+
+			// The plain editor, last: the choice is kept.
+			d.open(note + "/edit")
+			d.waitEditor("live")
+			d.click("[data-appearance-open]")
+			d.click("[data-editor-choice=plain]")
+			d.waitEditor("plain")
+			d.wantBackgrounds("plain editor", ".editor-text", dev.styles)
 		})
 	}
 }
@@ -258,6 +266,34 @@ func (d *webDriver) wantCard(page, sel string, want map[string]string) {
 	if diff := lookDiff(got, want); diff != "" {
 		d.t.Errorf("%s card: %s", page, diff)
 	}
+}
+
+// wantBackgrounds checks that sel has the page's background and that code
+// in it has the surface colour, with a Copy button in the page's (#332).
+func (d *webDriver) wantBackgrounds(page, sel string, styles []string) {
+	d.t.Helper()
+	d.eachLook(styles, func(look string) {
+		var bad []string
+		d.execInto(&bad, `var card = document.querySelector(`+jsString(sel)+`);
+			var probe = document.body.appendChild(document.createElement("div"));
+			probe.style.background = "var(--surface)";
+			var bg = function (el) { return getComputedStyle(el).backgroundColor; };
+			var base = bg(document.body), surface = bg(probe), bad = [];
+			probe.remove();
+			var want = function (name, el, colour) {
+				if (!el || bg(el) !== colour) bad.push(name + " is " + (el ? bg(el) : "missing") + ", want " + colour);
+			};
+			want("card", card, base);
+			if (card.matches("textarea")) return bad;
+			var live = card.matches(".live-editor");
+			want("inline code", card.querySelector(live ? ".live-code" : "p code"), surface);
+			want("code block", card.querySelector(live ? ".live-code-block" : "pre"), surface);
+			if (!live) want("Copy button", card.querySelector(".code-copy"), base);
+			return bad`)
+		if len(bad) > 0 {
+			d.t.Errorf("%s, %s: %s", page, look, strings.Join(bad, "; "))
+		}
+	})
 }
 
 // wantScrollInside checks that the wide table and code block scroll inside

@@ -655,11 +655,6 @@ body.web:has(.app-main) {
 	line-height: 1.6;
 }
 
-/* The help page has no card, so its code stands out the other way round. */
-.help .note-body {
-	--code-bg: var(--surface);
-}
-
 .note-body :is(h1, h2, h3, h4, h5, h6, blockquote, pre) {
 	margin: 1rem 0;
 }
@@ -703,8 +698,8 @@ body.web:has(.app-main) {
 	font: inherit;
 }
 
-/* Chroma's classes on highlighted code blocks (#160). The block keeps the
-   note's own background and text colour. */
+/* Chroma's classes on highlighted code blocks (#160). The block keeps
+   its own background and the note's text colour. */
 .chroma .k, .chroma .kc, .chroma .kd, .chroma .kn, .chroma .kp, .chroma .kr, .chroma .kt { color: var(--code-keyword); }
 .chroma .no, .chroma .nl, .chroma .py, .chroma .ld,
 .chroma .m, .chroma .mb, .chroma .mf, .chroma .mh, .chroma .mi, .chroma .il, .chroma .mo,
@@ -742,21 +737,12 @@ body.web:has(.app-main) {
 	padding: 0.15rem 0.5rem;
 	border: 1px solid var(--border);
 	border-radius: calc(var(--radius) * 0.75);
+	/* Not the block's own background, which is --surface. */
 	background: var(--bg);
 	color: var(--muted);
 	font: inherit;
 	font-size: 0.8rem;
 	cursor: pointer;
-}
-
-/* Not the code block's own background, which is the other one on the help
-   page. */
-.note-body .code-copy {
-	background: var(--surface);
-}
-
-.help .note-body .code-copy {
-	background: var(--bg);
 }
 
 .code-copy:hover,
@@ -847,7 +833,7 @@ body.web:has(.app-main) {
 	padding: 0.75rem;
 	border: 1px solid var(--border);
 	border-radius: var(--radius);
-	background: var(--surface);
+	background: var(--bg);
 	color: var(--text);
 	font-family: var(--font-mono);
 	/* 16px or more, so phones don't zoom in on focus. */
@@ -879,12 +865,13 @@ body.web:has(.app-main) {
 }
 
 /* The card the text is on: the live editor's, Preview's and a rendered
-   note's (#328). */
+   note's (#328). It has the page's background, and code in it stands out
+   with --surface (#332). */
 .live-editor.cm-editor,
 .note-card {
 	border: 1px solid var(--border);
 	border-radius: var(--radius);
-	background: var(--surface);
+	background: var(--bg);
 }
 
 .note-card {
@@ -970,7 +957,7 @@ body.web:has(.app-main) {
 .note-body :not(pre) > code {
 	padding: 0.1em 0.25em;
 	border-radius: calc(var(--radius) / 2);
-	background: var(--code-bg, var(--bg));
+	background: var(--surface);
 	font-family: var(--font-mono);
 	font-size: 0.9em;
 }
@@ -1009,7 +996,7 @@ body.web:has(.app-main) {
 
 .live-editor.cm-editor .live-code-block,
 .note-body pre {
-	background: var(--code-bg, var(--bg));
+	background: var(--surface);
 }
 
 .live-editor.cm-editor .live-quote,

@@ -215,8 +215,8 @@ func TestWebStyles_Contrast(t *testing.T) {
 	}
 	for name := range cssTokens(t, app, `(?m)^:root`) {
 		if strings.HasPrefix(name, "--code-") && !strings.HasSuffix(name, "-bg") && on[name+"-bg"] == nil {
-			// Code is on the page's background in a note (#328), and on the
-			// surface on the help page.
+			// Code is shown on the surface (#332). It must be readable on the
+			// page's background too, so a rule can change without new colours.
 			on["--bg"] = append(on["--bg"], name)
 			on["--surface"] = append(on["--surface"], name)
 		}
