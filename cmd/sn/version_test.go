@@ -108,7 +108,7 @@ func TestCmdVersion(t *testing.T) {
 				t.Fatal(err)
 			}
 			want := "client " + tc.client + " (API level 11)\n" +
-				"server " + tc.server + " (API level 2, schema 10)\n" +
+				"server " + tc.server + " (API level 2, schema 11)\n" +
 				"url: " + srvURL + "\n" +
 				"token: access token (no refresh token, so not renewed)\n" +
 				"config: none (environment / defaults)\n" +

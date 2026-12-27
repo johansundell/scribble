@@ -103,6 +103,38 @@ func TitleOf(body string) string {
 	return ""
 }
 
+// FoldKey returns s with every letter replaced by one that stands for all
+// its cases, so two strings have the same key exactly when
+// strings.EqualFold says they are equal. This is what "ignoring case" means
+// for titles, links and search (ADR 1). The server stores the keys of
+// titles, so a change here needs a migration.
+func FoldKey(s string) string {
+	return strings.Map(foldRune, s)
+}
+
+// foldRune returns the smallest of the runes that are the same letter as r
+// under Unicode simple case folding.
+func foldRune(r rune) rune {
+	if r < utf8.RuneSelf {
+		if 'a' <= r && r <= 'z' {
+			return r - 'a' + 'A'
+		}
+		return r
+	}
+	smallest := r
+	for f := unicode.SimpleFold(r); f != r; f = unicode.SimpleFold(f) {
+		smallest = min(smallest, f)
+	}
+	return smallest
+}
+
+// Matches reports whether n's title or body contains q, ignoring case. It is
+// the search of the server and of the offline copy.
+func (n Note) Matches(q string) bool {
+	q = FoldKey(q)
+	return strings.Contains(FoldKey(n.Title), q) || strings.Contains(FoldKey(n.Body), q)
+}
+
 // titleText is line without its leading '#' marks and spaces; a line that
 // is empty afterwards cannot be the title.
 func titleText(line string) string {
@@ -113,10 +145,10 @@ func titleText(line string) string {
 func SetTitle(body, title string) string {
 	lines := strings.Split(body, "\n")
 	for i, line := range lines {
-		trimmed := strings.TrimSpace(line)
-		if trimmed == "" {
+		if titleText(line) == "" {
 			continue
 		}
+		trimmed := strings.TrimSpace(line)
 		prefix := ""
 		if strings.HasPrefix(trimmed, "#") {
 			hashes := trimmed[:len(trimmed)-len(strings.TrimLeft(trimmed, "#"))]
@@ -272,11 +304,11 @@ var addressRe = regexp.MustCompile(`(?i)\b(?:[a-z][a-z0-9+.-]*://|www\.)\S+|` +
 	"[\\p{L}\\p{M}\\p{N}.!#$%&'*+/=?^_`{|}~-]+@[\\p{L}\\p{M}\\p{N}_-]+(?:\\.[\\p{L}\\p{M}\\p{N}_-]+)+")
 
 // AutoLink wraps bare mentions of titles in body as [[links]] and reports
-// how many it added. A link keeps the mention's spelling unless that would
-// not resolve (see mention.target). Matching is case-insensitive and on
-// word boundaries; where mentions overlap, the longest wins. The title line, the note's own title, existing [[links]],
-// bracketed text, URLs, email addresses, #project tags, code and Markdown
-// links are left alone.
+// how many it added. A link keeps the mention's spelling, since links
+// resolve ignoring case. Matching is case-insensitive and on word
+// boundaries; where mentions overlap, the longest wins. The title line, the
+// note's own title, existing [[links]], bracketed text, URLs, email
+// addresses, #project tags, code and Markdown links are left alone.
 func AutoLink(body string, titles []string) (string, int) {
 	self := TitleOf(body)
 	var candidates []string
@@ -297,10 +329,8 @@ func AutoLink(body string, titles []string) (string, int) {
 		for i := max(sp[0], start); i < sp[1]; {
 			for _, t := range candidates {
 				if size := mentionAt(body, i, sp[1], t); size > 0 {
-					text := body[i : i+size]
 					mentions = append(mentions, mention{
-						start: i, end: i + size, runes: utf8.RuneCountInString(text),
-						title: t, asWritten: equalFoldASCII(text, t),
+						start: i, end: i + size, runes: utf8.RuneCountInString(body[i : i+size]),
 					})
 				}
 			}
@@ -308,23 +338,13 @@ func AutoLink(body string, titles []string) (string, int) {
 			i += size
 		}
 	}
-	// Longest first, then earliest, then a title the mention spells (so of
-	// "École" and "école", "école" links "école"); a mention survives if
-	// none of its bytes are taken yet.
+	// Longest first, then earliest; a mention survives if none of its bytes
+	// are taken yet.
 	slices.SortFunc(mentions, func(a, b mention) int {
 		if a.runes != b.runes {
 			return b.runes - a.runes
 		}
-		if a.start != b.start {
-			return a.start - b.start
-		}
-		switch {
-		case a.asWritten && !b.asWritten:
-			return -1
-		case b.asWritten && !a.asWritten:
-			return 1
-		}
-		return 0
+		return a.start - b.start
 	})
 	taken := protectedBytes(body)
 	var linked []mention
@@ -342,49 +362,15 @@ func AutoLink(body string, titles []string) (string, int) {
 	last := 0
 	for _, m := range linked {
 		b.WriteString(body[last:m.start])
-		b.WriteString("[[" + m.target(body) + "]]")
+		b.WriteString("[[" + body[m.start:m.end] + "]]")
 		last = m.end
 	}
 	b.WriteString(body[last:])
 	return b.String(), len(linked)
 }
 
-// mention is a match of title at body[start:end], runes characters long.
-// asWritten is set when the text differs from title only in ASCII case,
-// which is all the store folds when it resolves a link.
-type mention struct {
-	start, end, runes int
-	title             string
-	asWritten         bool
-}
-
-// target is the link text for m: the mention's own spelling when that
-// resolves to the title, otherwise the title itself.
-func (m mention) target(body string) string {
-	if m.asWritten {
-		return body[m.start:m.end]
-	}
-	return m.title
-}
-
-func equalFoldASCII(a, b string) bool {
-	if len(a) != len(b) {
-		return false
-	}
-	for i := range len(a) {
-		if lowerASCII(a[i]) != lowerASCII(b[i]) {
-			return false
-		}
-	}
-	return true
-}
-
-func lowerASCII(c byte) byte {
-	if 'A' <= c && c <= 'Z' {
-		return c + 'a' - 'A'
-	}
-	return c
-}
+// mention is a match of a title at body[start:end], runes characters long.
+type mention struct{ start, end, runes int }
 
 // bracketRe matches [bracketed text] on one line: possibly a Markdown link
 // waiting for a reference definition, and not a place for a [[link]].
@@ -420,7 +406,7 @@ func mentionAt(body string, i, end int, title string) int {
 			return 0
 		}
 		got, size := utf8.DecodeRuneInString(body[j:end])
-		if !foldEqual(r, got) {
+		if foldRune(r) != foldRune(got) {
 			return 0
 		}
 		j += size
@@ -433,19 +419,6 @@ func mentionAt(body string, i, end int, title string) int {
 		return 0
 	}
 	return j - i
-}
-
-// foldEqual reports whether a and b are the same letter under Unicode
-// simple case folding.
-func foldEqual(a, b rune) bool {
-	for r := a; ; {
-		if r == b {
-			return true
-		}
-		if r = unicode.SimpleFold(r); r == a {
-			return false
-		}
-	}
 }
 
 // isWordRune reports whether r can be part of a word. Combining marks

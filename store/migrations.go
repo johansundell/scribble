@@ -3,6 +3,11 @@ package store
 import (
 	"database/sql"
 	"fmt"
+	"strconv"
+	"time"
+
+	"github.com/johansundell/scribble/logging"
+	"github.com/johansundell/scribble/notes"
 )
 
 // migration is one forward-only step of the SQLite schema. sql runs first,
@@ -164,6 +169,91 @@ CREATE TABLE images (
 );
 `,
 	},
+	{
+		// Titles are unique ignoring the case of all letters, not only A-Z
+		// (#15, ADR 1): title_key is notes.FoldKey(title).
+		name: "title_key",
+		sql: `
+ALTER TABLE notes ADD COLUMN title_key TEXT NOT NULL DEFAULT '';
+DROP INDEX notes_title;
+`,
+		fn: fillTitleKeys,
+	},
+}
+
+// fillTitleKeys gives every note its title_key and adds the unique index on
+// it. Of live notes with the same key the oldest keeps its title; the others
+// get "-2", "-3", ... in a new version. [[links]] to them are not rewritten.
+// It has its own SQL, since the store's functions follow the newest schema.
+func fillTitleKeys(tx *sql.Tx) error {
+	type row struct {
+		id    int64
+		title string
+		live  bool
+	}
+	rows, err := tx.Query(`SELECT id, title, deleted = 0 FROM notes ORDER BY id`)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	var all []row
+	taken := map[string]bool{} // the keys of live notes
+	for rows.Next() {
+		var r row
+		if err := rows.Scan(&r.id, &r.title, &r.live); err != nil {
+			return err
+		}
+		all = append(all, r)
+		if r.live {
+			taken[notes.FoldKey(r.title)] = true
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+
+	kept := map[string]bool{} // the keys an older live note has kept
+	for _, r := range all {
+		key := notes.FoldKey(r.title)
+		if r.live && kept[key] {
+			title := r.title
+			for i := 2; taken[key]; i++ {
+				title = r.title + "-" + strconv.Itoa(i)
+				key = notes.FoldKey(title)
+			}
+			taken[key] = true
+			if err := renameForTitleKey(tx, r.id, title); err != nil {
+				return err
+			}
+			logging.Std{}.Warningf("note %d renamed from %q to %q: an older note has the same title, ignoring case", r.id, r.title, title)
+		}
+		if r.live {
+			kept[key] = true
+		}
+		if _, err := tx.Exec(`UPDATE notes SET title_key = ? WHERE id = ?`, key, r.id); err != nil {
+			return err
+		}
+	}
+	_, err = tx.Exec(`CREATE UNIQUE INDEX notes_title_key ON notes(title_key) WHERE deleted = 0`)
+	return err
+}
+
+// renameForTitleKey gives note id a new title as a normal rename does: a new
+// revision and seq, so clients sync it, and a version.
+func renameForTitleKey(tx *sql.Tx, id int64, title string) error {
+	var body string
+	if err := tx.QueryRow(`SELECT body FROM notes WHERE id = ?`, id).Scan(&body); err != nil {
+		return err
+	}
+	now := timeArg(time.Now())
+	if _, err := tx.Exec(`UPDATE notes SET title = ?, body = ?, revision = revision + 1,
+		seq = (SELECT MAX(seq) + 1 FROM notes), updated_at = ? WHERE id = ?`,
+		title, notes.SetTitle(body, title), now, id); err != nil {
+		return err
+	}
+	_, err := tx.Exec(`INSERT INTO note_versions (note_id, revision, title, body, deleted, reason, created_at, updated_at)
+		SELECT id, revision, title, body, deleted, 'rename', ?, ? FROM notes WHERE id = ?`, now, now, id)
+	return err
 }
 
 // migrate applies the migrations the database's user_version has not yet

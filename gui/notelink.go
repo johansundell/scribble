@@ -7,6 +7,8 @@ import (
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/dialog"
 	"fyne.io/fyne/v2/widget"
+
+	"github.com/johansundell/scribble/notes"
 )
 
 // The note editor's right-click menu and its "Link to note…" (#143), which
@@ -142,10 +144,10 @@ func newNotePicker(titles []string, done func(string)) *notePicker {
 // filter narrows the list to the titles holding the query, ignoring case,
 // and selects the first.
 func (p *notePicker) filter() {
-	q := strings.ToLower(p.query.Text)
+	q := notes.FoldKey(p.query.Text)
 	p.shown = p.shown[:0]
 	for _, t := range p.titles {
-		if strings.Contains(strings.ToLower(t), q) {
+		if strings.Contains(notes.FoldKey(t), q) {
 			p.shown = append(p.shown, t)
 		}
 	}

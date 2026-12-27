@@ -181,6 +181,10 @@ func TestCmdAutoLinkResolves(t *testing.T) {
 	if _, err := c.Create(ctx, "# Plans\nback to école, then ÉCOLE"); err != nil {
 		t.Fatal(err)
 	}
+	var shown bytes.Buffer
+	if err := cmdShow(ctx, c, &shown, []string{"école"}); err != nil || !strings.Contains(shown.String(), "# École") {
+		t.Errorf("sn show école printed %q, %v", shown.String(), err)
+	}
 	if err := cmdAutoLink(ctx, c, &bytes.Buffer{}, []string{"Plans"}); err != nil {
 		t.Fatal(err)
 	}

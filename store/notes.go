@@ -179,12 +179,13 @@ func (s *SQLStore) CreateNote(ctx context.Context, body string) (*notes.Note, er
 
 // createNote adds a note with body and its first version, and returns its id.
 func (s *SQLStore) createNote(ctx context.Context, x dbx, body string) (int64, error) {
-	if notes.TitleOf(body) == "" {
+	title := notes.TitleOf(body)
+	if title == "" {
 		return 0, ErrNoTitle
 	}
 	now := time.Now()
-	res, err := x.ExecContext(ctx, `INSERT INTO notes (title, body, seq, created_at, updated_at)
-		VALUES (?, ?, `+nextSeq+`, ?, ?)`, notes.TitleOf(body), body, timeArg(now), timeArg(now))
+	res, err := x.ExecContext(ctx, `INSERT INTO notes (title, title_key, body, seq, created_at, updated_at)
+		VALUES (?, ?, ?, `+nextSeq+`, ?, ?)`, title, notes.FoldKey(title), body, timeArg(now), timeArg(now))
 	if isUniqueViolation(err) {
 		return 0, ErrTitleTaken
 	}
@@ -204,17 +205,12 @@ func (s *SQLStore) GetNote(ctx context.Context, id int64) (*notes.Note, error) {
 
 func (s *SQLStore) GetNoteByTitle(ctx context.Context, title string) (*notes.Note, error) {
 	return scanNote(s.db.QueryRowContext(ctx,
-		`SELECT `+noteCols+` FROM notes WHERE lower(title) = lower(?) AND deleted = 0`, title))
+		`SELECT `+noteCols+` FROM notes WHERE title_key = ? AND deleted = 0`, notes.FoldKey(title)))
 }
 
 func (s *SQLStore) ListNotes(ctx context.Context, q, project string) ([]notes.Note, error) {
 	query := `SELECT ` + noteCols + ` FROM notes WHERE deleted = 0`
 	var args []any
-	if q != "" {
-		query += ` AND (title LIKE ? ESCAPE '\' OR body LIKE ? ESCAPE '\')`
-		like := "%" + escapeLike(q) + "%"
-		args = append(args, like, like)
-	}
 	project = notes.NormalizeProject(project)
 	if project != "" {
 		// LIKE (case-insensitive for ASCII) only narrows the candidates;
@@ -224,16 +220,13 @@ func (s *SQLStore) ListNotes(ctx context.Context, q, project string) ([]notes.No
 	}
 	query += liveOrder
 	list, err := queryNotes(ctx, s.db, query, args...)
-	if err != nil || project == "" {
-		return list, err
+	if err != nil {
+		return nil, err
 	}
-	out := []notes.Note{}
-	for _, n := range list {
-		if notes.HasProject(n.Body, project) {
-			out = append(out, n)
-		}
-	}
-	return out, nil
+	// Go does the search: LIKE ignores the case of A-Z only.
+	return slices.DeleteFunc(list, func(n notes.Note) bool {
+		return project != "" && !notes.HasProject(n.Body, project) || q != "" && !n.Matches(q)
+	}), nil
 }
 
 func (s *SQLStore) Projects(ctx context.Context) ([]string, error) {
@@ -265,8 +258,8 @@ func (s *SQLStore) writeNote(ctx context.Context, x dbx, now time.Time, id int64
 	if title == "" {
 		return ErrNoTitle
 	}
-	_, err := x.ExecContext(ctx, `UPDATE notes SET title = ?, body = ?, revision = revision + 1,
-		seq = `+nextSeq+`, updated_at = ? WHERE id = ? AND deleted = 0`, title, body, timeArg(now), id)
+	_, err := x.ExecContext(ctx, `UPDATE notes SET title = ?, title_key = ?, body = ?, revision = revision + 1,
+		seq = `+nextSeq+`, updated_at = ? WHERE id = ? AND deleted = 0`, title, notes.FoldKey(title), body, timeArg(now), id)
 	if isUniqueViolation(err) {
 		return ErrTitleTaken
 	}
@@ -327,10 +320,9 @@ func (s *SQLStore) deleteNote(ctx context.Context, x dbx, id int64) error {
 }
 
 func backlinks(ctx context.Context, x dbx, n *notes.Note) ([]notes.Note, error) {
-	// LIKE only narrows the candidates; HasLinkTo does the exact match.
+	// SQL only leaves out notes without links; HasLinkTo decides (#238).
 	cands, err := queryNotes(ctx, x,
-		`SELECT `+noteCols+` FROM notes WHERE deleted = 0 AND id <> ? AND body LIKE ? ESCAPE '\'`,
-		n.ID, "%[[%"+escapeLike(n.Title)+"%]]%")
+		`SELECT `+noteCols+` FROM notes WHERE deleted = 0 AND id <> ? AND instr(body, '[[') > 0`, n.ID)
 	if err != nil {
 		return nil, err
 	}

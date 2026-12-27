@@ -215,6 +215,18 @@ func TestWebEdit_ProjectPrefill(t *testing.T) {
 	}
 }
 
+// A link and ?title= find a note ignoring the case of all letters (#15).
+func TestWebEdit_LinkIgnoresCase(t *testing.T) {
+	e := newWebEnv(t)
+	c := e.login(t)
+	n := e.note(t, "# Öl\nx")
+	from := e.note(t, "# Shop\n[[öl]]")
+
+	wantRedirect(t, e.do(get("/title/%C3%B6l", c)), fmt.Sprintf("/note/%d", n.ID))
+	wantBody(t, e.do(get(fmt.Sprintf("/note/%d", from.ID), c)), http.StatusOK, `<a href="/title/%C3%B6l">öl</a>`)
+	wantBody(t, e.apiDo(http.MethodGet, "/notes?title=%C3%B6l"), http.StatusOK, `"title":"Öl"`)
+}
+
 func TestWebEdit_MissingLinkPrefill(t *testing.T) {
 	e := newWebEnv(t)
 	c := e.login(t)
