@@ -20,4 +20,5 @@ Scribble is a small notes system in the spirit of Tomboy. Notes are written in a
 - Clients stay simple: saving a note is sending its text.
 - Changing the first line renames the note. Only a rename through `POST /notes/:id/rename` rewrites the `[[links]]` that point to it. A plain edit that changes the title leaves them pointing at the old title.
 - Backlinks and project lists are found by searching the text, which is fast enough for the number of notes one person has.
+- Titles that differed only in the case of letters outside A–Z could both exist before #15. The upgrade kept the oldest note's title and renamed the others to `-2`, `-3`, ..., as a version in their history. Links to them open the oldest note.
 - A note must have a title: a body with no non-empty line is refused.

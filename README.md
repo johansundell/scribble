@@ -47,8 +47,9 @@ is in [`docs/demo.md`](docs/demo.md) (nginx beside the real site:
   Titles are unique, ignoring case. For titles, links and search that means
   the case of all letters, not only A–Z: `Öl` and `öl` are the same title
   (but `ß` is not `ss`).
-- `[[Another Note]]` links to a note by title, ignoring case. The server stays simple: it only
-  stores text, answers backlink queries, and rewrites links when you rename.
+- `[[Another Note]]` links to a note by title, ignoring case. The server stays
+  simple: it only stores text, answers backlink queries, and rewrites links
+  when you rename.
 - `#project` puts a note in a project; a note can be in several. A tag is
   `#` plus an ASCII letter and then letters, digits, `_` or `-`, at the start
   of a line or after whitespace. The title line is never read for tags, and

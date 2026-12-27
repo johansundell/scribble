@@ -401,10 +401,12 @@ function openPicker(form) {
 // filterPicker lists the titles holding the search, ignoring case, the
 // first one chosen.
 function filterPicker() {
-	var q = document.getElementById("note-link-search").value.trim().toLowerCase();
+	var q = document.getElementById("note-link-search").value.trim();
+	// "iu" folds case as notes.FoldKey does; toLowerCase does not (ς and σ).
+	var re = new RegExp(q.replace(/[\\^$.*+?()[\]{}|]/g, "\\$&"), "iu");
 	var list = document.getElementById("note-link-list");
 	picker.shown = picker.titles.filter(function (t) {
-		return t.toLowerCase().indexOf(q) >= 0;
+		return re.test(t);
 	});
 	list.replaceChildren.apply(
 		list,
