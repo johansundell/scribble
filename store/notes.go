@@ -76,6 +76,10 @@ type NoteStore interface {
 	// or edit link (#208), and when each expires. Notes with neither are
 	// left out.
 	SharedNotes(ctx context.Context) (map[int64]notes.ShareMarks, error)
+	// WorkingLinks returns every working view and edit link of the live
+	// notes (#324), edit links first, then by title. It holds the tokens,
+	// so it is only for the logged-in web app, never for /changes.
+	WorkingLinks(ctx context.Context) ([]WorkingLink, error)
 
 	// History (#55, ADR 7). Every write above records a version.
 	// NoteVersions lists note id's versions, newest first, without bodies.

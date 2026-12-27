@@ -38,6 +38,16 @@ type Share struct {
 	CreatedAt time.Time
 }
 
+// WorkingLink is a share link that works now, and the note it opens (#324).
+type WorkingLink struct {
+	NoteID int64
+	Title  string
+	// Edit is true for an edit link, false for a view link.
+	Edit      bool
+	Token     string
+	ExpiresAt *time.Time
+}
+
 // shareLink names the columns of one kind of share link.
 type shareLink struct {
 	token, expires, style string
@@ -242,6 +252,32 @@ func (s *SQLStore) UpdateEditSharedNote(ctx context.Context, token, body string,
 		return nil, err
 	}
 	return n, tx.Commit()
+}
+
+func (s *SQLStore) WorkingLinks(ctx context.Context) ([]WorkingLink, error) {
+	now := timeArg(time.Now())
+	links := func(l shareLink, edit string) string {
+		return `SELECT id, title, title_key, ` + edit + ` AS edit, ` + l.token + `, ` + l.expires + ` FROM notes
+			WHERE deleted = 0 AND ` + l.working()
+	}
+	rows, err := s.db.QueryContext(ctx, links(editLink, `1`)+` UNION ALL `+links(viewLink, `0`)+`
+		ORDER BY edit DESC, title_key`, now, now)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []WorkingLink
+	for rows.Next() {
+		var l WorkingLink
+		var key string
+		var exp sql.NullString
+		if err := rows.Scan(&l.NoteID, &l.Title, &key, &l.Edit, &l.Token, &exp); err != nil {
+			return nil, err
+		}
+		l.ExpiresAt = parseExpiry(exp)
+		out = append(out, l)
+	}
+	return out, rows.Err()
 }
 
 func (s *SQLStore) SharedNotes(ctx context.Context) (map[int64]notes.ShareMarks, error) {

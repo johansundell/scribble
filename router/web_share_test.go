@@ -70,7 +70,7 @@ func TestWebShare_Pane(t *testing.T) {
 		`<select name="ttl"`, `value="1h"`, `value="1d"`, `value="7d"`, `value="30d"`, `value="never" selected`,
 		fmt.Sprintf(`href="/note/%d?project=work"`, n.ID),
 	)
-	wantNot(t, w.Body.String(), "/s/", "<svg", "Revoke")
+	wantNot(t, w.Body.String(), "/s/", "<svg", `value="unshare"`)
 	if tok := e.shareToken(t, n); tok != "" {
 		t.Fatalf("GET share shared the note: %q", tok)
 	}
@@ -93,7 +93,7 @@ func TestWebShare_Pane(t *testing.T) {
 	w = e.do(get(sharePath(n), c))
 	wantBody(t, w, http.StatusOK,
 		`value="`+link+`"`, "data-copy", ">Copy link</button>",
-		`<svg`, `class="qr"`, `name="action" value="unshare"`, ">Revoke link</button>",
+		`<svg`, `class="qr"`, `name="action" value="unshare"`, ">Stop sharing</button>",
 		"/assets/js/share.js", "Never expires",
 	)
 	// The QR code is drawn here, never fetched from anywhere.
@@ -164,7 +164,11 @@ func TestWebShare_PublicPage(t *testing.T) {
 		t.Errorf("Cache-Control = %q, want no-store", got)
 	}
 
-	for _, bad := range []string{"/s/nope", "/s/" + strings.ToUpper(tok), "/s/"} {
+	// With no token gin drops the slash, as /shared starts the same (#324).
+	if w := e.do(get("/s/")); w.Code != http.StatusMovedPermanently || w.Header().Get("Location") != "/s" {
+		t.Errorf("GET /s/ = %d to %q, want 301 to /s", w.Code, w.Header().Get("Location"))
+	}
+	for _, bad := range []string{"/s/nope", "/s/" + strings.ToUpper(tok), "/s"} {
 		if w := e.do(get(bad)); w.Code != http.StatusNotFound {
 			t.Errorf("GET %s = %d, want 404", bad, w.Code)
 		}

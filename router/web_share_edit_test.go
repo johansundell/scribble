@@ -55,7 +55,7 @@ func TestWebShareEdit_Pane(t *testing.T) {
 		`id="share-ttl"`, `id="edit-ttl"`, ">Create edit link</button>",
 		"Anyone with the edit link can change the note",
 	)
-	wantNot(t, w.Body.String(), "/e/", "<svg", "Revoke")
+	wantNot(t, w.Body.String(), "/e/", "<svg", `value="unshare-edit"`)
 
 	// Making an edit link leaves the view link alone.
 	wantRedirect(t, e.do(postForm(sharePath(n)+"?project=work", url.Values{"action": {"share-edit"}, "ttl": {"7d"}}, c)), sharePath(n)+"?project=work")
@@ -73,7 +73,7 @@ func TestWebShareEdit_Pane(t *testing.T) {
 	w = e.do(get(sharePath(n), c))
 	wantBody(t, w, http.StatusOK,
 		`value="http://example.com/e/`+tok+`"`, `data-copy="edit-url"`, `class="qr"`,
-		`name="action" value="unshare-edit"`, ">Revoke edit link</button>",
+		`name="action" value="unshare-edit"`, ">Stop sharing edit link</button>",
 		// The view section still offers a link of its own.
 		">Create public link</button>",
 		"Anyone with the edit link can change the note",

@@ -22,6 +22,9 @@
 		return fallback(text);
 	}
 
+	// For the Copy link buttons (share.js).
+	window.scribbleCopy = write;
+
 	// fallback copies text with a hidden textarea, then gives focus back.
 	function fallback(text) {
 		return new Promise(function (resolve, reject) {

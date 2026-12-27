@@ -1250,7 +1250,64 @@ body.web:has(.app-main) {
 	font-weight: 600;
 }
 
-/* What Auto-link did (#239), above the note. */
+/* The Shared links page (#324): a row per link, with its buttons beside
+   the title, or under it when there is no room. */
+.shared-links {
+	max-width: 48rem;
+}
+
+.shared-links h1 {
+	margin: 0 0 0.75rem;
+	font-size: 1.5rem;
+}
+
+.shared-links ul {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.shared-row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.5rem 1rem;
+	padding: 0.75rem 0;
+	border-top: 1px solid var(--border);
+}
+
+.shared-about {
+	flex: 1 1 14rem;
+	min-width: 0;
+}
+
+.shared-about a {
+	display: flex;
+	align-items: center;
+	min-width: 44px;
+	min-height: 44px;
+	border-radius: var(--radius);
+	color: var(--accent);
+	font-weight: 600;
+}
+
+.shared-about a:focus-visible {
+	outline: 3px solid var(--accent);
+	outline-offset: 2px;
+}
+
+.shared-row form {
+	align-items: center;
+	margin: 0;
+}
+
+/* "Copied" takes no room, not even the gap, until it is there. */
+.shared-row [data-copied]:empty {
+	margin-left: -0.5rem;
+}
+
+/* What Auto-link did (#239), above the note, or which link was stopped
+   (#324). */
 .note-notice {
 	margin: 0 0 0.75rem;
 	color: var(--accent);

@@ -8,6 +8,7 @@ a note, the list otherwise. */}}
 		{{- $filter := .Filter}}
 		<div class="list-actions">
 			<a class="button" href="/new{{$filter}}" data-filtered="new" data-shortcut="new">New</a>
+			<a class="button" href="/shared{{$filter}}" data-filtered="shared">Shared links</a>
 		</div>
 		{{/* Without JavaScript the form is sent with Enter or Filter; list.js
 		filters while typing and swaps in the list, so the open note stays. */}}
@@ -90,7 +91,7 @@ a note, the list otherwise. */}}
 				</details>
 			</div>
 			{{- end}}
-			{{- if or (and .Note (not .Message)) .History}}
+			{{- if or (and .Note (not .Message)) .History .SharedLinks}}
 			<script src="/assets/js/note.js" defer></script>
 			{{- end}}
 		</div>
@@ -123,7 +124,7 @@ a note, the list otherwise. */}}
 		{{- end}}
 		{{- else if .Share}}{{with .Share}}
 		{{/* The share pane (#83): the note's view link and its edit link
-		(#195), each shared, given an expiry and revoked on its own. share.js
+		(#195), each shared, given an expiry and stopped on its own. share.js
 		shows Copy link; without it the link can be copied from its text
 		field. theme.js sends the current style with a new link (#323). */}}
 		<div class="note-form share">
@@ -131,7 +132,7 @@ a note, the list otherwise. */}}
 			<section class="share-link" aria-labelledby="view-link-heading">
 				<h2 id="view-link-heading">View link</h2>
 				{{- with .View}}{{if .URL}}
-				<p class="muted">Anyone with this link can read the note, without logging in. Revoke it to stop that.</p>
+				<p class="muted">Anyone with this link can read the note, without logging in, until you stop sharing it.</p>
 				<label for="share-url">Public link</label>
 				<input type="text" id="share-url" value="{{.URL}}" class="text-field" readonly />
 				<p class="muted">{{with .Expires}}Expires on {{timeTag .}}{{else}}Never expires{{end}}</p>
@@ -142,11 +143,11 @@ a note, the list otherwise. */}}
 				{{.QR}}
 				<form method="post" action="{{$.Share.Action}}" data-filtered="unshare-form">
 					<div class="editor-buttons">
-						<button type="submit" class="button danger" name="action" value="unshare">Revoke link</button>
+						<button type="submit" class="button danger" name="action" value="unshare">Stop sharing</button>
 					</div>
 				</form>
 				{{- else}}
-				<p class="muted">This note is private. A public link lets anyone who has it read the note, without logging in, until it expires or you revoke it.</p>
+				<p class="muted">This note is private. A public link lets anyone who has it read the note, without logging in, until it expires or you stop sharing it.</p>
 				<form method="post" action="{{$.Share.Action}}" data-filtered="share-form">
 					<label for="share-ttl">Expires</label>
 					{{- template "share-ttl" "share-ttl"}}
@@ -171,7 +172,7 @@ a note, the list otherwise. */}}
 				{{.QR}}
 				<form method="post" action="{{$.Share.Action}}" data-filtered="unshare-edit-form">
 					<div class="editor-buttons">
-						<button type="submit" class="button danger" name="action" value="unshare-edit">Revoke edit link</button>
+						<button type="submit" class="button danger" name="action" value="unshare-edit">Stop sharing edit link</button>
 					</div>
 				</form>
 				{{- else}}
@@ -193,6 +194,37 @@ a note, the list otherwise. */}}
 			{{- end}}
 		</div>
 		{{- end}}
+		{{- else if .SharedLinks}}
+		{{/* The Shared links page (#324), one row per working link. note.js
+		asks before Stop sharing, and share.js shows Copy link; without
+		JavaScript a link stops straight away. */}}
+		<div class="shared-links">
+			<h1>Shared links</h1>
+			{{- with .Notice}}
+			<p class="note-notice" role="status">{{.Text}}</p>
+			{{- end}}
+			{{- if .SharedLinks.Rows}}
+			<ul>
+				{{- range .SharedLinks.Rows}}
+				<li class="shared-row">
+					<div class="shared-about">
+						<a href="{{notePath .NoteID}}{{$.Filter}}" data-filtered="shared-note-{{.Key}}">{{.Title}}</a>
+						<span class="muted">{{if .Edit}}<span aria-hidden="true">✏️</span> Edit{{else}}<span aria-hidden="true">🔗</span> View{{end}} · {{with .Expires}}Expires on {{timeTag .}}{{else}}Never expires{{end}}</span>
+					</div>
+					<form method="post" action="{{$.SharedLinks.Action}}" class="editor-buttons" data-filtered="shared-stop-{{.Key}}">
+						<button type="button" class="button" data-copy="{{.Key}}" data-url="{{.URL}}" hidden>Copy link</button>
+						<input type="hidden" name="id" value="{{.NoteID}}" />
+						<button type="submit" class="button danger" name="action" value="{{.Stop}}" data-confirm="{{stopQuestion .Title}}">Stop sharing</button>
+						<span class="muted" data-copied="{{.Key}}" role="status"></span>
+					</form>
+				</li>
+				{{- end}}
+			</ul>
+			<script src="/assets/js/share.js" defer></script>
+			{{- else}}
+			<p class="muted">No notes are shared. To share one, open it and choose Share.</p>
+			{{- end}}
+		</div>
 		{{- else if .History}}{{with .History}}
 		{{/* The history pane (#110). Each version is a link and Restore a
 		form, so it all works without JavaScript; note.js asks before a

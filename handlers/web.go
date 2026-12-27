@@ -93,7 +93,7 @@ type webPage struct {
 	Backlinks []notes.Note
 	Message   string
 	// Notice is a line above the open note, such as what Auto-link did
-	// (#239).
+	// (#239), or above the shared links.
 	Notice *notice
 	// Edit is the editor, Rename and Delete their forms and Share the
 	// share pane, shown in place of the note.
@@ -101,6 +101,8 @@ type webPage struct {
 	Rename *noteForm
 	Delete *noteForm
 	Share  *shareForm
+	// SharedLinks is the Shared links page (#324).
+	SharedLinks *sharedLinks
 	// History is the note's history pane (#110), and Meta the note view's
 	// line about its revision.
 	History *historyView
@@ -137,9 +139,10 @@ func (p webPage) filterValues() url.Values {
 }
 
 // NotePane reports whether the page is about a note (or says why there is
-// none), so that phones show it in place of the list (#65).
+// none) or lists the shared links, so that phones show it in place of the
+// list (#65).
 func (p webPage) NotePane() bool {
-	return p.Note != nil || p.Edit != nil || p.Rename != nil || p.Delete != nil || p.Share != nil || p.History != nil || p.Message != ""
+	return p.Note != nil || p.Edit != nil || p.Rename != nil || p.Delete != nil || p.Share != nil || p.SharedLinks != nil || p.History != nil || p.Message != ""
 }
 
 // Filtered reports whether the list is filtered.
@@ -380,6 +383,7 @@ var webFuncs = template.FuncMap{
 	"autolinkPath":      AutoLinkPath,
 	"historyPath":       HistoryPath,
 	"deleteQuestion":    deleteQuestion,
+	"stopQuestion":      stopQuestion,
 	"restoreQuestion":   restoreQuestion,
 	"timeTag":           timeTag,
 	"authenticatorApps": func() []authenticatorApp { return authenticatorApps },
@@ -452,10 +456,10 @@ func SafeNext(next string) string {
 }
 
 // isAppPage reports whether p is a web app page: the list, the new-note
-// editor, or a page under a note or title.
+// editor, the shared links, or a page under a note or title.
 func isAppPage(p string) bool {
 	switch p {
-	case AppHome, NewPath:
+	case AppHome, NewPath, SharedLinksPath:
 		return true
 	}
 	for _, prefix := range []string{NotePrefix, TitlePrefix} {
