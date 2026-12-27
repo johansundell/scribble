@@ -9,6 +9,8 @@
 
 	// Ticks are sent one at a time: each needs the revision the last one made.
 	var queue = Promise.resolve();
+	// waiting is how many are not saved yet, the one being sent included.
+	var waiting = 0;
 
 	// nameOf is the task's text: what follows its box, up to a nested list.
 	function nameOf(box) {
@@ -18,19 +20,23 @@
 	}
 
 	function enable() {
-		document.querySelectorAll("[data-tasks] input[data-task]:disabled").forEach(function (box) {
-			// Firefox keeps a box's state over a reload.
+		document.querySelectorAll("[data-tasks] input[data-task]").forEach(function (box) {
+			if (box.unsaved !== undefined) return;
+			// How many ticks of this box wait. defaultChecked is what is saved.
+			box.unsaved = 0;
+			// Firefox may keep a box's state over a reload.
 			box.checked = box.defaultChecked;
 			box.setAttribute("aria-label", nameOf(box));
 			box.disabled = false;
 		});
 	}
 
-	// say shows msg below the note, or hides the last one.
+	// say shows msg below the note, or hides the last one with "". When
+	// another note was opened since, it is told there.
 	function say(note, msg) {
-		if (!note.isConnected) return;
 		var el = document.querySelector(".task-error");
-		el.textContent = msg;
+		if (!el) return;
+		el.textContent = note.isConnected ? msg : "A task in the note you left wasn't saved. Open it and try again.";
 		el.hidden = !msg;
 	}
 
@@ -63,33 +69,29 @@
 	function save(note, box, done) {
 		// The latest version took its place; the box is of an older one.
 		if (note.stale) return;
-		function fail(msg) {
-			box.checked = !done;
-			say(note, msg);
-		}
 		var data = new URLSearchParams({ task: box.dataset.task, done: done, revision: note.dataset.revision });
 		// With the list's filter, which the links in the answer carry.
 		return fetch(note.dataset.tasks + location.search, { method: "POST", body: data, credentials: "same-origin", keepalive: true })
 			.then(function (res) {
-				if (res.redirected) return fail(ENDED);
-				if (res.status === 404 || res.status === 410) return fail(note.dataset.gone);
-				if (res.status >= 502 && res.status <= 504) return fail(UNREACHABLE);
-				if (!res.ok && res.status !== 412) return fail("Saving the task failed (" + res.status + "). Try again.");
+				if (res.redirected) return say(note, ENDED);
+				if (res.status === 404 || res.status === 410) return say(note, note.dataset.gone);
+				if (res.status >= 502 && res.status <= 504) return say(note, UNREACHABLE);
+				if (!res.ok && res.status !== 412) return say(note, "Saving the task failed (" + res.status + "). Try again.");
 				return res.text().then(function (html) {
 					var doc = new DOMParser().parseFromString(html, "text/html");
 					if (res.status === 412) {
 						note.stale = true;
 						if (note.isConnected) showLatest(doc);
+						else say(note, "changed");
 						return;
 					}
 					note.dataset.revision = doc.querySelector("[data-tasks]").dataset.revision;
 					box.defaultChecked = done;
-					say(note, "");
 					if (note.isConnected) renew(doc);
 				});
 			})
 			.catch(function () {
-				fail(UNREACHABLE);
+				say(note, UNREACHABLE);
 			});
 	}
 
@@ -98,9 +100,25 @@
 		if (!note || !e.target.dataset.task) return;
 		var box = e.target;
 		var done = box.checked;
-		queue = queue.then(function () {
-			return save(note, box, done);
-		});
+		say(note, "");
+		waiting++;
+		box.unsaved++;
+		queue = queue
+			.then(function () {
+				return save(note, box, done);
+			})
+			.then(function () {
+				waiting--;
+				// After the last tick of a box it shows what was saved, so a
+				// failed one changes back.
+				if (--box.unsaved === 0) box.checked = box.defaultChecked;
+			});
+	});
+
+	// The tick being sent outlives the page (keepalive), but not those behind
+	// it.
+	window.addEventListener("beforeunload", function (e) {
+		if (waiting > 1) e.preventDefault();
 	});
 
 	enable();

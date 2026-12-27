@@ -15,6 +15,7 @@ The same note can be edited on several devices, and the desktop app can queue ed
   - **Keep editing:** close the question and leave the text in the editor.
   - **Reload:** show the newer version, and copy the user's edit to the clipboard.
   - **Overwrite:** save the user's text over the newer version.
+- Ticking a task on a note's page in the web app (#329) sends only which task it was, so there is no text to keep or overwrite with, and on another revision it could be another task. After a 412 the page shows the latest version and asks the user to try again.
 - A queued offline edit that is refused stays queued, and opening the note brings it back into the editor so the user can choose.
 
 ## Consequences

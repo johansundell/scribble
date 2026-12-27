@@ -3,28 +3,11 @@ package store
 import (
 	"context"
 	"errors"
-	"slices"
 	"testing"
 	"time"
 
 	"github.com/johansundell/scribble/notes"
 )
-
-// wantReasons checks the reasons of note id's versions, newest first.
-func wantReasons(t *testing.T, s *SQLStore, id int64, step string, want ...string) {
-	t.Helper()
-	vs, err := s.NoteVersions(context.Background(), id)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var got []string
-	for _, v := range vs {
-		got = append(got, v.Reason)
-	}
-	if !slices.Equal(got, want) {
-		t.Fatalf("%s: versions %v, want %v", step, got, want)
-	}
-}
 
 func TestTickNote(t *testing.T) {
 	ctx := context.Background()
@@ -36,12 +19,12 @@ func TestTickNote(t *testing.T) {
 		t.Fatalf("tick: %+v %v", up, err)
 	}
 	// A normal edit, merged as edits are.
-	wantReasons(t, s, n.ID, "tick", "edit", "create")
+	wantHistory(t, s, n.ID, "edit", "create")
 	up, err = s.TickNote(ctx, n.ID, 0, true, up.Revision)
 	if err != nil || up.Body != "# List\n- [x] a\n- [x] b" {
 		t.Fatalf("second tick: %+v %v", up, err)
 	}
-	wantReasons(t, s, n.ID, "second tick", "edit", "create")
+	wantHistory(t, s, n.ID, "edit", "create")
 
 	// A task that is already so is no new revision.
 	if same, err := s.TickNote(ctx, n.ID, 0, true, up.Revision); err != nil || same.Revision != up.Revision {
@@ -88,28 +71,28 @@ func TestTickEditSharedNote(t *testing.T) {
 	if up.Body != "# List\n- [x] a\n- [x] b\n- [ ] c" || up.Revision != 3 {
 		t.Fatalf("ticks: %+v", up)
 	}
-	wantReasons(t, s, n.ID, "ticks", "share-edit", "create")
+	wantHistory(t, s, n.ID, "share-edit", "create")
 
 	// A save makes its own, and a tick after it goes into that.
 	if _, err := s.UpdateEditSharedNote(ctx, tok, up.Body+"\n- [ ] d", up.Revision); err != nil {
 		t.Fatal(err)
 	}
-	wantReasons(t, s, n.ID, "save", "share-edit", "share-edit", "create")
+	wantHistory(t, s, n.ID, "share-edit", "share-edit", "create")
 	up = tick(3, true)
-	wantReasons(t, s, n.ID, "tick after a save", "share-edit", "share-edit", "create")
+	wantHistory(t, s, n.ID, "share-edit", "share-edit", "create")
 
 	// The owner's edit is never merged into, nor into a share-edit.
 	if up, err = s.TickNote(ctx, n.ID, 3, false, up.Revision); err != nil {
 		t.Fatal(err)
 	}
-	wantReasons(t, s, n.ID, "the owner's tick", "edit", "share-edit", "share-edit", "create")
+	wantHistory(t, s, n.ID, "edit", "share-edit", "share-edit", "create")
 	tick(3, true)
-	wantReasons(t, s, n.ID, "tick after the owner's", "share-edit", "edit", "share-edit", "share-edit", "create")
+	wantHistory(t, s, n.ID, "share-edit", "edit", "share-edit", "share-edit", "create")
 
 	// After the window it is a version of its own.
 	mergeWindow(t, 0)
 	up = tick(2, true)
-	wantReasons(t, s, n.ID, "tick later", "share-edit", "share-edit", "edit", "share-edit", "share-edit", "create")
+	wantHistory(t, s, n.ID, "share-edit", "share-edit", "edit", "share-edit", "share-edit", "create")
 
 	if _, err := s.TickEditSharedNote(ctx, tok, 0, false, up.Revision-1); !errors.Is(err, ErrStaleRevision) {
 		t.Errorf("stale tick: %v", err)

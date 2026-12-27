@@ -147,6 +147,35 @@ func TestWebTickBrowser(t *testing.T) {
 		d.execInto(&link, `return document.getElementById("edit-url").value`)
 		link = srv + link[strings.Index(link, "/e/"):]
 
+		// One save fails between others: its message stays, and each box shows
+		// what was saved. Task 0 fails to be ticked; task 1 goes off, on, off.
+		d.open(srv + notePath(note))
+		d.exec(`var real = fetch, n = 0;
+			window.fetch = function (u, o) { return n++ === 0 ? Promise.reject(new TypeError("offline")) : real(u, o); };
+			["0", "1", "1", "1"].forEach(function (i) { document.querySelector('[data-task="' + i + '"]').click(); });`)
+		atRevision(d, "11")
+		d.wantText(".task-error", "can't be reached")
+		checked(d, "0", false)
+		checked(d, "1", false)
+		// The first tick of a box fails and the later ones are saved.
+		d.exec(`var real = fetch, n = 0;
+			window.fetch = function (u, o) { return n++ === 0 ? Promise.reject(new TypeError("offline")) : real(u, o); };
+			for (var i = 0; i < 3; i++) document.querySelector('[data-task="1"]').click();`)
+		atRevision(d, "12")
+		checked(d, "1", true)
+
+		// Another note was opened before the save failed: it says so there.
+		d.exec(`window.fetch = (function (real) { return function (u, o) {
+				if (!o || o.method !== "POST") return real(u, o);
+				return new Promise(function (_, no) { window.failNow = function () { no(new TypeError("offline")); }; });
+			}; })(window.fetch);`)
+		d.click(box("0"))
+		d.click(`.note-items a[href="` + notePath(other) + `"]`)
+		d.waitPath(notePath(other))
+		d.exec(`failNow()`)
+		d.waitFor(`return !document.querySelector(".task-error").hidden`)
+		d.wantText(".task-error", "in the note you left")
+
 		// The login ended.
 		d.open(srv + notePath(note))
 		d.call("DELETE", "/cookie", nil, nil)
@@ -165,7 +194,7 @@ func TestWebTickBrowser(t *testing.T) {
 		d.open(link)
 		d.checkPage("edit link")
 		d.click(box("0"))
-		atRevision(d, "9")
+		atRevision(d, "13")
 		checked(d, "0", true)
 
 		// Stopped since: it says so.
