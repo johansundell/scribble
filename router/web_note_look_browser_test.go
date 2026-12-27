@@ -73,7 +73,7 @@ func TestWebNoteLookBrowser(t *testing.T) {
 			d.selectText("end", 0)
 			d.waitFor(`return !!document.querySelector(".live-rule")`)
 			d.eachLook(dev.styles, func(look string) { looks[look] = d.look("live") })
-			d.wantPageBackground("live editor", ".live-editor", dev.styles)
+			d.wantBackgrounds("live editor", ".live-editor", dev.styles)
 			noteCard := d.card(".live-editor")
 			d.open(short + "/edit")
 			d.waitEditor("live")
@@ -86,13 +86,13 @@ func TestWebNoteLookBrowser(t *testing.T) {
 			d.waitFor(`return !!document.querySelector("#note-preview h1")`)
 			d.wantLooks("Preview", dev.styles, looks)
 			d.wantCard("Preview", "#note-preview", noteCard)
-			d.wantPageBackground("Preview", "#note-preview", dev.styles)
+			d.wantBackgrounds("Preview", "#note-preview", dev.styles)
 			d.wantReadOnly("Preview")
 
 			d.open(note)
 			d.wantLooks("note", dev.styles, looks)
 			d.wantCard("note", ".note-body", noteCard)
-			d.wantPageBackground("note", ".note-body", dev.styles)
+			d.wantBackgrounds("note", ".note-body", dev.styles)
 			if phone {
 				d.wantScrollInside("note")
 			}
@@ -113,7 +113,7 @@ func TestWebNoteLookBrowser(t *testing.T) {
 			d.open(note + "/history")
 			d.wantLooks("History", dev.styles, looks)
 			d.wantCard("History", ".note-body", noteCard)
-			d.wantPageBackground("History", ".note-body", dev.styles)
+			d.wantBackgrounds("History", ".note-body", dev.styles)
 			d.wantReadOnly("History")
 
 			// Both kinds of share page, in the default style, against the edit
@@ -147,7 +147,7 @@ func TestWebNoteLookBrowser(t *testing.T) {
 					t.Errorf("%s: %s", kind, lookDiff(got, want))
 				}
 				// Last, as it changes the look.
-				d.wantPageBackground(kind, ".note-body", dev.styles)
+				d.wantBackgrounds(kind, ".note-body", dev.styles)
 			}
 
 			// Help has the text but no card.
@@ -165,7 +165,7 @@ func TestWebNoteLookBrowser(t *testing.T) {
 			if h2 != "22.4px" || body != "25.6px" {
 				t.Errorf("help: h2 is %s and lines are %s, want the editor's 22.4px and 25.6px", h2, body)
 			}
-			d.wantPageBackground("Help", "body", dev.styles)
+			d.wantBackgrounds("Help", "body", dev.styles)
 
 			// The plain editor, last: the choice is kept.
 			d.open(note + "/edit")
@@ -173,7 +173,7 @@ func TestWebNoteLookBrowser(t *testing.T) {
 			d.click("[data-appearance-open]")
 			d.click("[data-editor-choice=plain]")
 			d.waitEditor("plain")
-			d.wantPageBackground("plain editor", ".editor-text", dev.styles)
+			d.wantBackgrounds("plain editor", ".editor-text", dev.styles)
 		})
 	}
 }
@@ -268,13 +268,13 @@ func (d *webDriver) wantCard(page, sel string, want map[string]string) {
 	}
 }
 
-// wantPageBackground checks that card has the page's background and that code
+// wantBackgrounds checks that sel has the page's background and that code
 // in it has the surface colour, with a Copy button in the page's (#332).
-func (d *webDriver) wantPageBackground(page, card string, styles []string) {
+func (d *webDriver) wantBackgrounds(page, sel string, styles []string) {
 	d.t.Helper()
 	d.eachLook(styles, func(look string) {
 		var bad []string
-		d.execInto(&bad, `var card = document.querySelector(`+jsString(card)+`);
+		d.execInto(&bad, `var card = document.querySelector(`+jsString(sel)+`);
 			var probe = document.body.appendChild(document.createElement("div"));
 			probe.style.background = "var(--surface)";
 			var bg = function (el) { return getComputedStyle(el).backgroundColor; };

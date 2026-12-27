@@ -698,8 +698,8 @@ body.web:has(.app-main) {
 	font: inherit;
 }
 
-/* Chroma's classes on highlighted code blocks (#160). The block keeps the
-   note's own background and text colour. */
+/* Chroma's classes on highlighted code blocks (#160). The block keeps
+   its own background and the note's text colour. */
 .chroma .k, .chroma .kc, .chroma .kd, .chroma .kn, .chroma .kp, .chroma .kr, .chroma .kt { color: var(--code-keyword); }
 .chroma .no, .chroma .nl, .chroma .py, .chroma .ld,
 .chroma .m, .chroma .mb, .chroma .mf, .chroma .mh, .chroma .mi, .chroma .il, .chroma .mo,
