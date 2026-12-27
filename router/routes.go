@@ -92,6 +92,9 @@ func GetRoutes(handler *handlers.Handler) Routes {
 		Route{Name: "AppDelete", Method: "POST", Pattern: handlers.NotePrefix + ":id/delete", HandlerFunc: handler.AppDelete, Web: true, UseSession: true},
 		Route{Name: "AppShareForm", Method: "GET", Pattern: handlers.NotePrefix + ":id/share", HandlerFunc: handler.AppShareForm, Web: true, UseSession: true},
 		Route{Name: "AppShare", Method: "POST", Pattern: handlers.NotePrefix + ":id/share", HandlerFunc: handler.AppShare, Web: true, UseSession: true},
+		// Every working view and edit link, each with a way to stop it (#324).
+		Route{Name: "AppSharedLinks", Method: "GET", Pattern: handlers.SharedLinksPath, HandlerFunc: handler.AppSharedLinks, Web: true, UseSession: true},
+		Route{Name: "AppStopSharing", Method: "POST", Pattern: handlers.SharedLinksPath, HandlerFunc: handler.AppStopSharing, Web: true, UseSession: true},
 		Route{Name: "AppPin", Method: "POST", Pattern: handlers.NotePrefix + ":id/pin", HandlerFunc: handler.AppPin, Web: true, UseSession: true},
 		Route{Name: "AppAutoLink", Method: "POST", Pattern: handlers.NotePrefix + ":id/autolink", HandlerFunc: handler.AppAutoLink, Web: true, UseSession: true},
 		Route{Name: "AppHistory", Method: "GET", Pattern: handlers.NotePrefix + ":id/history", HandlerFunc: handler.AppHistory, Web: true, UseSession: true},

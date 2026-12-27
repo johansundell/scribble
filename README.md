@@ -451,7 +451,7 @@ limit stays. Never set it on a server with notes of your own.
   QR code, drawn on the server as inline SVG (`rsc.io/qr`), so a phone can
   open the note without logging in. Anyone with the link can read the note, and
   nothing else: no list, search or editing, and its `[[links]]` and
-  `#project` tags lead to the login screen. Revoke link clears the token, and
+  `#project` tags lead to the login screen. Stop sharing clears the token, and
   the old link answers 404 at once; sharing again makes a new one. Notes are
   private until shared. The page is sent with `Referrer-Policy: no-referrer`,
   so the link doesn't leak to sites the note links to. Share links are part
@@ -460,15 +460,19 @@ limit stays. Never set it on a server with notes of your own.
   days, or never (the default); the pane and the public page show when, and
   an expired link answers 410. (#145) The page is in the style you use when
   you make the link, light or dark as the reader's system is. To change the
-  style, revoke the link and share again. (#323) The desktop app
+  style, stop sharing and share again. (#323) The desktop app
   has the same in its **Share** button and File → Share note…: Create
   public link, Copy link, a QR code and Revoke link. (#142) Against a
   server at API level 8 its dialog has a **View link** tab and an **Edit
   link** tab, each with an expiry picker, and a tab's label is marked ●
   while its link is live. (#157) Both note lists mark a note with a working
   view link 🔗 and one with a working edit link ✏️. (#208, #282)
+- **Shared links page:** **Shared links** above the note list opens `/shared`,
+  which lists every working view link and edit link, whatever the filter: the
+  note, when the link expires, Copy link, and Stop sharing, which asks first
+  and stops only that link. (#324)
 - **Edit links:** the Share pane has a second section, **Edit link**, with
-  its own expiry (1 day by default; #157), Copy link, QR code and Revoke. Anyone with an edit link
+  its own expiry (1 day by default; #157), Copy link, QR code and Stop sharing edit link. Anyone with an edit link
   (`/e/<token>`) can, without logging in, read the note, edit it in the web
   editor (with its Markdown toolbar, Preview and Markdown help, but no Link
   to note; #197),
