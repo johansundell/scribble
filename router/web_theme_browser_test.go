@@ -125,13 +125,26 @@ func TestWebThemeBrowser(t *testing.T) {
 			}
 			d.wantBars()
 		}
-		// A share page keeps the default look.
+		// The link-gone page keeps the default look.
 		d.open(srv + "/s/nope")
 		if got := d.background(); got != plain {
 			t.Errorf("share page: background %s, want %s", got, plain)
 		}
 		if d.nunito() != 0 {
 			t.Error("the share page fetches the rounded font")
+		}
+
+		// A link made now is in Mint for good (#323): not in the style picked
+		// later, nor in the pinned dark theme.
+		d.open(page + "/share")
+		d.click("button[value=share]")
+		d.waitFor(`return !!document.getElementById("share-url")`)
+		var link string
+		d.execInto(&link, `return document.getElementById("share-url").value`)
+		d.exec(`localStorage.setItem("style", "terminal")`)
+		d.open(link)
+		if got := d.background(); got != light {
+			t.Errorf("shared from Mint: background %s, want %s", got, light)
 		}
 
 		// An unknown style is Scribble.

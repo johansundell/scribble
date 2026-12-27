@@ -35,11 +35,11 @@ func TestWebSharedFlag(t *testing.T) {
 	expired := e.note(t, "# Expired")
 	past := time.Now().Add(-time.Hour)
 	for _, step := range []func() (string, error){
-		func() (string, error) { return e.store.ShareNote(ctx, view.ID, nil) },
-		func() (string, error) { return e.store.ShareNoteEdit(ctx, edit.ID, nil) },
-		func() (string, error) { return e.store.ShareNote(ctx, both.ID, nil) },
-		func() (string, error) { return e.store.ShareNoteEdit(ctx, both.ID, nil) },
-		func() (string, error) { return e.store.ShareNote(ctx, expired.ID, &past) },
+		func() (string, error) { return e.store.ShareNote(ctx, view.ID, nil, "") },
+		func() (string, error) { return e.store.ShareNoteEdit(ctx, edit.ID, nil, "") },
+		func() (string, error) { return e.store.ShareNote(ctx, both.ID, nil, "") },
+		func() (string, error) { return e.store.ShareNoteEdit(ctx, both.ID, nil, "") },
+		func() (string, error) { return e.store.ShareNote(ctx, expired.ID, &past, "") },
 	} {
 		if _, err := step(); err != nil {
 			t.Fatal(err)

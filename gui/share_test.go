@@ -1,7 +1,10 @@
 package gui_test
 
 import (
+	"bytes"
 	"context"
+	"io"
+	"net/http"
 	"slices"
 	"strings"
 	"testing"
@@ -227,6 +230,45 @@ func TestShareDialogViewLinkWithAnExpiry(t *testing.T) {
 	}
 }
 
+// shareBodies keeps the bodies of the share requests sent through it.
+type shareBodies []string
+
+func (s *shareBodies) RoundTrip(r *http.Request) (*http.Response, error) {
+	if r.Method == http.MethodPost && strings.Contains(r.URL.Path, "/share") {
+		b, err := io.ReadAll(r.Body)
+		if err != nil {
+			return nil, err
+		}
+		*s = append(*s, string(b))
+		r = r.Clone(r.Context())
+		r.Body = io.NopCloser(bytes.NewReader(b))
+	}
+	return http.DefaultTransport.RoundTrip(r)
+}
+
+// A new link of either kind is in the style the app is in then (#323).
+func TestShareDialogSendsTheStyle(t *testing.T) {
+	c := newSharingServer(t)
+	create(t, c, "# Ideas\nfly")
+	var sent shareBodies
+	c.HTTP.Transport = &sent
+	ui, w := open(t, c)
+	ui.List.Select(0)
+
+	ui.Appearance.Style = "rose"
+	test.Tap(ui.Share)
+	tapDialogButton(t, w, "Create public link")
+	ui.Appearance.Style = "paper"
+	selectTab(t, w, "Edit link")
+	tapDialogButton(t, w, "Create edit link")
+	if len(sent) != 2 || !strings.Contains(sent[0], `"style":"rose"`) || !strings.Contains(sent[1], `"style":"paper"`) {
+		t.Errorf("share requests %q, want rose, then paper", []string(sent))
+	}
+	if sh := serverShare(t, c, "Ideas"); sh.URL == "" || sh.EditURL == "" {
+		t.Errorf("links %+v, want both", sh)
+	}
+}
+
 // A server below API level 8 takes no expiry and makes no edit links: the
 // dialog shares as before (#142).
 func TestShareDialogAgainstAnOlderServer(t *testing.T) {
@@ -380,7 +422,7 @@ func TestShareMenuShowsAnExistingLink(t *testing.T) {
 	c := newSharingServer(t)
 	create(t, c, "# Ideas\nfly")
 	n := byTitle(t, c, "Ideas")
-	sh, err := c.ShareNote(context.Background(), n.ID, "")
+	sh, err := c.ShareNote(context.Background(), n.ID, "", "")
 	if err != nil {
 		t.Fatal(err)
 	}

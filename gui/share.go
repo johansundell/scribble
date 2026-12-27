@@ -83,7 +83,7 @@ type shareLink struct {
 	expires    func(notes.Share) *time.Time
 	clear      func(*notes.Share)
 	unmark     func(*notes.ShareMarks)
-	share      func(*client.Client, context.Context, int64, string) (notes.Share, error)
+	share      func(c *client.Client, ctx context.Context, id int64, ttl, style string) (notes.Share, error)
 	unshare    func(*client.Client, context.Context, int64) error
 }
 
@@ -234,8 +234,9 @@ func (s *shareDialog) closeIfReset(outcome string) bool {
 	return true
 }
 
-// create makes tab's link with the chosen expiry; a server below
-// shareEditAPILevel is sent none, for a link that never expires.
+// create makes tab's link with the chosen expiry, in the app's style (#323);
+// a server below shareEditAPILevel is sent no expiry, for a link that never
+// expires.
 func (s *shareDialog) create(tab *shareTab) {
 	if s.closeIfReset("No link was created.") {
 		return
@@ -246,7 +247,7 @@ func (s *shareDialog) create(tab *shareTab) {
 	}
 	ctx, cancel := requestContext()
 	defer cancel()
-	sh, err := tab.link.share(s.ui.c, ctx, s.id, ttl)
+	sh, err := tab.link.share(s.ui.c, ctx, s.id, ttl, s.ui.Appearance.Style)
 	if err != nil {
 		s.show(s.sh, tab, s.failed(err))
 		return

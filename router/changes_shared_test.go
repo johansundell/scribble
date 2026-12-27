@@ -51,7 +51,7 @@ func TestChangesListsSharedNotes(t *testing.T) {
 		if edit {
 			f = e.store.ShareNoteEdit
 		}
-		tok, err := f(ctx, n.ID, expires)
+		tok, err := f(ctx, n.ID, expires, "")
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -31,22 +31,22 @@ func TestSharedNotes(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	must(s.ShareNote(ctx, view, &later))
-	must(s.ShareNoteEdit(ctx, edit, nil))
-	must(s.ShareNoteEdit(ctx, view, &past)) // an expired link beside a working one
-	must(s.ShareNote(ctx, both, nil))
-	must(s.ShareNoteEdit(ctx, both, nil))
-	must(s.ShareNote(ctx, expired, &past))
-	must(s.ShareNoteEdit(ctx, expired, &past))
-	must(s.ShareNote(ctx, revoked, nil))
-	must(s.ShareNoteEdit(ctx, revoked, nil))
+	must(s.ShareNote(ctx, view, &later, ""))
+	must(s.ShareNoteEdit(ctx, edit, nil, ""))
+	must(s.ShareNoteEdit(ctx, view, &past, "")) // an expired link beside a working one
+	must(s.ShareNote(ctx, both, nil, ""))
+	must(s.ShareNoteEdit(ctx, both, nil, ""))
+	must(s.ShareNote(ctx, expired, &past, ""))
+	must(s.ShareNoteEdit(ctx, expired, &past, ""))
+	must(s.ShareNote(ctx, revoked, nil, ""))
+	must(s.ShareNoteEdit(ctx, revoked, nil, ""))
 	if err := s.UnshareNote(ctx, revoked); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.UnshareNoteEdit(ctx, revoked); err != nil {
 		t.Fatal(err)
 	}
-	must(s.ShareNote(ctx, deleted, nil))
+	must(s.ShareNote(ctx, deleted, nil, ""))
 	if err := s.DeleteNote(ctx, deleted); err != nil {
 		t.Fatal(err)
 	}

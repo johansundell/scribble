@@ -179,6 +179,15 @@ DROP INDEX notes_title;
 `,
 		fn: fillTitleKeys,
 	},
+	{
+		// The style each share link's pages are shown in (#323): the one its
+		// maker used, NULL for the default.
+		name: "share_style",
+		sql: `
+ALTER TABLE notes ADD COLUMN share_style TEXT;
+ALTER TABLE notes ADD COLUMN share_edit_style TEXT;
+`,
+	},
 }
 
 // fillTitleKeys gives every note its title_key and adds the unique index on

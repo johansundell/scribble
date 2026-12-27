@@ -125,7 +125,7 @@ a note, the list otherwise. */}}
 		{{/* The share pane (#83): the note's view link and its edit link
 		(#195), each shared, given an expiry and revoked on its own. share.js
 		shows Copy link; without it the link can be copied from its text
-		field. */}}
+		field. theme.js sends the current style with a new link (#323). */}}
 		<div class="note-form share">
 			<h1>Share</h1>
 			<section class="share-link" aria-labelledby="view-link-heading">
@@ -150,6 +150,7 @@ a note, the list otherwise. */}}
 				<form method="post" action="{{$.Share.Action}}" data-filtered="share-form">
 					<label for="share-ttl">Expires</label>
 					{{- template "share-ttl" "share-ttl"}}
+					<input type="hidden" name="style" data-current-style />
 					<div class="editor-buttons">
 						<button type="submit" class="button primary" name="action" value="share">Create public link</button>
 					</div>
@@ -177,6 +178,7 @@ a note, the list otherwise. */}}
 				<form method="post" action="{{$.Share.Action}}" data-filtered="share-edit-form">
 					<label for="edit-ttl">Expires</label>
 					{{- template "share-ttl" "edit-ttl"}}
+					<input type="hidden" name="style" data-current-style />
 					<div class="editor-buttons">
 						<button type="submit" class="button primary" name="action" value="share-edit">Create edit link</button>
 					</div>

@@ -19,8 +19,9 @@ import (
 // database ID in /changes (#167), level 7 OAuth2 login at /oauth/token
 // (#184), level 8 share link expiry and the edit link over the API (#157),
 // level 9 Auto-link (#240), level 10 image upload (#279),
-// level 11 the shared notes in /changes (#282).
-const APILevel = 11
+// level 11 the shared notes in /changes (#282), level 12 the style of a
+// share link (#323).
+const APILevel = 12
 
 // minClientAPI is the lowest client API level the note endpoints accept.
 // It is raised only by a breaking change: a field renamed or removed, or a

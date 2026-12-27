@@ -81,6 +81,7 @@ func (h *Handler) EditShared(c *gin.Context) error {
 		Expires:     expires,
 		EditHref:    EditSharedEditPath(sh.Token),
 		HistoryHref: EditSharedHistoryPath(sh.Token),
+		Style:       sh.Style,
 	})
 }
 
@@ -106,7 +107,7 @@ func (h *Handler) EditSharedForm(c *gin.Context) error {
 	}
 	ed := sharedEditor(n, sh.Token)
 	ed.Body, ed.Revision = n.Body, n.Revision
-	return h.renderShared(c, http.StatusOK, sharedPage{Title: n.Title, Editor: ed})
+	return h.renderShared(c, http.StatusOK, sharedPage{Title: n.Title, Editor: ed, Style: sh.Style})
 }
 
 // EditSharedSave saves the editor behind an edit link, as AppSave does:
@@ -136,7 +137,7 @@ func (h *Handler) EditSharedSave(c *gin.Context) error {
 	action := c.PostForm("action")
 	if action == actionReload {
 		ed.Body, ed.Revision, ed.Draft, ed.Dirty = n.Body, n.Revision, body, false
-		return h.renderShared(c, http.StatusOK, sharedPage{Title: n.Title, Editor: ed})
+		return h.renderShared(c, http.StatusOK, sharedPage{Title: n.Title, Editor: ed, Style: sh.Style})
 	}
 	base := rev
 	if action == actionOverwrite {
@@ -162,7 +163,7 @@ func (h *Handler) EditSharedSave(c *gin.Context) error {
 	default:
 		return noteError(err)
 	}
-	return h.renderShared(c, status, sharedPage{Title: n.Title, Editor: ed})
+	return h.renderShared(c, status, sharedPage{Title: n.Title, Editor: ed, Style: sh.Style})
 }
 
 // EditSharedPreview answers the edit link's Preview tab (#197) with the
@@ -207,7 +208,7 @@ func (h *Handler) EditSharedHistory(c *gin.Context) error {
 	}
 	back := EditSharedPath(sh.Token)
 	hv := &historyView{ID: n.ID, Title: n.Title, Back: back}
-	page := sharedPage{Title: "History of " + n.Title, History: hv}
+	page := sharedPage{Title: "History of " + n.Title, History: hv, Style: sh.Style}
 	if len(versions) == 0 {
 		if _, ok := c.GetQuery("rev"); ok {
 			return noteError(store.ErrVersionNotFound)
@@ -262,6 +263,8 @@ type sharedPage struct {
 	HistoryHref string
 	Editor      *noteEditor
 	History     *historyView
+	// Style is the link's style (#323), "" for the default.
+	Style string
 }
 
 // publicHeaders keeps a share link's token, which is in the URL, from being

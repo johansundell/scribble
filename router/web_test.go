@@ -207,7 +207,7 @@ func TestWeb_OffWithoutTOTPSecret(t *testing.T) {
 	if w.Code != http.StatusOK {
 		t.Errorf("/healthz = %d", w.Code)
 	}
-	if body := w.Body.String(); !strings.Contains(body, "API level 11 · schema ") {
+	if body := w.Body.String(); !strings.Contains(body, "API level 12 · schema ") {
 		t.Errorf("/healthz wants the API level and the schema version:\n%s", body)
 	}
 }
@@ -669,11 +669,11 @@ func TestWebHeader_BrandAndTagline(t *testing.T) {
 	c := e.login(t)
 	ctx := context.Background()
 	n := e.note(t, "# Shared\nbody")
-	view, err := e.store.ShareNote(ctx, n.ID, nil)
+	view, err := e.store.ShareNote(ctx, n.ID, nil, "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	edit, err := e.store.ShareNoteEdit(ctx, n.ID, nil)
+	edit, err := e.store.ShareNoteEdit(ctx, n.ID, nil, "")
 	if err != nil {
 		t.Fatal(err)
 	}

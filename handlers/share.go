@@ -82,29 +82,27 @@ func (h *Handler) GetShare(c *gin.Context) error {
 	return h.shareJSON(c, ns, id)
 }
 
-// requestExpiry is when the link a share request makes stops working, from
-// its optional JSON body {"ttl": ...} (#157), which takes the web app's
-// choices (shareTTLs). No body, or no ttl, is a link that never expires.
-func requestExpiry(c *gin.Context) (*time.Time, error) {
+// requestOptions are the expiry and style of the link a share request makes,
+// from its optional JSON body {"ttl": ..., "style": ...} (#157, #323), which
+// takes the web app's choices (shareTTLs, styles.All). No body, or no ttl,
+// is a link that never expires; no style is the default one.
+func requestOptions(c *gin.Context) (*time.Time, string, error) {
 	var req struct {
-		TTL string `json:"ttl"`
+		TTL   string `json:"ttl"`
+		Style string `json:"style"`
 	}
 	if c.Request.Body != nil && c.Request.ContentLength != 0 {
 		if err := json.NewDecoder(c.Request.Body).Decode(&req); err != nil && !errors.Is(err, io.EOF) {
-			return nil, httperror.ReturnWithHTTPStatus(err, http.StatusBadRequest)
+			return nil, "", httperror.ReturnWithHTTPStatus(err, http.StatusBadRequest)
 		}
 	}
-	expires, err := shareExpiry(req.TTL)
-	if err != nil {
-		return nil, httperror.ReturnWithHTTPStatus(err, http.StatusBadRequest)
-	}
-	return expires, nil
+	return shareOptions(req.TTL, req.Style)
 }
 
-// shareLink shares the note with the link share makes, for the ttl the
-// request asks, keeping a live link's token, and answers with the note's
-// links as GET does.
-func (h *Handler) shareLink(c *gin.Context, share func(store.NoteStore, context.Context, int64, *time.Time) (string, error)) error {
+// shareLink shares the note with the link share makes, for the ttl and in
+// the style the request asks, keeping a live link's token and style, and
+// answers with the note's links as GET does.
+func (h *Handler) shareLink(c *gin.Context, share func(store.NoteStore, context.Context, int64, *time.Time, string) (string, error)) error {
 	if !h.webOn() {
 		return httperror.ReturnWithHTTPStatus(errShareOff, http.StatusNotImplemented)
 	}
@@ -113,11 +111,11 @@ func (h *Handler) shareLink(c *gin.Context, share func(store.NoteStore, context.
 	if err != nil {
 		return err
 	}
-	expires, err := requestExpiry(c)
+	expires, style, err := requestOptions(c)
 	if err != nil {
 		return err
 	}
-	if _, err := share(ns, c.Request.Context(), id, expires); err != nil {
+	if _, err := share(ns, c.Request.Context(), id, expires, style); err != nil {
 		return noteError(err)
 	}
 	return h.shareJSON(c, ns, id)

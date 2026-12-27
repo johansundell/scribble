@@ -19,12 +19,12 @@ func TestListMarksSharedNotes(t *testing.T) {
 	}
 	id := func(title string) int64 { return byTitle(t, c, title).ID }
 	for _, title := range []string{"Viewed", "Everything"} {
-		if _, err := c.ShareNote(ctx, id(title), "never"); err != nil {
+		if _, err := c.ShareNote(ctx, id(title), "never", ""); err != nil {
 			t.Fatal(err)
 		}
 	}
 	for _, title := range []string{"Edited", "Everything"} {
-		if _, err := c.ShareEditNote(ctx, id(title), "1d"); err != nil {
+		if _, err := c.ShareEditNote(ctx, id(title), "1d", ""); err != nil {
 			t.Fatal(err)
 		}
 	}

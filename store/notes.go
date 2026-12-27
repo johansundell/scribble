@@ -40,9 +40,10 @@ type NoteStore interface {
 	RenameNote(ctx context.Context, id int64, newTitle string) (*notes.Note, error)
 	// ShareNote gives the note a public share link token, keeping a live
 	// one, sets when it stops working (expires, nil for never) and returns
-	// it. An expired token is replaced. Sharing is not an edit: revision
-	// and seq stay.
-	ShareNote(ctx context.Context, id int64, expires *time.Time) (string, error)
+	// it. An expired token is replaced. A new link's pages are shown in
+	// style ("" for the default, #323); a live one keeps its own. Sharing
+	// is not an edit: revision and seq stay.
+	ShareNote(ctx context.Context, id int64, expires *time.Time, style string) (string, error)
 	// PinNote pins or unpins a live note and returns it. A change takes the
 	// next seq, so synced clients learn of it, but is not an edit: revision,
 	// updated_at and history stay. Setting the state it already has changes
@@ -53,14 +54,14 @@ type NoteStore interface {
 	// NoteShare returns the note's live share link, or the zero Share when
 	// it isn't shared or its link has expired.
 	NoteShare(ctx context.Context, id int64) (Share, error)
-	// GetSharedNote returns the live note with an unexpired token and when
-	// the link expires (nil for never), ErrShareExpired when the token's
-	// link has expired (#210), or ErrNoteNotFound.
-	GetSharedNote(ctx context.Context, token string) (*notes.Note, *time.Time, error)
+	// GetSharedNote returns the live note with an unexpired token and its
+	// link, ErrShareExpired when the link has expired (#210), or
+	// ErrNoteNotFound.
+	GetSharedNote(ctx context.Context, token string) (*notes.Note, Share, error)
 	// The edit link (#195, ADR 15) works like the view link above, on its
 	// own token and expiry. A new one records when it was made
 	// (Share.CreatedAt), which starts the history its holder may see.
-	ShareNoteEdit(ctx context.Context, id int64, expires *time.Time) (string, error)
+	ShareNoteEdit(ctx context.Context, id int64, expires *time.Time, style string) (string, error)
 	UnshareNoteEdit(ctx context.Context, id int64) error
 	NoteEditShare(ctx context.Context, id int64) (Share, error)
 	// GetEditSharedNote returns the live note with an unexpired edit token

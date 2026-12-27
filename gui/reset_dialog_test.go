@@ -53,11 +53,11 @@ func testDialogsAfterAReset(t *testing.T, sync func(*gui.UI, *offline.Store, *cl
 			}
 			var link notes.Share
 			if tc.shared {
-				if _, err := c.ShareNote(t.Context(), old.ID, ""); err != nil {
+				if _, err := c.ShareNote(t.Context(), old.ID, "", ""); err != nil {
 					t.Fatal(err)
 				}
 				var err error
-				if link, err = fresh.ShareNote(t.Context(), other.ID, ""); err != nil {
+				if link, err = fresh.ShareNote(t.Context(), other.ID, "", ""); err != nil {
 					t.Fatal(err)
 				}
 			}
