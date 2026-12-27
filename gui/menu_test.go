@@ -75,6 +75,7 @@ func TestMainMenuHasItemsWithShortcuts(t *testing.T) {
 		{"Edit", "Paste", &fyne.ShortcutPaste{}},
 		{"Edit", "Select all", &fyne.ShortcutSelectAll{}},
 		{"Edit", "Find", ctrl(fyne.KeyF)},
+		{"Edit", "Link to note…", ctrlShiftK},
 		{"View", "Edit note", ctrl(fyne.KeyE)},
 		{"View", "Appearance…", nil},
 		{"Help", "Markdown help", nil},

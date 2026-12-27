@@ -9,7 +9,8 @@ import (
 	"fyne.io/fyne/v2/widget"
 )
 
-// The note editor's right-click menu and its "Link to note…" (#143).
+// The note editor's right-click menu and its "Link to note…" (#143), which
+// the toolbar and the Edit menu have too (#285).
 
 // TappedSecondary shows the right-click menu. The note editor's menu adds
 // "Link to note…" to Entry's text actions, and its Undo and Redo go through
@@ -44,9 +45,26 @@ func (f *TextField) TappedSecondary(e *fyne.PointEvent) {
 	widget.ShowPopUpMenuAtPosition(menu, c, e.AbsolutePosition)
 }
 
+// linkToNote is askNoteLink on the note editor, whichever widget has the
+// focus. It does nothing in view mode.
+func (ui *UI) linkToNote() {
+	ui.afterPaste(func() {
+		if ui.Editor.Visible() {
+			ui.Editor.askNoteLink()
+		}
+	})
+}
+
 // askNoteLink asks which note to link to, searching for the selected text,
-// and puts a [[link]] to it in place of the selection or at the cursor.
+// and puts a [[link]] to it in place of the selection or at the cursor. It
+// does nothing while a dialog is open.
 func (f *TextField) askNoteLink() {
+	if f.ui.dialogOpen() {
+		return
+	}
+	// Ctrl+Shift+K holds Shift, and the picker gets its release: Fyne does
+	// not tell a field it lost the focus to a dialog.
+	f.KeyUp(shiftKey)
 	query := strings.TrimSpace(f.SelectedText())
 	start, end := f.selection()
 

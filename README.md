@@ -128,6 +128,7 @@ The window has a menu bar (on macOS, the system menu bar; there Ctrl is Cmd):
 | Edit | Undo / Redo | `Ctrl+Z` / `Ctrl+Y` (`Cmd+Shift+Z` on macOS) |
 | Edit | Cut / Copy / Paste / Select all | `Ctrl+X` / `Ctrl+C` / `Ctrl+V` / `Ctrl+A` |
 | Edit | Find (focus the search box) | `Ctrl+F` |
+| Edit | Link to note… | `Ctrl+Shift+K` (in edit mode) |
 | View | Edit note / View note | `Ctrl+E` |
 | View | Appearance… | none (see below) |
 | Help | Markdown help | none (the web editor's table of Markdown syntax) |
@@ -144,12 +145,12 @@ the environment sets one of them, it wins and can't be changed in the dialog.
 Code and the Markdown editor keep their font in every style. (#280)
 
 In edit mode a GitHub-style formatting toolbar sits above the editor:
-heading, bold, italic, quote, code block, link, and bulleted, numbered and task
-lists, with GitHub's Octicons. Lists continue on Enter (Enter on an empty
-item ends the list, Shift+Enter is a plain newline), a URL pasted over
-selected text makes a link, and cells pasted from a spreadsheet make a
-table. The rules are the web editor's, and one `Ctrl+Z` undoes one
-formatting change.
+heading, bold, italic, quote, code block, link, link to note, image, and
+bulleted, numbered and task lists, with GitHub's Octicons. Lists continue on
+Enter (Enter on an empty item ends the list, Shift+Enter is a plain
+newline), a URL pasted over selected text makes a link, and cells pasted
+from a spreadsheet make a table. The rules are the web editor's, and one
+`Ctrl+Z` undoes one formatting change.
 
 `scribble-gui` keeps its copy of the notes in the user config directory
 (`scribble/<host>-<hash of the server URL>.json`) and syncs every 30 seconds through
@@ -421,7 +422,7 @@ limit stays. Never set it on a server with notes of your own.
   | `F2` | `F2` | Rename the open note |
   | `Ctrl+B` / `Ctrl+I` / `Ctrl+K` | | Bold / italic / link, in the editor |
   | `Ctrl+Shift+P` | | Switch Write / Preview, in the editor |
-  | `Ctrl+Shift+K` | Right-click, "Link to note…" | Link to another note, in the editor |
+  | `Ctrl+Shift+K` | `Ctrl+Shift+K` | Link to another note, in the editor |
   | `Alt+T`, or `t` | | Switch theme: system, light, dark |
   | `?` | | Show the shortcuts |
   | `Esc` | | Close the shortcuts, or leave the search box |

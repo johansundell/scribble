@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"fyne.io/fyne/v2"
+	"fyne.io/fyne/v2/driver/desktop"
 	"fyne.io/fyne/v2/test"
 	"fyne.io/fyne/v2/widget"
 	"github.com/johansundell/scribble/gui"
@@ -131,6 +132,125 @@ func TestLinkToNoteReplacesTheSelectionItSearchesFor(t *testing.T) {
 	ui.Editor.TypedShortcut(&fyne.ShortcutUndo{})
 	if ui.Editor.Text != "# Ideas\nsee recipes now" {
 		t.Fatalf("Ctrl+Z left %q", ui.Editor.Text)
+	}
+}
+
+func TestLinkToNoteFromTheToolbar(t *testing.T) {
+	for _, c := range []struct {
+		name, text string
+		selected   int // runes selected before the cursor, at the end
+		choices    []string
+		want       string // after Link
+	}{
+		{"no selection", "see ", 0, []string{"Recipes", "Groceries"}, "see [[Recipes]]"},
+		{"selection", "see groc", 4, []string{"Groceries"}, "see [[Groceries]]"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			ui, w := linking(t, c.text)
+			selectBack(ui.Editor, c.selected)
+			selected := ui.Editor.SelectedText()
+			w.Canvas().Focus(ui.Search) // as a click on the button can
+
+			formatButton(t, ui, "file").OnActivated()
+			if got := pickerChoices(t, w); !slices.Equal(got, c.choices) {
+				t.Fatalf("the picker lists %q, want %q", got, c.choices)
+			}
+			dialogButton(t, w, "Cancel").OnTapped()
+			if ui.Editor.Text != c.text || ui.Editor.SelectedText() != selected {
+				t.Fatalf("Cancel left %q with %q selected", ui.Editor.Text, ui.Editor.SelectedText())
+			}
+			if w.Canvas().Focused() != ui.Editor {
+				t.Fatal("Cancel should give the editor the focus")
+			}
+
+			w.Canvas().Focus(ui.Search)
+			formatButton(t, ui, "file").OnActivated()
+			dialogButton(t, w, "Link").OnTapped()
+			if ui.Editor.Text != c.want {
+				t.Fatalf("editor holds %q, want %q", ui.Editor.Text, c.want)
+			}
+			if w.Canvas().Focused() != ui.Editor {
+				t.Fatal("Link should give the editor the focus")
+			}
+		})
+	}
+}
+
+// ctrlShiftK is Ctrl+Shift+K, or Cmd+Shift+K on macOS.
+var ctrlShiftK = &desktop.CustomShortcut{KeyName: fyne.KeyK, Modifier: fyne.KeyModifierShortcutDefault | fyne.KeyModifierShift}
+
+func TestLinkToNoteFromTheEditMenu(t *testing.T) {
+	for _, focus := range []string{"editor", "search box", "note list"} {
+		t.Run(focus, func(t *testing.T) {
+			ui, w := linking(t, "see groc")
+			selectBack(ui.Editor, len("groc"))
+			ui.Editor.KeyDown(shiftKey) // held, as Ctrl+Shift+K does
+			switch focus {
+			case "search box":
+				w.Canvas().Focus(ui.Search)
+			case "note list":
+				w.Canvas().Focus(ui.List)
+			}
+
+			menuItem(t, w, "Edit", "Link to note…").Action()
+			if got := pickerChoices(t, w); !slices.Equal(got, []string{"Groceries"}) {
+				t.Fatalf("the picker lists %q, want it searching for the selection", got)
+			}
+			pickerQuery(t, w).TypedKey(&fyne.KeyEvent{Name: fyne.KeyReturn})
+			if w.Canvas().Focused() != ui.Editor {
+				t.Fatal("the editor should have the focus")
+			}
+			ui.Editor.TypedKey(&fyne.KeyEvent{Name: fyne.KeyLeft})
+			if got := ui.Editor.SelectedText(); got != "" {
+				t.Errorf("Left selected %q, as if Shift were still held", got)
+			}
+			if ui.Editor.Text != "see [[Groceries]]" {
+				t.Fatalf("editor holds %q", ui.Editor.Text)
+			}
+		})
+	}
+}
+
+func TestLinkToNoteMenuItemWorksInEditModeOnly(t *testing.T) {
+	ui, w := linking(t, "# Ideas\nfly")
+	item := menuItem(t, w, "Edit", "Link to note…")
+	if item.Disabled {
+		t.Fatal("Link to note… is greyed out in edit mode")
+	}
+
+	test.Tap(ui.EditToggle)
+	if !item.Disabled {
+		t.Error("Link to note… is not greyed out in view mode")
+	}
+	item.Action() // the shortcut fires even so
+	if w.Canvas().Overlays().Top() != nil {
+		t.Fatal("Link to note… opened the picker in view mode")
+	}
+
+	test.Tap(ui.EditToggle)
+	item.Action()
+	item.Action() // the shortcut again, over the picker
+	if n := len(w.Canvas().Overlays().List()); n != 1 {
+		t.Fatalf("%d dialogs are open, want the one picker", n)
+	}
+}
+
+func TestLinkToNoteIsGreyedOutWithNoNoteOpen(t *testing.T) {
+	_, w := open(t, newServer(t))
+	if !menuItem(t, w, "Edit", "Link to note…").Disabled {
+		t.Fatal("Link to note… is not greyed out with no note open")
+	}
+}
+
+func TestCtrlShiftKIsNotCtrlK(t *testing.T) {
+	ui, _ := linking(t, "see ")
+	ui.Editor.TypedShortcut(ctrlShiftK)
+	if ui.Editor.Text != "see " {
+		t.Fatalf("Ctrl+Shift+K in the editor left %q", ui.Editor.Text)
+	}
+	ui.Editor.TypedShortcut(ctrl(fyne.KeyK))
+	if ui.Editor.Text != "see [](url)" {
+		t.Fatalf("Ctrl+K left %q", ui.Editor.Text)
 	}
 }
 

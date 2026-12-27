@@ -29,6 +29,8 @@ func (ui *UI) setupMenu() {
 	ui.autoLinkItem = menuItem("Auto-link", nil, ui.whenEnabled(ui.AutoLink, ui.autoLink))
 	ui.historyItem = menuItem("History…", nil, ui.whenEnabled(ui.History, ui.showHistory))
 	ui.pinItem = menuItem("Pin note", nil, ui.unlessDialog(ui.togglePinCurrent))
+	ui.noteLinkItem = menuItem("Link to note…",
+		&desktop.CustomShortcut{KeyName: fyne.KeyK, Modifier: fyne.KeyModifierShortcutDefault | fyne.KeyModifierShift}, ui.linkToNote)
 	ui.toggleItem = menuItem("Edit note", ctrl(fyne.KeyE), ui.whenEnabled(ui.EditToggle, ui.toggleMode))
 	ui.shortcutsItem = menuItem("Keyboard shortcuts", &desktop.CustomShortcut{KeyName: fyne.KeyF1}, ui.unlessDialog(ui.showShortcuts))
 	// Our own Quit asks about unsaved changes; with it last, Fyne adds none.
@@ -70,6 +72,8 @@ func (ui *UI) setupMenu() {
 			ui.forwardingItem("Select all", &fyne.ShortcutSelectAll{}),
 			fyne.NewMenuItemSeparator(),
 			menuItem("Find", ctrl(fyne.KeyF), ui.unlessDialog(func() { ui.w.Canvas().Focus(ui.Search) })),
+			fyne.NewMenuItemSeparator(),
+			ui.noteLinkItem,
 		),
 		fyne.NewMenu("View",
 			ui.toggleItem,
@@ -240,6 +244,10 @@ func (ui *UI) updateMenu() {
 	}
 	if ui.pinItem.Label != pinLabel || ui.pinItem.Disabled != pinOff {
 		ui.pinItem.Label, ui.pinItem.Disabled = pinLabel, pinOff
+		changed = true
+	}
+	if off := !ui.Editor.Visible(); ui.noteLinkItem.Disabled != off {
+		ui.noteLinkItem.Disabled = off
 		changed = true
 	}
 	if changed {
