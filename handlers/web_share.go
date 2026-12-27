@@ -133,7 +133,7 @@ func linkView(r *http.Request, sh store.Share, path func(string) string) (shareL
 }
 
 // AppShareForm shows the share pane: for each link, the link, its QR code
-// and Revoke when there is one, and the button that makes it when not.
+// and Stop sharing when there is one, and the button that makes it when not.
 func (h *Handler) AppShareForm(c *gin.Context) error {
 	p, ns, n, err := h.webNote(c)
 	if err != nil || n == nil {

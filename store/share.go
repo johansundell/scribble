@@ -38,7 +38,8 @@ type Share struct {
 	CreatedAt time.Time
 }
 
-// WorkingLink is a share link that works now, and the note it opens (#324).
+// WorkingLink is a view or edit link that works now, and the note it opens
+// (#324).
 type WorkingLink struct {
 	NoteID int64
 	Title  string
@@ -269,7 +270,7 @@ func (s *SQLStore) WorkingLinks(ctx context.Context) ([]WorkingLink, error) {
 	var out []WorkingLink
 	for rows.Next() {
 		var l WorkingLink
-		var key string
+		var key string // title_key, selected only because a UNION sorts by its columns
 		var exp sql.NullString
 		if err := rows.Scan(&l.NoteID, &l.Title, &key, &l.Edit, &l.Token, &exp); err != nil {
 			return nil, err

@@ -1,6 +1,7 @@
-// The open note's Delete (#51) and a history version's Restore (#110).
-// Without JavaScript Delete opens a page that asks first, and Restore posts
-// straight away; with it, confirm() asks first.
+// The open note's Delete (#51), a history version's Restore (#110) and Stop
+// sharing on the Shared links page (#324). Without JavaScript Delete opens a
+// page that asks first, and the others post straight away; with it,
+// confirm() asks first.
 (function () {
 	"use strict";
 	document.addEventListener("click", function (e) {
