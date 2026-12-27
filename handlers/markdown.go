@@ -5,6 +5,8 @@ import (
 	"html"
 	"html/template"
 	"net/url"
+	"slices"
+	"strconv"
 	"strings"
 
 	chromahtml "github.com/alecthomas/chroma/v2/formatters/html"
@@ -14,6 +16,7 @@ import (
 	highlighting "github.com/yuin/goldmark-highlighting/v2"
 	"github.com/yuin/goldmark/ast"
 	"github.com/yuin/goldmark/extension"
+	east "github.com/yuin/goldmark/extension/ast"
 	"github.com/yuin/goldmark/renderer"
 	"github.com/yuin/goldmark/text"
 	"github.com/yuin/goldmark/util"
@@ -30,6 +33,7 @@ var webMarkdown = goldmark.New(
 	goldmark.WithRendererOptions(renderer.WithNodeRenderers(
 		util.Prioritized(escapedHTML{}, 100),
 		util.Prioritized(imageLinks{}, 100),
+		util.Prioritized(taskBoxes{}, 100),
 	)),
 )
 
@@ -55,6 +59,7 @@ func renderSharedNote(body string) (template.HTML, error) {
 func renderMarkdown(body string, exists func(title string) bool, to func(path string) string) (template.HTML, error) {
 	source := []byte(notes.LinkifyProjectsForView(notes.LinkifyForView(body)))
 	doc := webMarkdown.Parser().Parse(text.NewReader(source))
+	numberTasks(doc, body)
 	fixLinks(doc, source, exists, to)
 	linkImages(doc, source)
 	var buf bytes.Buffer
@@ -210,6 +215,59 @@ func renderImageLink(w util.BufWriter, _ []byte, node ast.Node, entering bool) (
 		_, _ = w.WriteString(` aria-label="Open image"`)
 	}
 	_ = w.WriteByte('>')
+	return ast.WalkContinue, nil
+}
+
+// taskAttr says which of the note's tasks a box is: its index in notes.Tasks.
+// tasks.js posts it when the box is ticked on a page that allows it (#329).
+const taskAttr = "data-task"
+
+// numberTasks gives the boxes in doc, rendered from body, their taskAttr. A
+// task that can't be ticked gets none, and neither does any if doc doesn't
+// have the same tasks as body: a box must never stand for another task.
+func numberTasks(doc ast.Node, body string) {
+	var boxes []*east.TaskCheckBox
+	_ = ast.Walk(doc, func(n ast.Node, entering bool) (ast.WalkStatus, error) {
+		if box, ok := n.(*east.TaskCheckBox); ok && entering {
+			boxes = append(boxes, box)
+		}
+		return ast.WalkContinue, nil
+	})
+	if len(boxes) == 0 {
+		return
+	}
+	tasks := notes.Tasks(body)
+	if !slices.EqualFunc(boxes, tasks, func(b *east.TaskCheckBox, t notes.Task) bool { return b.IsChecked == t.Done }) {
+		return
+	}
+	for i, box := range boxes {
+		if !tasks[i].Fixed {
+			box.SetAttributeString(taskAttr, strconv.Itoa(i))
+		}
+	}
+}
+
+// taskBoxes renders a task's box as goldmark does, with its taskAttr. It is
+// disabled: tasks.js enables the ones that can be ticked.
+type taskBoxes struct{}
+
+func (taskBoxes) RegisterFuncs(reg renderer.NodeRendererFuncRegisterer) {
+	reg.Register(east.KindTaskCheckBox, renderTaskBox)
+}
+
+func renderTaskBox(w util.BufWriter, _ []byte, node ast.Node, entering bool) (ast.WalkStatus, error) {
+	if !entering {
+		return ast.WalkContinue, nil
+	}
+	_, _ = w.WriteString("<input")
+	if node.(*east.TaskCheckBox).IsChecked {
+		_, _ = w.WriteString(` checked=""`)
+	}
+	_, _ = w.WriteString(` disabled="" type="checkbox"`)
+	if task, ok := node.AttributeString(taskAttr); ok {
+		_, _ = w.WriteString(` ` + taskAttr + `="` + task.(string) + `"`)
+	}
+	_, _ = w.WriteString("> ")
 	return ast.WalkContinue, nil
 }
 

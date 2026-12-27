@@ -31,7 +31,8 @@ const (
 )
 
 // versionMergeWindow is how long an edit keeps replacing the edit version
-// before it, so a burst of saves becomes one version. Tests change it.
+// before it, so a burst of saves becomes one version. A tick through an edit
+// link does the same with share-edit versions (#329). Tests change it.
 var versionMergeWindow = 5 * time.Minute
 
 const versionCols = `revision, title, body, deleted, reason, created_at, updated_at`
@@ -52,30 +53,32 @@ func scanVersion(r rowScanner) (*notes.Version, error) {
 	return &v, nil
 }
 
-// recordVersion copies note id as it now is into its history. An edit
-// replaces the note's newest version instead when that is an edit too,
-// younger than versionMergeWindow, and not the note's only version.
-// Call it in the transaction that changed the note.
-func (s *SQLStore) recordVersion(ctx context.Context, x dbx, now time.Time, id int64, reason string) error {
-	ts := timeArg(now)
-	if reason == reasonEdit {
-		var rev, count int64
-		var lastReason, created string
-		err := x.QueryRowContext(ctx, `SELECT revision, reason, created_at,
-			(SELECT COUNT(*) FROM note_versions WHERE note_id = ?)
-			FROM note_versions WHERE note_id = ? ORDER BY revision DESC LIMIT 1`, id, id).Scan(&rev, &lastReason, &created, &count)
-		if err != nil && !errors.Is(err, sql.ErrNoRows) {
-			return err
-		}
-		lastAt, _ := time.Parse(sqliteTimeLayout, created) // zero, so no merge, when unreadable
-		merge := err == nil && lastReason == reasonEdit && count > 1 && now.Sub(lastAt) < versionMergeWindow
-		if merge {
-			_, err := x.ExecContext(ctx, `UPDATE note_versions SET (revision, title, body, deleted, updated_at) =
-				(SELECT revision, title, body, deleted, ? FROM notes WHERE id = ?)
-				WHERE note_id = ? AND revision = ?`, ts, id, id, rev)
-			return err
-		}
+// mergeVersion is addVersion, except that it replaces the note's newest
+// version when that has the same reason, is younger than versionMergeWindow,
+// and isn't the note's only version.
+func mergeVersion(ctx context.Context, x dbx, now time.Time, id int64, reason string) error {
+	var rev, count int64
+	var lastReason, created string
+	err := x.QueryRowContext(ctx, `SELECT revision, reason, created_at,
+		(SELECT COUNT(*) FROM note_versions WHERE note_id = ?)
+		FROM note_versions WHERE note_id = ? ORDER BY revision DESC LIMIT 1`, id, id).Scan(&rev, &lastReason, &created, &count)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return err
 	}
+	lastAt, _ := time.Parse(sqliteTimeLayout, created) // zero, so no merge, when unreadable
+	if err != nil || lastReason != reason || count <= 1 || now.Sub(lastAt) >= versionMergeWindow {
+		return addVersion(ctx, x, now, id, reason)
+	}
+	_, err = x.ExecContext(ctx, `UPDATE note_versions SET (revision, title, body, deleted, updated_at) =
+		(SELECT revision, title, body, deleted, ? FROM notes WHERE id = ?)
+		WHERE note_id = ? AND revision = ?`, timeArg(now), id, id, rev)
+	return err
+}
+
+// addVersion copies note id as it now is into its history. Call it in the
+// transaction that changed the note.
+func addVersion(ctx context.Context, x dbx, now time.Time, id int64, reason string) error {
+	ts := timeArg(now)
 	_, err := x.ExecContext(ctx, `INSERT INTO note_versions (note_id, `+versionCols+`)
 		SELECT id, revision, title, body, deleted, ?, ?, ? FROM notes WHERE id = ?`, reason, ts, ts, id)
 	return err
@@ -194,7 +197,7 @@ func (s *SQLStore) UndeleteNote(ctx context.Context, id int64) (*notes.Note, err
 	if n, _ := res.RowsAffected(); n == 0 {
 		return nil, ErrNoteNotFound
 	}
-	if err := s.recordVersion(ctx, tx, now, id, reasonUndelete); err != nil {
+	if err := addVersion(ctx, tx, now, id, reasonUndelete); err != nil {
 		return nil, err
 	}
 	n, err := getNote(ctx, tx, id)

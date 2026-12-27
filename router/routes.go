@@ -97,6 +97,7 @@ func GetRoutes(handler *handlers.Handler) Routes {
 		Route{Name: "AppStopSharing", Method: "POST", Pattern: handlers.SharedLinksPath, HandlerFunc: handler.AppStopSharing, Web: true, UseSession: true},
 		Route{Name: "AppPin", Method: "POST", Pattern: handlers.NotePrefix + ":id/pin", HandlerFunc: handler.AppPin, Web: true, UseSession: true},
 		Route{Name: "AppAutoLink", Method: "POST", Pattern: handlers.NotePrefix + ":id/autolink", HandlerFunc: handler.AppAutoLink, Web: true, UseSession: true},
+		Route{Name: "AppTick", Method: "POST", Pattern: handlers.NotePrefix + ":id/task", HandlerFunc: handler.AppTick, Web: true, UseSession: true},
 		Route{Name: "AppHistory", Method: "GET", Pattern: handlers.NotePrefix + ":id/history", HandlerFunc: handler.AppHistory, Web: true, UseSession: true},
 		Route{Name: "AppRestore", Method: "POST", Pattern: handlers.NotePrefix + ":id/history", HandlerFunc: handler.AppRestore, Web: true, UseSession: true},
 		Route{Name: "AppExport", Method: "GET", Pattern: handlers.ExportPath, HandlerFunc: handler.ExportNotes, Web: true, UseSession: true},
@@ -113,6 +114,7 @@ func GetRoutes(handler *handlers.Handler) Routes {
 		Route{Name: "EditSharedForm", Method: "GET", Pattern: handlers.EditSharedEditPath(":token"), HandlerFunc: handler.EditSharedForm, Web: true},
 		Route{Name: "EditSharedSave", Method: "POST", Pattern: handlers.EditSharedEditPath(":token"), HandlerFunc: handler.EditSharedSave, Web: true, AllowCrossOrigin: true},
 		Route{Name: "EditSharedPreview", Method: "POST", Pattern: handlers.EditSharedPreviewPath(":token"), HandlerFunc: handler.EditSharedPreview, Web: true, AllowCrossOrigin: true},
+		Route{Name: "EditSharedTick", Method: "POST", Pattern: handlers.EditSharedTickPath(":token"), HandlerFunc: handler.EditSharedTick, Web: true, AllowCrossOrigin: true},
 		Route{Name: "EditSharedHistory", Method: "GET", Pattern: handlers.EditSharedHistoryPath(":token"), HandlerFunc: handler.EditSharedHistory, Web: true},
 		// Images in notes (#201, ADR 16): fetched with no login, as the
 		// SHA-256 in the name is the key; uploaded by the web app,

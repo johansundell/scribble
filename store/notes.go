@@ -17,6 +17,7 @@ var (
 	ErrStaleRevision = errors.New("note was changed by someone else")
 	ErrTitleTaken    = errors.New("a note with that title already exists")
 	ErrNoTitle       = errors.New("a note needs a title (first line)")
+	ErrNoTask        = errors.New("the note has no such task to tick")
 )
 
 // NoteStore is the notes contract, which SQLStore implements.
@@ -72,6 +73,15 @@ type NoteStore interface {
 	// a version of its own with reason share-edit. baseRev works as in
 	// UpdateNote; a body with another title gives ErrTitleChanged.
 	UpdateEditSharedNote(ctx context.Context, token, body string, baseRev int64) (*notes.Note, error)
+	// TickNote ticks or unticks a task of note id, by its index in
+	// notes.Tasks (#329), as an edit. baseRev must be the stored revision,
+	// or ErrStaleRevision is returned; ErrNoTask says the task can't be
+	// ticked. A task that is already so saves nothing.
+	TickNote(ctx context.Context, id int64, task int, done bool, baseRev int64) (*notes.Note, error)
+	// TickEditSharedNote is TickNote for the note of a live edit token,
+	// with reason share-edit. Unlike UpdateEditSharedNote's, its version is
+	// merged into a share-edit version made within the merge window.
+	TickEditSharedNote(ctx context.Context, token string, task int, done bool, baseRev int64) (*notes.Note, error)
 	// SharedNotes returns, by note id, which live notes have a working view
 	// or edit link (#208), and when each expires. Notes with neither are
 	// left out.
@@ -201,7 +211,7 @@ func (s *SQLStore) createNote(ctx context.Context, x dbx, body string) (int64, e
 	if err != nil {
 		return 0, err
 	}
-	return id, s.recordVersion(ctx, x, now, id, reasonCreate)
+	return id, addVersion(ctx, x, now, id, reasonCreate)
 }
 
 func (s *SQLStore) GetNote(ctx context.Context, id int64) (*notes.Note, error) {
@@ -257,8 +267,20 @@ func (s *SQLStore) NoteChanges(ctx context.Context, since int64) ([]notes.Note, 
 }
 
 // writeNote replaces live note id's body and records the new version with
-// reason.
+// reason. An edit is merged into the edit before it (mergeVersion).
 func (s *SQLStore) writeNote(ctx context.Context, x dbx, now time.Time, id int64, body, reason string) error {
+	if err := setBody(ctx, x, now, id, body); err != nil {
+		return err
+	}
+	if reason == reasonEdit {
+		return mergeVersion(ctx, x, now, id, reason)
+	}
+	return addVersion(ctx, x, now, id, reason)
+}
+
+// setBody replaces live note id's body, as a new revision. The caller records
+// the version.
+func setBody(ctx context.Context, x dbx, now time.Time, id int64, body string) error {
 	title := notes.TitleOf(body)
 	if title == "" {
 		return ErrNoTitle
@@ -268,10 +290,7 @@ func (s *SQLStore) writeNote(ctx context.Context, x dbx, now time.Time, id int64
 	if isUniqueViolation(err) {
 		return ErrTitleTaken
 	}
-	if err != nil {
-		return err
-	}
-	return s.recordVersion(ctx, x, now, id, reason)
+	return err
 }
 
 func (s *SQLStore) UpdateNote(ctx context.Context, id int64, body string, baseRev int64) (*notes.Note, error) {
@@ -321,7 +340,7 @@ func (s *SQLStore) deleteNote(ctx context.Context, x dbx, id int64) error {
 	if n, _ := res.RowsAffected(); n == 0 {
 		return ErrNoteNotFound
 	}
-	return s.recordVersion(ctx, x, now, id, reasonDelete)
+	return addVersion(ctx, x, now, id, reasonDelete)
 }
 
 func backlinks(ctx context.Context, x dbx, n *notes.Note) ([]notes.Note, error) {
