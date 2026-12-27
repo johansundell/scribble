@@ -146,11 +146,11 @@ Code and the Markdown editor keep their font in every style. (#280)
 
 In edit mode a GitHub-style formatting toolbar sits above the editor:
 heading, bold, italic, quote, code block, link, link to note, image, and
-bulleted, numbered and task lists, with GitHub's Octicons. Lists continue on Enter (Enter on an empty
-item ends the list, Shift+Enter is a plain newline), a URL pasted over
-selected text makes a link, and cells pasted from a spreadsheet make a
-table. The rules are the web editor's, and one `Ctrl+Z` undoes one
-formatting change.
+bulleted, numbered and task lists, with GitHub's Octicons. Lists continue on
+Enter (Enter on an empty item ends the list, Shift+Enter is a plain
+newline), a URL pasted over selected text makes a link, and cells pasted
+from a spreadsheet make a table. The rules are the web editor's, and one
+`Ctrl+Z` undoes one formatting change.
 
 `scribble-gui` keeps its copy of the notes in the user config directory
 (`scribble/<host>-<hash of the server URL>.json`) and syncs every 30 seconds through
