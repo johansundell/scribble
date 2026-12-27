@@ -8,7 +8,8 @@
    every token, or a preview would show some of the active style's.
 
    The code colours are shared (app.css). For them to stay readable, keep
-   --surface near white in light and near black in dark; the tests check it.
+   --bg and --surface near white in light and near black in dark; the tests
+   check it.
 
    A share page loads this file when its link has a style (#323). */
 

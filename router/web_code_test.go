@@ -76,8 +76,8 @@ func TestWebCodeBrowser(t *testing.T) {
 	d.open(srv + notePath(alpha))
 	var color string
 	d.execInto(&color, `return getComputedStyle(document.querySelector(".note-body .chroma .kd")).color`)
-	if color != "rgb(207, 34, 46)" {
-		t.Errorf("light keyword colour = %s, want GitHub Light's", color)
+	if color != "rgb(194, 31, 43)" {
+		t.Errorf("light keyword colour = %s, want app.css's", color)
 	}
 	d.exec(`document.documentElement.dataset.theme = "dark"`)
 	d.execInto(&color, `return getComputedStyle(document.querySelector(".note-body .chroma .kd")).color`)

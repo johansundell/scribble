@@ -97,7 +97,7 @@ func TestWebHistory_Page(t *testing.T) {
 		`name="base_revision" value="4"`,
 		`data-confirm="Restore revision r3 of &#34;Beta&#34;?"`, ">Restore this version</button>",
 		// The version's text as Markdown, with [[links]] to notes.
-		`<article class="note-body">`, "second text with", `<a href="/title/Other">Other</a>`,
+		`<article class="note-body note-card">`, "second text with", `<a href="/title/Other">Other</a>`,
 		"/assets/js/note.js",
 	)
 	if strings.Index(body, "rev=4") > strings.Index(body, "rev=1") {

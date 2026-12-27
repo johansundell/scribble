@@ -12,8 +12,9 @@
 	--error: #b91c1c;
 	--alert-bg: #fef3c7;
 	--alert-text: #78350f;
-	/* Code highlighting (#160): GitHub Light, and GitHub Dark below. */
-	--code-keyword: #cf222e;
+	/* Code highlighting (#160): GitHub Light, and GitHub Dark below. The
+	   keyword red is a little darker, to be readable on every style's --bg. */
+	--code-keyword: #c21f2b;
 	--code-constant: #0550ae;
 	--code-function: #6639ba;
 	--code-string: #0a3069;
@@ -37,6 +38,9 @@
 	--font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 	--font: var(--font-system);
 	--radius: 8px;
+	/* The least height of a note's text, in the live editor and rendered;
+	   phones have their own below. */
+	--card-height: 50vh;
 }
 
 /* Dark follows the system unless light is pinned, or is pinned itself
@@ -643,13 +647,34 @@ body.web:has(.app-main) {
 	overflow-wrap: anywhere;
 }
 
-/* A rendered note. Wide parts scroll inside themselves, not the page. */
+/* A rendered note. Wide parts scroll inside themselves, not the page. It
+   looks like the live editor (#328): what the two share is in the .live-*
+   rules below. */
 .note-body {
 	max-width: 48rem;
+	line-height: 1.6;
 }
 
-.note-body h1 {
+/* The help page has no card, so its code stands out the other way round. */
+.help .note-body {
+	--code-bg: var(--surface);
+}
+
+.note-body :is(h1, h2, h3, h4, h5, h6, blockquote, pre) {
+	margin: 1rem 0;
+}
+
+/* The text starts and ends at the card's padding, and at a quote's bar. */
+.note-body > :first-child,
+.note-body > .code-block:first-child > pre,
+.note-body blockquote > :first-child {
 	margin-top: 0;
+}
+
+.note-card > :last-child,
+.note-card > .code-block:last-child > pre,
+.note-body blockquote > :last-child {
+	margin-bottom: 0;
 }
 
 .note-body a {
@@ -671,15 +696,11 @@ body.web:has(.app-main) {
 
 .note-body pre {
 	padding: 0.75rem;
-	border: 1px solid var(--border);
-	border-radius: var(--radius);
-	background: var(--surface);
 	overflow-wrap: normal;
 }
 
-.note-body code {
-	font-family: var(--font-mono);
-	font-size: 0.9em;
+.note-body pre code {
+	font: inherit;
 }
 
 /* Chroma's classes on highlighted code blocks (#160). The block keeps the
@@ -728,6 +749,11 @@ body.web:has(.app-main) {
 	cursor: pointer;
 }
 
+/* Not the code block's own background. */
+.note-body .code-copy {
+	background: var(--surface);
+}
+
 .code-copy:hover,
 .code-copy:focus-visible {
 	color: var(--text);
@@ -754,11 +780,27 @@ body.web:has(.app-main) {
 	cursor: zoom-in;
 }
 
-.note-body ul:has(> li > input[type="checkbox"]) {
-	padding-left: 0.5rem;
+/* List marks near the edge, as typed ones are. A task has its box in place
+   of the bullet; in a list with blank lines the box is in a paragraph. */
+.note-body ul {
+	padding-left: 2ch;
+	list-style-type: "• ";
 }
 
-.note-body li:has(> input[type="checkbox"]) {
+.note-body ol {
+	padding-left: 3ch;
+}
+
+.note-body ul:has(> li > input, > li > p > input) {
+	padding-left: 0;
+}
+
+.note-body li > ul:has(> li > input, > li > p > input),
+.note-body ul:has(> li > input, > li > p > input) > li:not(:has(> input, > p > input)) {
+	margin-left: 2ch;
+}
+
+.note-body ul > li:has(> input, > p > input) {
 	list-style: none;
 }
 
@@ -831,10 +873,22 @@ body.web:has(.app-main) {
 	pointer-events: none;
 }
 
-.live-editor.cm-editor {
+/* The card the text is on: the live editor's, Preview's and a rendered
+   note's (#328). */
+.live-editor.cm-editor,
+.note-card {
 	border: 1px solid var(--border);
 	border-radius: var(--radius);
 	background: var(--surface);
+}
+
+.note-card {
+	/* The editor's text is this tall inside its border. */
+	min-height: calc(var(--card-height) + 2px);
+	padding: 0.75rem;
+}
+
+.live-editor.cm-editor {
 	color: var(--text);
 	/* 16px or more, so phones don't zoom in on focus. */
 	font-size: 1rem;
@@ -855,7 +909,7 @@ body.web:has(.app-main) {
 }
 
 .live-editor.cm-editor .cm-content {
-	min-height: 50vh;
+	min-height: var(--card-height);
 	padding: 0.75rem;
 	caret-color: var(--text);
 }
@@ -872,21 +926,26 @@ body.web:has(.app-main) {
 	background: color-mix(in srgb, var(--accent) 30%, transparent) !important;
 }
 
-.live-heading {
+/* From here on, .note-body gives a rendered note the same look (#328). */
+.live-heading,
+.note-body :is(h1, h2, h3, h4, h5, h6) {
 	font-size: 1rem;
 	font-weight: 700;
 	line-height: 1.3;
 }
 
-.live-h1 {
+.live-h1,
+.note-body h1 {
 	font-size: 1.75rem;
 }
 
-.live-h2 {
+.live-h2,
+.note-body h2 {
 	font-size: 1.4rem;
 }
 
-.live-h3 {
+.live-h3,
+.note-body h3 {
 	font-size: 1.15rem;
 }
 
@@ -902,10 +961,11 @@ body.web:has(.app-main) {
 	text-decoration: line-through;
 }
 
-.live-code {
+.live-code,
+.note-body :not(pre) > code {
 	padding: 0.1em 0.25em;
 	border-radius: calc(var(--radius) / 2);
-	background: var(--bg);
+	background: var(--code-bg, var(--bg));
 	font-family: var(--font-mono);
 	font-size: 0.9em;
 }
@@ -925,35 +985,47 @@ body.web:has(.app-main) {
 	font-weight: 400;
 }
 
-.live-list-mark {
+.live-list-mark,
+.note-body li::marker {
 	color: var(--accent);
 	font-weight: 600;
 }
 
 .live-editor.cm-editor .live-code-block,
-.live-editor.cm-editor .live-table {
+.live-editor.cm-editor .live-table,
+.note-body pre {
 	font-family: var(--font-mono);
 	font-size: 0.9rem;
 }
 
 .live-editor.cm-editor .live-code-block {
 	padding: 0 0.75rem;
-	background: var(--bg);
 }
 
-.live-editor.cm-editor .live-quote {
+.live-editor.cm-editor .live-code-block,
+.note-body pre {
+	background: var(--code-bg, var(--bg));
+}
+
+.live-editor.cm-editor .live-quote,
+.note-body blockquote {
 	padding-left: 0.75rem;
 	border-left: 3px solid var(--border);
 	color: var(--muted);
 }
 
-.live-rule {
+.live-rule,
+.note-body hr {
 	height: 1.6em;
+	margin: 0;
+	border: 0;
 	background: linear-gradient(var(--border), var(--border)) center / 100% 2px no-repeat;
 }
 
-/* A task's box, drawn small in a larger area to click. */
-.live-task {
+/* A task's box, drawn small in a larger area to click. A rendered note's
+   can't be clicked. */
+.live-task,
+.note-body input[type="checkbox"] {
 	display: inline-flex;
 	align-items: center;
 	width: 1.75rem;
@@ -962,7 +1034,15 @@ body.web:has(.app-main) {
 	cursor: pointer;
 }
 
-.live-task::before {
+.note-body input[type="checkbox"] {
+	appearance: none;
+	margin: 0;
+	font-family: inherit;
+	cursor: default;
+}
+
+.live-task::before,
+.note-body input[type="checkbox"]::before {
 	content: "";
 	display: flex;
 	align-items: center;
@@ -977,7 +1057,8 @@ body.web:has(.app-main) {
 	line-height: 1;
 }
 
-.live-task[aria-checked="true"]::before {
+.live-task[aria-checked="true"]::before,
+.note-body input[type="checkbox"]:checked::before {
 	content: "✓" / "";
 	border-color: var(--accent);
 	background: var(--accent);
@@ -1051,15 +1132,6 @@ body.web:has(.app-main) {
 .md-button:focus-visible {
 	outline: 3px solid var(--accent);
 	outline-offset: 2px;
-}
-
-.editor-preview {
-	min-height: 50vh;
-	padding: 0.75rem;
-	border: 1px solid var(--border);
-	border-radius: var(--radius);
-	background: var(--surface);
-	max-width: none;
 }
 
 .editor-text.draft {
@@ -1326,7 +1398,7 @@ body.web:has(.app-main) {
 	max-width: 48rem;
 }
 
-.history h1 {
+.history > h1 {
 	margin: 0 0 0.5rem;
 	font-size: 1.5rem;
 }
@@ -1456,6 +1528,11 @@ body.web:has(.app-main) {
 		min-height: 44px;
 	}
 
+	/* A block of one line has room for it. */
+	.note-body .code-block pre {
+		min-height: calc(44px + 0.8rem);
+	}
+
 	.app-main {
 		grid-template-columns: minmax(0, 1fr);
 		grid-template-rows: none;
@@ -1574,18 +1651,18 @@ body.web:has(.app-main) {
 	   text (app.js does it where field-sizing is missing). 22rem is
 	   roughly the header, the top bar, the tabs, the toolbar and the
 	   action bar together. */
+	:root {
+		--card-height: max(10rem, calc(100dvh - 22rem));
+	}
+
 	.editor-text {
-		min-height: max(10rem, calc(100dvh - 22rem));
+		min-height: var(--card-height);
 		field-sizing: content;
 		resize: none;
 	}
 
-	.editor-preview,
-	.live-editor.cm-editor .cm-content {
-		min-height: max(10rem, calc(100dvh - 22rem));
-	}
-
-	.live-task {
+	.live-task,
+	.note-body input[type="checkbox"] {
 		width: 44px;
 		height: 44px;
 	}

@@ -59,7 +59,7 @@ the app doesn't count. */}}<!DOCTYPE html>
 					<a class="button" href="{{.Back}}">← Back to note</a>
 				</div>
 			</div>
-			<article class="note-body">{{.ShownHTML}}</article>
+			<article class="note-body note-card">{{.ShownHTML}}</article>
 			{{- else}}
 			<p class="muted">{{.Error}}</p>
 			<div class="editor-buttons">
@@ -75,7 +75,7 @@ the app doesn't count. */}}<!DOCTYPE html>
 			<a class="button" href="{{$.HistoryHref}}">History</a>
 		</div>
 		{{- end}}
-		<article class="note-body">{{.NoteHTML}}</article>
+		<article class="note-body note-card">{{.NoteHTML}}</article>
 		<p class="muted">Updated {{.Updated}}</p>
 		{{- with .Expires}}
 		<p class="muted">{{.}}</p>

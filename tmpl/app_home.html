@@ -255,7 +255,7 @@ a note, the list otherwise. */}}
 					{{- end}}
 				</form>
 			</div>
-			<article class="note-body">{{.ShownHTML}}</article>
+			<article class="note-body note-card">{{.ShownHTML}}</article>
 		</div>
 		{{- end}}
 		{{- else if .Note}}
@@ -269,7 +269,7 @@ a note, the list otherwise. */}}
 		{{- with .Meta}}
 		<p class="note-meta muted">Revision {{.Revision}} ({{.Edits}} edit{{if ne .Edits 1}}s{{end}}) · Updated {{timeTag .Updated}}</p>
 		{{- end}}
-		<article class="note-body">{{.NoteHTML}}</article>
+		<article class="note-body note-card">{{.NoteHTML}}</article>
 		{{- with .Backlinks}}
 		<aside class="backlinks" aria-labelledby="backlinks-heading">
 			<h2 id="backlinks-heading">Linked from</h2>
