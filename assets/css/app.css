@@ -38,8 +38,8 @@
 	--font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 	--font: var(--font-system);
 	--radius: 8px;
-	/* The least height of a note's text, in the live editor and rendered;
-	   phones have their own below. */
+	/* The least height of a note's text, in the editors and rendered; phones
+	   have their own below. */
 	--card-height: 50vh;
 }
 
@@ -749,9 +749,14 @@ body.web:has(.app-main) {
 	cursor: pointer;
 }
 
-/* Not the code block's own background. */
+/* Not the code block's own background, which is the other one on the help
+   page. */
 .note-body .code-copy {
 	background: var(--surface);
+}
+
+.help .note-body .code-copy {
+	background: var(--bg);
 }
 
 .code-copy:hover,
@@ -838,7 +843,7 @@ body.web:has(.app-main) {
 
 .editor-text {
 	width: 100%;
-	min-height: 50vh;
+	min-height: var(--card-height);
 	padding: 0.75rem;
 	border: 1px solid var(--border);
 	border-radius: var(--radius);
@@ -1647,16 +1652,16 @@ body.web:has(.app-main) {
 		padding-block: 0.8125rem;
 	}
 
-	/* The textarea fills the screen between the bars and grows with the
-	   text (app.js does it where field-sizing is missing). 22rem is
-	   roughly the header, the top bar, the tabs, the toolbar and the
-	   action bar together. */
+	/* The text fills the screen between the bars. 22rem is roughly the
+	   header, the top bar, the tabs, the toolbar and the action bar
+	   together. */
 	:root {
 		--card-height: max(10rem, calc(100dvh - 22rem));
 	}
 
+	/* The textarea grows with the text (app.js does it where field-sizing
+	   is missing). */
 	.editor-text {
-		min-height: var(--card-height);
 		field-sizing: content;
 		resize: none;
 	}

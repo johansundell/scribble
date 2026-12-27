@@ -73,7 +73,7 @@ func TestWebNoteLookBrowser(t *testing.T) {
 			d.selectText("end", 0)
 			d.waitFor(`return !!document.querySelector(".live-rule")`)
 			d.eachLook(dev.styles, func(look string) { looks[look] = d.look("live") })
-			cardOf := d.card(".live-editor")
+			noteCard := d.card(".live-editor")
 			d.open(short + "/edit")
 			d.waitEditor("live")
 			shortCard := d.card(".live-editor")
@@ -84,19 +84,19 @@ func TestWebNoteLookBrowser(t *testing.T) {
 			d.click("#tab-preview")
 			d.waitFor(`return !!document.querySelector("#note-preview h1")`)
 			d.wantLooks("Preview", dev.styles, looks)
-			d.wantCard("Preview", "#note-preview", cardOf)
+			d.wantCard("Preview", "#note-preview", noteCard)
 
 			d.open(note)
 			d.wantLooks("note", dev.styles, looks)
-			d.wantCard("note", ".note-body", cardOf)
+			d.wantCard("note", ".note-body", noteCard)
 			if phone {
 				d.wantScrollInside("note")
 			}
 			d.wantReadOnly()
 
 			var order bool
-			d.execInto(&order, `var top = function (s) { return document.querySelector(s).getBoundingClientRect(); };
-				return top(".note-meta").bottom <= top(".note-body").top && top(".backlinks").top >= top(".note-body").bottom`)
+			d.execInto(&order, `var box = function (s) { return document.querySelector(s).getBoundingClientRect(); };
+				return box(".note-meta").bottom <= box(".note-body").top && box(".backlinks").top >= box(".note-body").bottom`)
 			if !order {
 				t.Error("want the revision line above the card and the backlinks below it")
 			}
@@ -109,7 +109,7 @@ func TestWebNoteLookBrowser(t *testing.T) {
 
 			d.open(note + "/history")
 			d.wantLooks("History", dev.styles, looks)
-			d.wantCard("History", ".note-body", cardOf)
+			d.wantCard("History", ".note-body", noteCard)
 
 			// Both kinds of share page, in the default style, against the edit
 			// link's own editor.
