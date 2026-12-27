@@ -156,7 +156,7 @@ stderr as `sn: <message>`.
 | --- | --- |
 | `help`, `-h`, `--help` | print usage and the version |
 | `new <title> [text...]` | create a note |
-| `show <title> [-r <rev>]` | print a note's Markdown, or that of an old version |
+| `show <title> [-r <rev>]`, `cat <title> [-r <rev>]` | print a note's Markdown, or that of an old version |
 | `edit <title>` | edit a note in your editor |
 | `append <title> [text...]` | add text at the end of a note; creates it if missing |
 | `appendcode <title> [text...]` | the same as `append`, with the text in a code block |
@@ -216,9 +216,9 @@ date | sn new "Build $(git rev-parse --short HEAD)"
 If a note with that title already exists, the command fails with
 `a note titled "..." already exists`.
 
-### show
+### show, cat
 
-Prints the note's Markdown to stdout. With `-r <rev>`, prints the Markdown
+Prints the note's Markdown to stdout. `cat` is another name for `show`. With `-r <rev>`, prints the Markdown
 of that version of the note instead (see [history](#history)). A revision
 may be written `12` or `r12`, and `-r` may come before or after the title.
 
@@ -232,7 +232,7 @@ sn show -r r3 Ideas > ideas-r3.md
 If the note has no such revision, the error is
 `no revision r3 of "Ideas" (see: sn history Ideas)`.
 
-Because `show` and `restore` take flags, a title that starts with `-` goes
+Because `show`, `cat` and `restore` take flags, a title that starts with `-` goes
 after `--`: `sn show -- -todo`.
 
 ### edit
