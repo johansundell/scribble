@@ -60,13 +60,13 @@ a note, the list otherwise. */}}
 			<div class="note-actions">
 				<a class="button phone-only" href="/new{{.Filter}}" data-filtered="note-new">New</a>
 				<a class="button" href="{{editPath .Note.ID}}{{.Filter}}" data-filtered="edit" data-shortcut="edit">Edit</a>
-				<a class="button wide-only" href="{{historyPath .Note.ID}}{{.Filter}}" data-filtered="history">History (r{{.Note.Revision}})</a>
+				<a class="button wide-only" data-saved href="{{historyPath .Note.ID}}{{.Filter}}" data-filtered="history">History (r{{.Note.Revision}})</a>
 				<form method="post" action="{{pinPath .Note.ID}}{{.Filter}}" class="action-form wide-only" data-filtered="pin">
 					<input type="hidden" name="pinned" value="{{not .Note.Pinned}}" />
 					<button type="submit" class="button">{{if .Note.Pinned}}Unpin note{{else}}Pin note{{end}}</button>
 				</form>
 				<form method="post" action="{{autolinkPath .Note.ID}}{{.Filter}}" class="action-form wide-only" data-filtered="autolink">
-					<input type="hidden" name="base_revision" value="{{.Note.Revision}}" />
+					<input type="hidden" name="base_revision" value="{{.Note.Revision}}" data-saved />
 					<button type="submit" class="button">Auto-link</button>
 				</form>
 				<a class="button wide-only" href="{{sharePath .Note.ID}}{{.Filter}}" data-filtered="share">Share</a>
@@ -75,13 +75,13 @@ a note, the list otherwise. */}}
 				<details class="more-menu">
 					<summary class="button" aria-label="More actions">⋯</summary>
 					<div class="more-items">
-						<a class="button" href="{{historyPath .Note.ID}}{{.Filter}}" data-filtered="history-more">History (r{{.Note.Revision}})</a>
+						<a class="button" data-saved href="{{historyPath .Note.ID}}{{.Filter}}" data-filtered="history-more">History (r{{.Note.Revision}})</a>
 						<form method="post" action="{{pinPath .Note.ID}}{{.Filter}}" class="action-form" data-filtered="pin-more">
 							<input type="hidden" name="pinned" value="{{not .Note.Pinned}}" />
 							<button type="submit" class="button">{{if .Note.Pinned}}Unpin note{{else}}Pin note{{end}}</button>
 						</form>
 						<form method="post" action="{{autolinkPath .Note.ID}}{{.Filter}}" class="action-form" data-filtered="autolink-more">
-							<input type="hidden" name="base_revision" value="{{.Note.Revision}}" />
+							<input type="hidden" name="base_revision" value="{{.Note.Revision}}" data-saved />
 							<button type="submit" class="button">Auto-link</button>
 						</form>
 						<a class="button" href="{{sharePath .Note.ID}}{{.Filter}}" data-filtered="share-more">Share</a>
@@ -93,6 +93,9 @@ a note, the list otherwise. */}}
 			{{- end}}
 			{{- if or (and .Note (not .Message)) .History .SharedLinks}}
 			<script src="/assets/js/note.js" defer></script>
+			{{- end}}
+			{{- if and .Note (not .Message)}}
+			<script src="/assets/js/tasks.js" defer></script>
 			{{- end}}
 		</div>
 		{{- end}}
@@ -267,9 +270,12 @@ a note, the list otherwise. */}}
 		{{- end}}
 		{{- end}}
 		{{- with .Meta}}
-		<p class="note-meta muted">Revision {{.Revision}} ({{.Edits}} edit{{if ne .Edits 1}}s{{end}}) · Updated {{timeTag .Updated}}</p>
+		<p class="note-meta muted" data-saved>Revision {{.Revision}} ({{.Edits}} edit{{if ne .Edits 1}}s{{end}}) · Updated {{timeTag .Updated}}</p>
 		{{- end}}
-		<article class="note-body note-card">{{.NoteHTML}}</article>
+		{{/* tasks.js makes the tasks' boxes tickable (#329), posting them to
+		data-tasks. After a save it renews what is marked data-saved. */}}
+		<article class="note-body note-card" data-tasks="{{tickPath .Note.ID}}" data-revision="{{.Note.Revision}}" data-gone="This note was deleted elsewhere, so the task wasn't saved.">{{.NoteHTML}}</article>
+		<p class="editor-error task-error" role="alert"{{if not .TaskError}} hidden{{end}}>{{.TaskError}}</p>
 		{{- with .Backlinks}}
 		<aside class="backlinks" aria-labelledby="backlinks-heading">
 			<h2 id="backlinks-heading">Linked from</h2>

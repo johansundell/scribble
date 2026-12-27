@@ -51,7 +51,7 @@ func noteError(err error) error {
 		return httperror.ReturnWithHTTPStatus(err, http.StatusPreconditionFailed)
 	case errors.Is(err, store.ErrTitleTaken), errors.Is(err, store.ErrNoteDeleted):
 		return httperror.ReturnWithHTTPStatus(err, http.StatusConflict)
-	case errors.Is(err, store.ErrNoTitle):
+	case errors.Is(err, store.ErrNoTitle), errors.Is(err, store.ErrNoTask):
 		return httperror.ReturnWithHTTPStatus(err, http.StatusBadRequest)
 	}
 	return httperror.ReturnWithHTTPStatus(err, http.StatusInternalServerError)

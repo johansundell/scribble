@@ -478,9 +478,18 @@ limit stays. Never set it on a server with notes of your own.
   to note; #197),
   and see the versions made since the link was made. They can't
   change the title line (renaming would break `[[links]]` to the note),
-  restore, rename, delete, pin or share. Each save is its own version,
+  restore, rename, delete, pin or share. Each save is its own version
+  (ticks are merged),
   labelled "Edited via link" in the history. The two links are independent;
   deleting the note clears both. (#195, ADR 15)
+- **Ticking tasks:** click a task's box on the note page, or on an edit
+  link's page, to tick or untick it. It is saved at once, without a reload,
+  and only the `[ ]` in the Markdown changes. If the note was changed
+  elsewhere since the page was loaded, nothing is saved and the latest version
+  shows. Ticks within 5 minutes become one version in the history, also
+  through an edit link. A task on the title line can't be ticked, and boxes
+  are read-only on view links and in History, Preview and Help. It needs
+  JavaScript. (#329)
 - **Images:** see [Images](#images).
 - **Pinned notes:** **Pin note** on a note (under **⋯** on phones) keeps it
   at the top of the list, marked 📌; **Unpin note** lets it sort by date

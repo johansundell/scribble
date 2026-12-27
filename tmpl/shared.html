@@ -21,6 +21,9 @@ the app doesn't count. */}}<!DOCTYPE html>
 	<title>{{.Title}} – Scribble</title>
 	{{/* The code blocks' Copy buttons (#160). */}}
 	<script src="/assets/js/copy.js" defer></script>
+	{{- if .TickPath}}
+	<script src="/assets/js/tasks.js" defer></script>
+	{{- end}}
 	{{- if .Editor}}
 	{{/* The Markdown toolbar and Preview tab (#197). */}}
 	<script type="module" src="/assets/js/app.js"></script>
@@ -75,8 +78,14 @@ the app doesn't count. */}}<!DOCTYPE html>
 			<a class="button" href="{{$.HistoryHref}}">History</a>
 		</div>
 		{{- end}}
+		{{- if .TickPath}}
+		{{/* tasks.js makes the tasks' boxes tickable (#329). */}}
+		<article class="note-body note-card" data-tasks="{{.TickPath}}" data-revision="{{.Revision}}" data-gone="This link no longer works, so the task wasn't saved.">{{.NoteHTML}}</article>
+		<p class="editor-error task-error" role="alert"{{if not .TaskError}} hidden{{end}}>{{.TaskError}}</p>
+		{{- else}}
 		<article class="note-body note-card">{{.NoteHTML}}</article>
-		<p class="muted">Updated {{.Updated}}</p>
+		{{- end}}
+		<p class="muted" data-saved>Updated {{.Updated}}</p>
 		{{- with .Expires}}
 		<p class="muted">{{.}}</p>
 		{{- end}}

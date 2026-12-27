@@ -1028,7 +1028,7 @@ body.web:has(.app-main) {
 }
 
 /* A task's box, drawn small in a larger area to click. A rendered note's
-   can't be clicked. */
+   can be clicked only where tasks.js enables it (#329). */
 .live-task,
 .note-body input[type="checkbox"] {
 	display: inline-flex;
@@ -1044,6 +1044,10 @@ body.web:has(.app-main) {
 	margin: 0;
 	font-family: inherit;
 	cursor: default;
+}
+
+.note-body input[type="checkbox"]:enabled {
+	cursor: pointer;
 }
 
 .live-task::before,
@@ -1154,6 +1158,18 @@ body.web:has(.app-main) {
 	margin: 0;
 	color: var(--error);
 	font-weight: 600;
+}
+
+/* Why a tick wasn't saved (#329), in sight however long the note is. */
+.task-error {
+	position: sticky;
+	bottom: 1rem;
+	max-width: 48rem;
+	margin-top: 0.75rem;
+	padding: 0.75rem 1rem;
+	border: 1px solid var(--error);
+	border-radius: var(--radius);
+	background: var(--bg);
 }
 
 .session-ended {

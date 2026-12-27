@@ -85,6 +85,7 @@ func TestWebNoteLookBrowser(t *testing.T) {
 			d.waitFor(`return !!document.querySelector("#note-preview h1")`)
 			d.wantLooks("Preview", dev.styles, looks)
 			d.wantCard("Preview", "#note-preview", noteCard)
+			d.wantReadOnly("Preview")
 
 			d.open(note)
 			d.wantLooks("note", dev.styles, looks)
@@ -92,7 +93,6 @@ func TestWebNoteLookBrowser(t *testing.T) {
 			if phone {
 				d.wantScrollInside("note")
 			}
-			d.wantReadOnly()
 
 			var order bool
 			d.execInto(&order, `var box = function (s) { return document.querySelector(s).getBoundingClientRect(); };
@@ -110,6 +110,7 @@ func TestWebNoteLookBrowser(t *testing.T) {
 			d.open(note + "/history")
 			d.wantLooks("History", dev.styles, looks)
 			d.wantCard("History", ".note-body", noteCard)
+			d.wantReadOnly("History")
 
 			// Both kinds of share page, in the default style, against the edit
 			// link's own editor.
@@ -132,6 +133,9 @@ func TestWebNoteLookBrowser(t *testing.T) {
 			for kind, link := range links {
 				d.open(link)
 				d.wantCard(kind, ".note-body", sharedCard)
+				if kind == "share" {
+					d.wantReadOnly(kind)
+				}
 				if phone {
 					d.wantScrollInside(kind)
 				}
@@ -142,6 +146,7 @@ func TestWebNoteLookBrowser(t *testing.T) {
 
 			// Help has the text but no card.
 			d.open(srv + "/help")
+			d.wantReadOnly("Help")
 			var bare bool
 			d.execInto(&bare, `var s = getComputedStyle(document.querySelector(".note-body"));
 				return s.borderTopWidth === "0px" && s.paddingTop === "0px" && s.backgroundColor === "rgba(0, 0, 0, 0)"`)
@@ -272,14 +277,14 @@ func (d *webDriver) wantScrollInside(page string) {
 	}
 }
 
-// wantReadOnly checks that the note's boxes can't be ticked and don't look as
+// wantReadOnly checks that the boxes on page can't be ticked and don't look as
 // if they can.
-func (d *webDriver) wantReadOnly() {
+func (d *webDriver) wantReadOnly(page string) {
 	d.t.Helper()
 	var ok bool
 	d.execInto(&ok, `return Array.from(document.querySelectorAll(".note-body input")).every(function (b) {
 		return b.disabled && getComputedStyle(b).cursor === "default"; })`)
 	if !ok {
-		d.t.Error("the note's boxes look as if they can be ticked")
+		d.t.Errorf("%s: the boxes look as if they can be ticked", page)
 	}
 }

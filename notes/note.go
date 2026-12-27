@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 	"unicode"
@@ -461,7 +462,12 @@ func LinkifyForView(body string) string {
 		}
 		t := strings.TrimSpace(body[m[2]:m[3]])
 		b.WriteString(body[last:m[0]])
-		b.WriteString("[" + linkTextEscaper.Replace(t) + "](note:///" + url.PathEscape(t) + ")")
+		label := linkTextEscaper.Replace(t)
+		if strings.EqualFold(t, "x") {
+			// "- [x](…)" would be a ticked task.
+			label = "&#" + strconv.Itoa(int(t[0])) + ";"
+		}
+		b.WriteString("[" + label + "](note:///" + url.PathEscape(t) + ")")
 		last = m[1]
 	}
 	b.WriteString(body[last:])

@@ -95,6 +95,8 @@ type webPage struct {
 	// Notice is a line above the open note, such as what Auto-link did
 	// (#239), or above the shared links.
 	Notice *notice
+	// TaskError is why a tick on the open note wasn't saved (#329).
+	TaskError string
 	// Edit is the editor, Rename and Delete their forms and Share the
 	// share pane, shown in place of the note.
 	Edit   *noteEditor
@@ -381,6 +383,7 @@ var webFuncs = template.FuncMap{
 	"sharePath":         SharePath,
 	"pinPath":           PinPath,
 	"autolinkPath":      AutoLinkPath,
+	"tickPath":          TickPath,
 	"historyPath":       HistoryPath,
 	"deleteQuestion":    deleteQuestion,
 	"stopQuestion":      stopQuestion,

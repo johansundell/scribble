@@ -35,6 +35,12 @@ func EditSharedPreviewPath(token string) string {
 	return EditSharedPath(token) + "/preview"
 }
 
+// EditSharedTickPath is where the page behind edit link token posts a tick
+// (#329).
+func EditSharedTickPath(token string) string {
+	return EditSharedPath(token) + "/task"
+}
+
 // EditSharedHistoryPath is the history behind edit link token.
 func EditSharedHistoryPath(token string) string {
 	return EditSharedPath(token) + "/history"
@@ -66,6 +72,12 @@ func (h *Handler) EditShared(c *gin.Context) error {
 	if err != nil {
 		return h.renderShareGone(c, err)
 	}
+	return h.renderEditShared(c, http.StatusOK, n, sh, "")
+}
+
+// renderEditShared shows note n behind edit link sh. taskError is why a tick
+// wasn't saved, if one wasn't (#329).
+func (h *Handler) renderEditShared(c *gin.Context, status int, n *notes.Note, sh store.Share, taskError string) error {
 	out, err := renderSharedNote(n.Body)
 	if err != nil {
 		return httperror.ReturnWithHTTPStatus(err, http.StatusInternalServerError)
@@ -74,13 +86,16 @@ func (h *Handler) EditShared(c *gin.Context) error {
 	if expires == "" {
 		expires = "Never expires"
 	}
-	return h.renderShared(c, http.StatusOK, sharedPage{
+	return h.renderShared(c, status, sharedPage{
 		Title:       n.Title,
 		NoteHTML:    out,
 		Updated:     n.UpdatedAt.UTC().Format("2006-01-02 15:04 UTC"),
 		Expires:     expires,
 		EditHref:    EditSharedEditPath(sh.Token),
 		HistoryHref: EditSharedHistoryPath(sh.Token),
+		TickPath:    EditSharedTickPath(sh.Token),
+		Revision:    n.Revision,
+		TaskError:   taskError,
 		Style:       sh.Style,
 	})
 }
@@ -263,6 +278,11 @@ type sharedPage struct {
 	HistoryHref string
 	Editor      *noteEditor
 	History     *historyView
+	// TickPath is where a tick is posted, with Revision as its base, ""
+	// where tasks are read-only. TaskError is why one wasn't saved (#329).
+	TickPath  string
+	Revision  int64
+	TaskError string
 	// Style is the link's style (#323), "" for the default.
 	Style string
 }
