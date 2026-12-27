@@ -30,7 +30,7 @@ _sn() {
         cword=$COMP_CWORD
     fi
 
-    local commands="new show edit append appendcode ls search links backlinks projects pin unpin rename autolink export import rm history diff restore deleted undelete completion man version login logout help"
+    local commands="new show cat edit append appendcode ls search links backlinks projects pin unpin rename autolink export import rm history diff restore deleted undelete completion man version login logout help"
 
     if [[ $cword -eq 1 ]]; then
         COMPREPLY=( $(compgen -W "$commands" -- "$cur") )
@@ -39,7 +39,7 @@ _sn() {
 
     local cmd="${words[1]}"
     case "$cmd" in
-        show|restore)
+        show|cat|restore)
             if _sn_at_first_arg; then
                 _sn_complete_titles "$cur" "$(sn ls 2>/dev/null)"
             fi
@@ -80,7 +80,7 @@ _sn() {
 }
 
 # _sn_at_first_arg succeeds when the word being completed is the first
-# argument of show or restore, the commands that take flags. Flags before it
+# argument of show, cat or restore, the commands that take flags. Flags before it
 # are skipped, with the value of -r; after --, a word that starts with - is an
 # argument too.
 _sn_at_first_arg() {

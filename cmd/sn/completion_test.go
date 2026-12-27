@@ -223,7 +223,24 @@ if [[ "${COMPREPLY[*]}" != 'Work\ Notes' ]]; then
     exit 17
 fi
 
-# 16. appendcode completes as a command, and titles after it
+# 16. cat completes as a command, and titles after it as for show
+run_comp "sn" "ca"
+if [[ "${COMPREPLY[*]}" != 'cat' ]]; then
+    echo "cat completion failed: expected 'cat', got '${COMPREPLY[*]}'"
+    exit 20
+fi
+run_comp "sn" "cat" "-r" "3" "groc"
+if [[ "${COMPREPLY[*]}" != 'Groceries' ]]; then
+    echo "title after cat -r 3 failed: expected 'Groceries', got '${COMPREPLY[*]}'"
+    exit 21
+fi
+run_comp "sn" "cat" "--" "-t"
+if [[ "${COMPREPLY[*]}" != '-todo' ]]; then
+    echo "title after cat -- failed: expected '-todo', got '${COMPREPLY[*]}'"
+    exit 22
+fi
+
+# 17. appendcode completes as a command, and titles after it
 run_comp "sn" "appendc"
 if [[ "${COMPREPLY[*]}" != 'appendcode' ]]; then
     echo "appendcode completion failed: expected 'appendcode', got '${COMPREPLY[*]}'"

@@ -46,6 +46,7 @@ const usage = `sn - notes from the command line (version %s)
 Usage:
   sn new <title> [text...]     create a note (text may also be piped in)
   sn show <title> [-r <rev>]   print a note's Markdown, or that of an old version
+  sn cat <title> [-r <rev>]    the same as show
   sn edit <title>              edit in $EDITOR
   sn append <title> [text...]  add text at the end (creates the note if missing; pipe-friendly)
   sn appendcode <title> [text...]
@@ -199,7 +200,7 @@ func runWith(stdout io.Writer, args []string) error {
 
 	cmd, rest := args[0], args[1:]
 	switch cmd {
-	case "show", "restore", "import":
+	case "show", "cat", "restore", "import":
 		// These have flags, and parseFlags handles --.
 	default:
 		if len(rest) > 0 && rest[0] == "--" {
@@ -209,8 +210,8 @@ func runWith(stdout io.Writer, args []string) error {
 	switch cmd {
 	case "new":
 		return cmdNew(ctx, c, rest)
-	case "show":
-		return cmdShow(ctx, c, stdout, rest)
+	case "show", "cat":
+		return cmdShow(ctx, c, stdout, cmd, rest)
 	case "edit":
 		return cmdEdit(ctx, c, rest)
 	case "append", "appendcode":

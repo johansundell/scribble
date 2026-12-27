@@ -13,7 +13,7 @@ import (
 // commands are sn's commands, without help. The man page, the usage text,
 // the bash completion and the README must each name exactly these (#264).
 var commands = []string{
-	"new", "show", "edit", "append", "appendcode", "ls", "search", "links", "backlinks",
+	"new", "show", "cat", "edit", "append", "appendcode", "ls", "search", "links", "backlinks",
 	"projects", "pin", "unpin", "rename", "autolink", "export", "import",
 	"rm", "history", "diff", "restore", "deleted", "undelete",
 	"completion", "man", "version", "login", "logout",

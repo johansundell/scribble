@@ -73,7 +73,7 @@ func TestCmdShowRevision(t *testing.T) {
 	}
 	for name, tc := range cases {
 		var out bytes.Buffer
-		if err := cmdShow(ctx, c, &out, tc.args); err != nil {
+		if err := cmdShow(ctx, c, &out, "show", tc.args); err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}
 		if out.String() != tc.want {
@@ -81,14 +81,14 @@ func TestCmdShowRevision(t *testing.T) {
 		}
 	}
 
-	err := cmdShow(ctx, c, &bytes.Buffer{}, []string{"Plans", "-r", "12"})
+	err := cmdShow(ctx, c, &bytes.Buffer{}, "show", []string{"Plans", "-r", "12"})
 	if want := `no revision r12 of "Plans" (see: sn history Plans)`; err == nil || err.Error() != want {
 		t.Errorf("unknown revision err = %v, want %q", err, want)
 	}
-	if err := cmdShow(ctx, c, &bytes.Buffer{}, []string{"Plans", "-r", "x"}); err == nil {
+	if err := cmdShow(ctx, c, &bytes.Buffer{}, "show", []string{"Plans", "-r", "x"}); err == nil {
 		t.Error("a bad revision should be refused")
 	}
-	if err := cmdShow(ctx, c, &bytes.Buffer{}, []string{"Plans", "extra"}); err == nil {
+	if err := cmdShow(ctx, c, &bytes.Buffer{}, "show", []string{"Plans", "extra"}); err == nil {
 		t.Error("two titles should be refused")
 	}
 
@@ -96,8 +96,43 @@ func TestCmdShowRevision(t *testing.T) {
 		t.Fatal(err)
 	}
 	var out bytes.Buffer
-	if err := cmdShow(ctx, c, &out, []string{"-r", "1", "--", "-todo"}); err != nil || out.String() != "# -todo\nx\n" {
+	if err := cmdShow(ctx, c, &out, "show", []string{"-r", "1", "--", "-todo"}); err != nil || out.String() != "# -todo\nx\n" {
 		t.Errorf("show after -- printed %q, %v", out.String(), err)
+	}
+}
+
+// sn cat is sn show by another name (#321).
+func TestCatIsShow(t *testing.T) {
+	c := newClient(t)
+	historyNote(t, c)
+	if _, err := c.Create(context.Background(), "# -todo\nx"); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("SCRIBBLE_URL", c.BaseURL)
+	t.Setenv("SCRIBBLE_TOKEN", "tok")
+
+	for _, tc := range []struct {
+		args []string
+		want string
+	}{
+		{[]string{"Plans"}, "# Plans\none\n2\nthree\n"},
+		{[]string{"Plans", "-r", "2"}, "# Draft\none\n2\n"},
+		{[]string{"--", "-todo"}, "# -todo\nx\n"},
+	} {
+		for _, cmd := range []string{"show", "cat"} {
+			var out bytes.Buffer
+			if err := runWith(&out, append([]string{cmd}, tc.args...)); err != nil || out.String() != tc.want {
+				t.Errorf("sn %s %q printed %q, %v; want %q", cmd, tc.args, out.String(), err, tc.want)
+			}
+		}
+	}
+
+	// A usage error names the command that was typed.
+	for _, cmd := range []string{"show", "cat"} {
+		err := runWith(&bytes.Buffer{}, []string{cmd, "Plans", "--bad"})
+		if want := "(usage: sn " + cmd + " <title> [-r <rev>])"; err == nil || !strings.HasSuffix(err.Error(), want) {
+			t.Errorf("sn %s --bad: %v, want it to end with %q", cmd, err, want)
+		}
 	}
 }
 

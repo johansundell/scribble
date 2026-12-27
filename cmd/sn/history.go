@@ -51,12 +51,13 @@ func printBody(w io.Writer, body string) {
 }
 
 // cmdShow prints a note's Markdown, or with -r that of one of its versions.
-func cmdShow(ctx context.Context, c *client.Client, w io.Writer, args []string) error {
-	fs := flag.NewFlagSet("show", flag.ContinueOnError)
+// cmd is the name it was called by, show or cat.
+func cmdShow(ctx context.Context, c *client.Client, w io.Writer, cmd string, args []string) error {
+	fs := flag.NewFlagSet(cmd, flag.ContinueOnError)
 	r := fs.String("r", "", "revision to print")
 	args, err := parseFlags(fs, args)
 	if err != nil {
-		return fmt.Errorf("%v (usage: sn show <title> [-r <rev>])", err)
+		return fmt.Errorf("%v (usage: sn %s <title> [-r <rev>])", err, cmd)
 	}
 	return withNote(ctx, c, args, 1, func(n *notes.Note, _ []string) error {
 		if *r == "" {
