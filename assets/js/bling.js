@@ -27,10 +27,12 @@
 	// pane would clip it.
 	function burst(box) {
 		var at = box.getBoundingClientRect();
+		// The box is drawn at the left of a larger area to click.
+		var drawn = parseFloat(getComputedStyle(box, "::before").width);
 		var el = document.createElement("div");
 		el.className = "bling";
 		el.setAttribute("aria-hidden", "true");
-		el.style.left = at.left + at.width / 2 + "px";
+		el.style.left = at.left + drawn / 2 + "px";
 		el.style.top = at.top + at.height / 2 + "px";
 		for (var i = 0; i < PARTICLES; i++) {
 			var angle = ((i + Math.random()) / PARTICLES) * 2 * Math.PI;

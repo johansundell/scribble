@@ -86,11 +86,16 @@
 		applyEditor();
 	}
 
+	// mark shows which of a row's buttons is picked. key is its data attribute.
+	function mark(buttons, key, picked) {
+		buttons.forEach(function (b) {
+			b.setAttribute("aria-pressed", b.dataset[key] === picked);
+		});
+	}
+
 	// applyEditor marks the editor in the dialog and tells app.js.
 	function applyEditor() {
-		editorButtons.forEach(function (b) {
-			b.setAttribute("aria-pressed", b.dataset.editorChoice === editor);
-		});
+		mark(editorButtons, "editorChoice", editor);
 		document.dispatchEvent(new CustomEvent("scribble:editor", { detail: editor }));
 	}
 
@@ -106,9 +111,7 @@
 
 	// applyBling marks the choice in the dialog and sets it on <html>.
 	function applyBling() {
-		blingButtons.forEach(function (b) {
-			b.setAttribute("aria-pressed", b.dataset.blingChoice === bling);
-		});
+		mark(blingButtons, "blingChoice", bling);
 		document.documentElement.dataset.bling = bling;
 	}
 
@@ -128,12 +131,8 @@
 	// browser's bars the header's colour.
 	function apply() {
 		scribbleLook.show({ theme: theme, style: style });
-		themeButtons.forEach(function (b) {
-			b.setAttribute("aria-pressed", b.dataset.themeChoice === theme);
-		});
-		styleButtons.forEach(function (b) {
-			b.setAttribute("aria-pressed", b.dataset.styleChoice === style);
-		});
+		mark(themeButtons, "themeChoice", theme);
+		mark(styleButtons, "styleChoice", style);
 		var header = getComputedStyle(document.querySelector(".app-header")).backgroundColor;
 		document.querySelectorAll('meta[name="theme-color"]').forEach(function (m) {
 			m.content = header;

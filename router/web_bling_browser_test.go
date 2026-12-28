@@ -19,7 +19,7 @@ func TestWebBlingBrowser(t *testing.T) {
 
 	// watch counts the bursts and pops the page shows from now on.
 	watch := func(d *webDriver) {
-		t.Helper()
+		d.t.Helper()
 		d.exec(`window.bursts = window.pops = 0;
 			document.addEventListener("animationstart", function (e) { if (e.animationName === "bling-pop") pops++; });
 			new MutationObserver(function (ms) {
@@ -28,7 +28,7 @@ func TestWebBlingBrowser(t *testing.T) {
 	}
 	// want waits until the last burst is over, then checks how many there were.
 	want := func(d *webDriver, step string, bursts int) {
-		t.Helper()
+		d.t.Helper()
 		if bursts > 0 {
 			d.waitFor(`return pops > 0`)
 		}
@@ -38,18 +38,34 @@ func TestWebBlingBrowser(t *testing.T) {
 		var got struct{ Bursts, Pops int }
 		d.execInto(&got, `var g = {bursts: bursts, pops: pops}; bursts = pops = 0; return g`)
 		if got.Bursts != bursts || got.Pops != bursts {
-			t.Errorf("%s: %d bursts and %d pops, want %d of each", step, got.Bursts, got.Pops, bursts)
+			d.t.Errorf("%s: %d bursts and %d pops, want %d of each", step, got.Bursts, got.Pops, bursts)
 		}
 	}
 	atRevision := func(d *webDriver, rev string) {
-		t.Helper()
+		d.t.Helper()
 		d.waitFor(`return document.querySelector("[data-tasks]").dataset.revision === "` + rev + `"`)
 	}
 	box := func(task string) string { return `.note-body [data-task="` + task + `"]` }
 	wantPressed := func(d *webDriver, choice string) {
-		t.Helper()
+		d.t.Helper()
 		d.waitFor(`return Array.from(document.querySelectorAll("[data-bling-choice][aria-pressed=true]"))
 			.map(function (b) { return b.dataset.blingChoice; }).join() === "` + choice + `"`)
+	}
+
+	// wantCentred ticks the first box that matches sel and checks that the
+	// burst starts in the middle of the box as it is drawn, which is smaller
+	// than the area to click.
+	wantCentred := func(d *webDriver, sel string) {
+		d.t.Helper()
+		var off struct{ X, Y float64 }
+		d.execInto(&off, `var box = document.querySelector(`+jsString(sel)+`), r = box.getBoundingClientRect();
+			var drawn = parseFloat(getComputedStyle(box, "::before").width);
+			box.click();
+			var at = document.querySelector(".bling").getBoundingClientRect();
+			return {x: at.left - r.left - drawn / 2, y: at.top - r.top - r.height / 2}`)
+		if max(off.X, -off.X, off.Y, -off.Y) > 1 {
+			d.t.Errorf("%s: the burst starts %+v px from the middle of the box", sel, off)
+		}
 	}
 
 	var link string
@@ -86,27 +102,25 @@ func TestWebBlingBrowser(t *testing.T) {
 		wantPressed(d, "on")
 		d.window(first)
 
-		// Kept on a reload. The burst starts at the box, before the save is
-		// answered, and nothing in it can be clicked or read out.
+		// Kept on a reload. The burst starts before the save is answered, and
+		// nothing in it can be clicked or read out.
 		d.open(page)
 		wantPressed(d, "on")
 		watch(d)
 		var burst struct {
 			Revision, Hidden, Pointer string
-			Near                      bool
 			Particles                 int
 		}
 		d.execInto(&burst, `var box = document.querySelector('[data-task="0"]');
 			box.click();
-			var b = document.querySelector(".bling"), at = b.getBoundingClientRect(), r = box.getBoundingClientRect();
+			var b = document.querySelector(".bling");
 			return {
 				revision: document.querySelector("[data-tasks]").dataset.revision,
 				hidden: b.getAttribute("aria-hidden"),
 				pointer: getComputedStyle(b).pointerEvents,
-				near: at.left >= r.left && at.left <= r.right && at.top >= r.top && at.top <= r.bottom,
 				particles: b.children.length,
 			}`)
-		if burst.Revision != "3" || burst.Hidden != "true" || burst.Pointer != "none" || !burst.Near || burst.Particles == 0 {
+		if burst.Revision != "3" || burst.Hidden != "true" || burst.Pointer != "none" || burst.Particles == 0 {
 			t.Errorf("burst %+v", burst)
 		}
 		atRevision(d, "4")
@@ -122,7 +136,8 @@ func TestWebBlingBrowser(t *testing.T) {
 		want(d, "the space bar", 1)
 
 		// Two in a row: a burst each, and both are saved.
-		d.exec(`["1", "2"].forEach(function (i) { document.querySelector('[data-task="' + i + '"]').click(); })`)
+		wantCentred(d, box("1"))
+		d.exec(`document.querySelector('[data-task="2"]').click()`)
 		atRevision(d, "8")
 		want(d, "two in a row", 2)
 
@@ -145,14 +160,14 @@ func TestWebBlingBrowser(t *testing.T) {
 		t.Fatal("no edit link")
 	}
 
-	t.Run("live editor", func(t *testing.T) {
-		d := newDriver(t, wd, 1024, 768, 1, false)
+	t.Run("live editor on a phone", func(t *testing.T) {
+		d := newDriver(t, wd, 375, 667, 2, false)
 		d.login(srv)
 		d.exec(`localStorage.setItem("bling", "on")`)
 		d.open(page + "/edit")
 		d.waitEditor("live")
 		watch(d)
-		d.click(".live-task")
+		wantCentred(d, ".live-task")
 		d.wantValue("# List\n- [x] one\n- [x] two\n- [x] three")
 		want(d, "a click", 1)
 		d.click(".live-task")

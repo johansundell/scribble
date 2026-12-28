@@ -404,6 +404,8 @@ p.choice-note {
 	margin: 0.5rem 0 0;
 }
 
+/* Inside the text that describes the choice, so screen readers get it only
+   when it shows. */
 @media not (prefers-reduced-motion: reduce) {
 	.bling-note {
 		display: none;
