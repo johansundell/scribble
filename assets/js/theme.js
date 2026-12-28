@@ -6,7 +6,8 @@
 // JavaScript the page is in the default style and follows the system.
 //
 // The dialog also picks the note editor (#301), live or plain, kept the same
-// way. app.js shows it.
+// way. app.js shows it. And it turns Bling (#334) on or off, which bling.js
+// reads from data-bling on <html>.
 (function () {
 	"use strict";
 	var THEMES = scribbleLook.themes;
@@ -15,7 +16,9 @@
 	var themeButtons = document.querySelectorAll("[data-theme-choice]");
 	var styleButtons = document.querySelectorAll("[data-style-choice]");
 	var editorButtons = document.querySelectorAll("[data-editor-choice]");
+	var blingButtons = document.querySelectorAll("[data-bling-choice]");
 	var editor = "live";
+	var bling = "off";
 	var theme = THEMES[0];
 	var style = scribbleLook.styles[0];
 
@@ -24,7 +27,7 @@
 	matchMedia("(prefers-color-scheme: dark)").addEventListener("change", apply);
 	// Another tab changed the look (key is null when it cleared everything).
 	window.addEventListener("storage", function (e) {
-		if (e.key === null || e.key === "theme" || e.key === "style" || e.key === "editor") load();
+		if (e.key === null || e.key === "theme" || e.key === "style" || e.key === "editor" || e.key === "bling") load();
 	});
 	// A page that comes back with the Back button missed those events.
 	window.addEventListener("pageshow", function (e) {
@@ -53,6 +56,8 @@
 			if (button) pick(button.dataset.themeChoice || theme, button.dataset.styleChoice || style);
 			var editorButton = e.target.closest("[data-editor-choice]");
 			if (editorButton) pickEditor(editorButton.dataset.editorChoice);
+			var blingButton = e.target.closest("[data-bling-choice]");
+			if (blingButton) pickBling(blingButton.dataset.blingChoice);
 		});
 	}
 
@@ -64,9 +69,11 @@
 			theme = look.theme;
 			style = look.style;
 			editor = localStorage.getItem("editor") === "plain" ? "plain" : "live";
+			bling = localStorage.getItem("bling") === "on" ? "on" : "off";
 		} catch (e) {}
 		apply();
 		applyEditor();
+		applyBling();
 	}
 
 	function pickEditor(newEditor) {
@@ -85,6 +92,24 @@
 			b.setAttribute("aria-pressed", b.dataset.editorChoice === editor);
 		});
 		document.dispatchEvent(new CustomEvent("scribble:editor", { detail: editor }));
+	}
+
+	function pickBling(newBling) {
+		bling = newBling;
+		try {
+			localStorage.setItem("bling", bling);
+		} catch (e) {
+			// As in pick.
+		}
+		applyBling();
+	}
+
+	// applyBling marks the choice in the dialog and sets it on <html>.
+	function applyBling() {
+		blingButtons.forEach(function (b) {
+			b.setAttribute("aria-pressed", b.dataset.blingChoice === bling);
+		});
+		document.documentElement.dataset.bling = bling;
 	}
 
 	function pick(newTheme, newStyle) {

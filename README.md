@@ -490,6 +490,10 @@ limit stays. Never set it on a server with notes of your own.
   through an edit link. A task on the title line can't be ticked, and boxes
   are read-only on view links and in History, Preview and Help. It needs
   JavaScript. (#329)
+- **Bling:** turn it on under 🎨, and a small burst comes out of a task's box
+  when you tick it, on the note page and in the live editor. It is off by
+  default, saved in the browser, and never shown on an edit link's pages or
+  when the system asks for reduced motion. (#334)
 - **Images:** see [Images](#images).
 - **Pinned notes:** **Pin note** on a note (under **⋯** on phones) keeps it
   at the top of the list, marked 📌; **Unpin note** lets it sort by date
