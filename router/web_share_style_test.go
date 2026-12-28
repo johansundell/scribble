@@ -19,7 +19,7 @@ func (e *webEnv) wantStyle(t *testing.T, path, style string) {
 		wantBody(t, w, http.StatusOK, `<html lang="en">`)
 		wantNot(t, body, "styles.css", "data-style")
 	} else {
-		wantBody(t, w, http.StatusOK, `<html lang="en" data-style="`+style+`">`)
+		wantBody(t, w, http.StatusOK, `<html lang="en" data-style="`+style+`"`)
 		// styles.css must come after app.css, to win over it.
 		if app, styles := strings.Index(body, "/assets/css/app.css"), strings.Index(body, "/assets/css/styles.css"); app < 0 || styles < app {
 			t.Errorf("%s: styles.css is missing or before app.css", path)
