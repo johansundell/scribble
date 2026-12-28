@@ -22,6 +22,7 @@
 	<title>{{.Title}} – Scribble</title>
 	{{- if .LoggedIn}}
 	<script src="/assets/js/copy.js" defer></script>
+	<script src="/assets/js/bling.js" defer></script>
 	<script type="module" src="/assets/js/app.js"></script>
 	<script type="module" src="/assets/js/shortcuts.js"></script>
 	{{- end}}
@@ -78,6 +79,14 @@
 				<button type="button" class="choice" data-editor-choice="live" aria-pressed="false"><span class="choice-name">Gen Z</span> <span class="choice-note">Formatted as you type</span></button>
 				<button type="button" class="choice" data-editor-choice="plain" aria-pressed="false"><span class="choice-name">OG</span> <span class="choice-note">Markdown as text</span></button>
 			</div>
+			{{/* Bling (#334). app.css shows the note when the system asks for
+			reduced motion. */}}
+			<h3 id="bling-choice-heading">Bling</h3>
+			<div class="bling-choices" role="group" aria-labelledby="bling-choice-heading" aria-describedby="bling-about">
+				<button type="button" class="choice" data-bling-choice="off" aria-pressed="false">Off</button>
+				<button type="button" class="choice" data-bling-choice="on" aria-pressed="false">On</button>
+			</div>
+			<p id="bling-about" class="choice-note">A small burst when you tick a task. <span class="bling-note">Your system asks for reduced motion, so there is no burst even when this is on.</span></p>
 			{{- end}}
 			<form method="dialog">
 				<button type="submit" class="button">Close</button>

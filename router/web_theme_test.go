@@ -47,6 +47,22 @@ func TestWebTheme_EditorChoice(t *testing.T) {
 	wantNot(t, e.do(get("/login")).Body.String(), "data-editor-choice")
 }
 
+// The dialog also has Bling (#334), once logged in. An edit link's page never
+// gets its script, so ticking there has no burst.
+func TestWebTheme_Bling(t *testing.T) {
+	e := newWebEnv(t)
+	n := e.note(t, "# List\n- [ ] a")
+	const script = "/assets/js/bling.js"
+	wantBody(t, e.do(get(notePath(n), e.login(t))), http.StatusOK, script, `data-bling-choice="off"`, `data-bling-choice="on"`, "reduced motion")
+	wantBody(t, e.do(get(script)), http.StatusOK)
+	link := "/e/" + e.shareEdit(t, n)
+	for _, p := range []string{"/login", link, link + "/edit"} {
+		w := e.do(get(p))
+		wantBody(t, w, http.StatusOK)
+		wantNot(t, w.Body.String(), "bling")
+	}
+}
+
 // live.js imports the CodeMirror file that is there. Browsers keep it, and it
 // comes with its licence.
 func TestWebLiveEditor_CodeMirror(t *testing.T) {

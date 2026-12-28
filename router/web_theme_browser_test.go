@@ -170,7 +170,7 @@ func (d *webDriver) wantPicked(theme, style string) {
 	}
 	d.execInto(&got, `return {
 		theme: document.documentElement.dataset.theme || "system",
-		marked: Array.from(document.querySelectorAll("#appearance .choice[aria-pressed=true]:not([data-editor-choice])"))
+		marked: Array.from(document.querySelectorAll("#appearance :is([data-theme-choice], [data-style-choice])[aria-pressed=true]"))
 			.map(function (b) { return b.dataset.themeChoice || b.dataset.styleChoice; }),
 	}`)
 	if got.Theme != theme || !slices.Equal(got.Marked, []string{theme, style}) {

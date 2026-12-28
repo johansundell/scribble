@@ -60,8 +60,14 @@ class Checkbox extends WidgetType {
 			e.preventDefault();
 		});
 		box.addEventListener("click", function () {
-			var at = view.posAtDOM(box) + 1;
-			view.dispatch({ changes: { from: at, to: at + 1, insert: checked ? " " : "x" }, userEvent: "input" });
+			var start = view.posAtDOM(box);
+			view.dispatch({ changes: { from: start + 1, to: start + 2, insert: checked ? " " : "x" }, userEvent: "input" });
+			if (checked) return;
+			// For bling.js, on the box that took this one's place.
+			var ticked = Array.from(view.contentDOM.querySelectorAll(".live-task")).find(function (b) {
+				return view.posAtDOM(b) === start;
+			});
+			if (ticked) ticked.dispatchEvent(new Event("scribble:tick", { bubbles: true }));
 		});
 		return box;
 	}

@@ -100,6 +100,8 @@
 		if (!note || !e.target.dataset.task) return;
 		var box = e.target;
 		var done = box.checked;
+		// For bling.js.
+		if (done) box.dispatchEvent(new Event("scribble:tick", { bubbles: true }));
 		say(note, "");
 		waiting++;
 		box.unsaved++;
