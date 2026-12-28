@@ -1,6 +1,7 @@
 package router_test
 
 import (
+	"context"
 	"fmt"
 	"maps"
 	"math"
@@ -47,8 +48,9 @@ func TestWebTheme_EditorChoice(t *testing.T) {
 	wantNot(t, e.do(get("/login")).Body.String(), "data-editor-choice")
 }
 
-// The dialog also has Bling (#334), once logged in. An edit link's page never
-// gets its script, so ticking there has no burst.
+// The dialog also has Bling (#334), once logged in. An edit link's pages have
+// it on where a task can be ticked (#336), and no page without tasks to tick
+// loads it.
 func TestWebTheme_Bling(t *testing.T) {
 	e := newWebEnv(t)
 	n := e.note(t, "# List\n- [ ] a")
@@ -56,7 +58,13 @@ func TestWebTheme_Bling(t *testing.T) {
 	wantBody(t, e.do(get(notePath(n), e.login(t))), http.StatusOK, script, `data-bling-choice="off"`, `data-bling-choice="on"`, "reduced motion")
 	wantBody(t, e.do(get(script)), http.StatusOK)
 	link := "/e/" + e.shareEdit(t, n)
-	for _, p := range []string{"/login", link, link + "/edit"} {
+	for _, p := range []string{link, link + "/edit"} {
+		wantBody(t, e.do(get(p)), http.StatusOK, script, `data-bling="on"`)
+	}
+	if _, err := e.store.ShareNote(context.Background(), n.ID, nil, ""); err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range []string{"/login", "/s/" + e.shareToken(t, n), link + "/history"} {
 		w := e.do(get(p))
 		wantBody(t, w, http.StatusOK)
 		wantNot(t, w.Body.String(), "bling")

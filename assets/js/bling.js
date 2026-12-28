@@ -1,7 +1,7 @@
 // Bling (#334): a small burst of particles from a task's box when it is
 // ticked. tasks.js and live.js tell of a tick with scribble:tick on the box;
-// theme.js sets data-bling on <html> when Bling is on. Only app.html loads
-// this, so an edit link's page has no burst. app.css has the animation.
+// theme.js sets data-bling on <html> when Bling is on. On an edit link's pages
+// it is always on, set by shared.html (#336). app.css has the animation.
 (function () {
 	"use strict";
 	var PARTICLES = 14;

@@ -4,8 +4,11 @@ login screen. Behind an edit link
 (#195) it also has Edit and History, and shows the note's editor or its
 history in place of the note. It is in the style of whoever made the link
 (#323), light or dark as the visitor's system is; what the visitor picked in
-the app doesn't count. */}}<!DOCTYPE html>
-<html lang="en"{{with .Style}} data-style="{{.}}"{{end}}>
+the app doesn't count. Nor does it for Bling, which is always on where a task
+can be ticked (#336). */}}
+{{- $bling := or .TickPath .Editor -}}
+<!DOCTYPE html>
+<html lang="en"{{with .Style}} data-style="{{.}}"{{end}}{{if $bling}} data-bling="on"{{end}}>
 
 <head>
 	<meta charset="UTF-8" />
@@ -21,6 +24,9 @@ the app doesn't count. */}}<!DOCTYPE html>
 	<title>{{.Title}} – Scribble</title>
 	{{/* The code blocks' Copy buttons (#160). */}}
 	<script src="/assets/js/copy.js" defer></script>
+	{{- if $bling}}
+	<script src="/assets/js/bling.js" defer></script>
+	{{- end}}
 	{{- if .TickPath}}
 	<script src="/assets/js/tasks.js" defer></script>
 	{{- end}}

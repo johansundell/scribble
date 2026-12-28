@@ -211,27 +211,38 @@ func TestWebBlingBrowser(t *testing.T) {
 		if !d.visible(".bling-note") {
 			t.Error("the dialog doesn't say why there is no burst")
 		}
-	})
 
-	t.Run("edit link", func(t *testing.T) {
-		d := newDriver(t, wd, 375, 667, 2, true)
-		d.login(srv)
-		d.exec(`localStorage.setItem("bling", "on")`)
+		// An edit link's page, off and on again.
 		d.open(link)
 		watch(d)
-		// Off and on again.
 		d.click(box("0"))
 		atRevision(d, "13")
 		d.click(box("0"))
 		atRevision(d, "14")
-		want(d, "the note", 0)
+		want(d, "reduced motion on an edit link", 0)
+	})
+
+	// Always on there (#336), whatever the browser has saved for the app.
+	t.Run("edit link", func(t *testing.T) {
+		d := newDriver(t, wd, 375, 667, 2, true)
+		d.login(srv)
+		d.exec(`localStorage.setItem("bling", "off")`)
+		d.open(link)
+		watch(d)
+		d.click(box("0"))
+		atRevision(d, "15")
+		want(d, "an untick of the note", 0)
+		d.click(box("0"))
+		atRevision(d, "16")
+		want(d, "a tick of the note", 1)
 
 		d.open(link + "/edit")
 		d.waitEditor("live")
 		watch(d)
 		d.click(".live-task")
+		want(d, "an untick in the editor", 0)
 		d.click(".live-task")
 		d.wantValue("# List\n- [x] one\n- [x] two\n- [x] three")
-		want(d, "the editor", 0)
+		want(d, "a tick in the editor", 1)
 	})
 }
