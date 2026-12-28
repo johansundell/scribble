@@ -75,11 +75,11 @@ func TestWebBlingBrowser(t *testing.T) {
 		d.open(page)
 		watch(d)
 
-		// Off until it is picked.
-		wantPressed(d, "off")
+		// On until it is turned off.
+		wantPressed(d, "on")
 		d.click(box("0"))
 		atRevision(d, "2")
-		want(d, "not picked", 0)
+		want(d, "nothing picked", 1)
 		d.click(box("0"))
 		atRevision(d, "3")
 
@@ -92,21 +92,32 @@ func TestWebBlingBrowser(t *testing.T) {
 		d.open(srv + "/")
 		d.window(first)
 		d.click("[data-appearance-open]")
-		d.click("[data-bling-choice=on]")
-		wantPressed(d, "on")
+		d.click("[data-bling-choice=off]")
+		wantPressed(d, "off")
 		if d.visible(".bling-note") {
 			t.Error("the dialog speaks of reduced motion, which is not on")
 		}
 		d.click("#appearance form button")
 		d.window(other.Handle)
-		wantPressed(d, "on")
+		wantPressed(d, "off")
 		d.window(first)
 
-		// Kept on a reload. The burst starts before the save is answered, and
-		// nothing in it can be clicked or read out.
+		// Kept on a reload.
 		d.open(page)
-		wantPressed(d, "on")
+		wantPressed(d, "off")
 		watch(d)
+		d.click(box("0"))
+		atRevision(d, "4")
+		want(d, "turned off", 0)
+		d.click(box("0"))
+		atRevision(d, "5")
+
+		// On again. The burst starts before the save is answered, and nothing
+		// in it can be clicked or read out.
+		d.click("[data-appearance-open]")
+		d.click("[data-bling-choice=on]")
+		wantPressed(d, "on")
+		d.click("#appearance form button")
 		var burst struct {
 			Revision, Hidden, Pointer string
 			Particles                 int
@@ -120,30 +131,30 @@ func TestWebBlingBrowser(t *testing.T) {
 				pointer: getComputedStyle(b).pointerEvents,
 				particles: b.children.length,
 			}`)
-		if burst.Revision != "3" || burst.Hidden != "true" || burst.Pointer != "none" || burst.Particles == 0 {
+		if burst.Revision != "5" || burst.Hidden != "true" || burst.Pointer != "none" || burst.Particles == 0 {
 			t.Errorf("burst %+v", burst)
 		}
-		atRevision(d, "4")
+		atRevision(d, "6")
 		want(d, "a tick", 1)
 		d.click(box("0"))
-		atRevision(d, "5")
+		atRevision(d, "7")
 		want(d, "an untick", 0)
 
 		// The space bar.
 		d.exec(`document.querySelector('[data-task="0"]').focus()`)
 		d.keys(" ")
-		atRevision(d, "6")
+		atRevision(d, "8")
 		want(d, "the space bar", 1)
 
 		// Two in a row: a burst each, and both are saved.
 		wantCentred(d, box("1"))
 		d.exec(`document.querySelector('[data-task="2"]').click()`)
-		atRevision(d, "8")
+		atRevision(d, "10")
 		want(d, "two in a row", 2)
 
 		// A failed save still changes the box back and says why.
 		d.click(box("0"))
-		atRevision(d, "9")
+		atRevision(d, "11")
 		d.exec(`window.fetch = function () { return Promise.reject(new TypeError("offline")); }`)
 		d.click(box("0"))
 		d.wantText(".task-error", "can't be reached")
@@ -193,7 +204,7 @@ func TestWebBlingBrowser(t *testing.T) {
 		d.open(page)
 		watch(d)
 		d.click(box("0"))
-		atRevision(d, "10")
+		atRevision(d, "12")
 		want(d, "reduced motion", 0)
 		d.click("[data-appearance-open]")
 		wantPressed(d, "on")
@@ -210,9 +221,9 @@ func TestWebBlingBrowser(t *testing.T) {
 		watch(d)
 		// Off and on again.
 		d.click(box("0"))
-		atRevision(d, "11")
+		atRevision(d, "13")
 		d.click(box("0"))
-		atRevision(d, "12")
+		atRevision(d, "14")
 		want(d, "the note", 0)
 
 		d.open(link + "/edit")

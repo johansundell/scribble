@@ -18,7 +18,7 @@
 	var editorButtons = document.querySelectorAll("[data-editor-choice]");
 	var blingButtons = document.querySelectorAll("[data-bling-choice]");
 	var editor = "live";
-	var bling = "off";
+	var bling = "on";
 	var theme = THEMES[0];
 	var style = scribbleLook.styles[0];
 
@@ -69,7 +69,7 @@
 			theme = look.theme;
 			style = look.style;
 			editor = localStorage.getItem("editor") === "plain" ? "plain" : "live";
-			bling = localStorage.getItem("bling") === "on" ? "on" : "off";
+			bling = localStorage.getItem("bling") === "off" ? "off" : "on";
 		} catch (e) {}
 		apply();
 		applyEditor();
