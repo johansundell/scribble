@@ -111,6 +111,14 @@ document.addEventListener("click", function (e) {
 	if (e.target === overlay() || e.target === imp || e.target.id === "note-link-dialog") e.target.close();
 });
 
+// Buttons that ask first: Log out on every page (#340), a history version's
+// Restore (#110) and Stop sharing on the Shared links page (#324). Without
+// JavaScript they post straight away.
+document.addEventListener("submit", function (e) {
+	var b = e.submitter;
+	if (b && b.dataset.confirm && !confirm(b.dataset.confirm)) e.preventDefault();
+});
+
 function setup() {
 	if (MAC) {
 		document.querySelectorAll("#shortcuts kbd[data-mod]").forEach(function (k) {

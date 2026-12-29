@@ -36,8 +36,9 @@
 			only the icon (app.css). */}}
 			<button type="button" class="button" data-settings-open aria-label="Settings" title="Settings" hidden>⚙️ <span class="settings-label">Settings</span></button>
 			{{- if .LoggedIn}}
+			{{/* Phones show only the door (#340). shortcuts.js asks first. */}}
 			<form method="post" action="/logout" class="logout-form">
-				<button type="submit" class="button">Log out</button>
+				<button type="submit" class="button" aria-label="Log out" title="Log out" data-confirm="Log out? You need an authenticator code to log in again.">🚪 <span class="logout-label">Log out</span></button>
 			</form>
 			{{- end}}
 		</div>

@@ -1584,7 +1584,8 @@ body.web:has(.app-main) {
    editor's actions in a bar stuck to the bottom of the screen. */
 @media (width < 700px) {
 	.app-tagline,
-	.settings-label {
+	.settings-label,
+	.logout-label {
 		display: none;
 	}
 
