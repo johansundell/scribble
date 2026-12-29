@@ -1,7 +1,5 @@
-// The open note's Delete (#51), a history version's Restore (#110) and Stop
-// sharing on the Shared links page (#324). Without JavaScript Delete opens a
-// page that asks first, and the others post straight away; with it,
-// confirm() asks first.
+// The open note's Delete (#51). Without JavaScript it opens a page that asks
+// first; with it, confirm() asks first. Buttons that ask are in shortcuts.js.
 (function () {
 	"use strict";
 	document.addEventListener("click", function (e) {
@@ -15,10 +13,6 @@
 		form.action = a.href;
 		document.body.appendChild(form);
 		form.submit();
-	});
-	document.addEventListener("submit", function (e) {
-		var b = e.submitter;
-		if (b && b.dataset.confirm && !confirm(b.dataset.confirm)) e.preventDefault();
 	});
 
 	// Times are sent in UTC; show them in the reader's time zone and

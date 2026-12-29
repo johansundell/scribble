@@ -339,7 +339,10 @@ func TestWeb_AppPage(t *testing.T) {
 
 	w := e.do(get("/", c))
 	wantBody(t, w, http.StatusOK,
-		"v9.8.7", `action="/logout"`, "Log out",
+		"v9.8.7", `action="/logout"`,
+		`aria-label="Log out" title="Log out" data-confirm="Log out? You need an authenticator code to log in again.">🚪 <span class="logout-label">Log out</span></button>`,
+		// It asks before a logout.
+		`src="/assets/js/shortcuts.js"`,
 		`<meta name="viewport"`, `/assets/css/app.css`,
 	)
 	if got := w.Header().Get("Cache-Control"); got != "no-store" {

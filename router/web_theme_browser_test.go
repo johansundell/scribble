@@ -8,9 +8,9 @@ import (
 	"time"
 )
 
-// The Settings button (#338) has its text from 700 px up. On a phone it is only
-// the icon, still named Settings and large enough to tap.
-func TestWebSettingsButtonBrowser(t *testing.T) {
+// The Settings (#338) and Log out (#340) buttons have their text from 700 px
+// up. On a phone they are only the icon, still named and large enough to tap.
+func TestWebHeaderButtonsBrowser(t *testing.T) {
 	wd := os.Getenv("SCRIBBLE_WEBDRIVER")
 	if wd == "" {
 		t.Skip("SCRIBBLE_WEBDRIVER is not set")
@@ -21,6 +21,7 @@ func TestWebSettingsButtonBrowser(t *testing.T) {
 		ratio         float64
 		text          bool
 	}{
+		{320, 568, 2, false},
 		{375, 667, 2, false},
 		{699, 768, 1, false},
 		{700, 768, 1, true},
@@ -28,11 +29,11 @@ func TestWebSettingsButtonBrowser(t *testing.T) {
 	} {
 		t.Run(fmt.Sprintf("%d px", dev.width), func(t *testing.T) {
 			d := newDriver(t, wd, dev.width, dev.height, dev.ratio, false)
-			check := func(page string) {
+			check := func(page, button, label, name string) {
 				t.Helper()
 				d.checkPage(page)
-				if got := d.visible(".settings-label"); got != dev.text {
-					t.Errorf("%s: the text shows = %v, want %v", page, got, dev.text)
+				if got := d.visible(label); got != dev.text {
+					t.Errorf("%s: the text of %s shows = %v, want %v", page, name, got, dev.text)
 				}
 				var b struct {
 					Width, Height float64
@@ -40,7 +41,7 @@ func TestWebSettingsButtonBrowser(t *testing.T) {
 					Overflow      bool
 					Wrapped       []string
 				}
-				d.execInto(&b, `var el = document.querySelector("[data-settings-open]"), r = el.getBoundingClientRect();
+				d.execInto(&b, `var el = document.querySelector(`+jsString(button)+`), r = el.getBoundingClientRect();
 					var header = document.querySelector(".app-header");
 					return {width: r.width, height: r.height, name: el.getAttribute("aria-label"), title: el.title,
 						overflow: header.scrollWidth > header.clientWidth,
@@ -50,10 +51,10 @@ func TestWebSettingsButtonBrowser(t *testing.T) {
 							return text.getBoundingClientRect().height > 1.5 * parseFloat(getComputedStyle(b).lineHeight);
 						}).map(function (b) { return b.textContent; })}`)
 				if b.Width < 44 || b.Height < 44 {
-					t.Errorf("%s: the button is %v×%v px, want at least 44×44", page, b.Width, b.Height)
+					t.Errorf("%s: %s is %v×%v px, want at least 44×44", page, name, b.Width, b.Height)
 				}
-				if b.Name != "Settings" || b.Title != "Settings" {
-					t.Errorf("%s: the button is named %q with tooltip %q, want Settings", page, b.Name, b.Title)
+				if b.Name != name || b.Title != name {
+					t.Errorf("%s: the button is named %q with tooltip %q, want %s", page, b.Name, b.Title, name)
 				}
 				if b.Overflow {
 					t.Errorf("%s: the header overflows", page)
@@ -63,9 +64,50 @@ func TestWebSettingsButtonBrowser(t *testing.T) {
 				}
 			}
 			d.open(srv + "/login")
-			check("login")
+			check("login", "[data-settings-open]", ".settings-label", "Settings")
 			d.login(srv)
-			check("home")
+			check("home", "[data-settings-open]", ".settings-label", "Settings")
+			check("home", ".logout-form button", ".logout-label", "Log out")
+		})
+	}
+}
+
+// Log out asks first (#340), once, whether or not a note is open. Cancel stays
+// on the page and logged in.
+func TestWebLogoutAsksBrowser(t *testing.T) {
+	wd := os.Getenv("SCRIBBLE_WEBDRIVER")
+	if wd == "" {
+		t.Skip("SCRIBBLE_WEBDRIVER is not set")
+	}
+	for _, page := range []string{"home", "note", "editor"} {
+		t.Run(page, func(t *testing.T) {
+			srv, ns := newBrowserServer(t, "# Alpha\nSome text.")
+			path := map[string]string{
+				"home":   "/",
+				"note":   fmt.Sprintf("/note/%d", ns[0].ID),
+				"editor": fmt.Sprintf("/note/%d/edit", ns[0].ID),
+			}[page]
+			d := newDriver(t, wd, 375, 667, 2, false)
+			d.login(srv)
+			d.open(srv + path)
+			d.mark()
+
+			d.click(".logout-form button")
+			if got, want := d.alertText(), "Log out? You need an authenticator code to log in again."; got != want {
+				t.Errorf("Log out asks %q, want %q", got, want)
+			}
+			d.call("POST", "/alert/dismiss", map[string]any{}, nil)
+			d.waitPath(path)
+			d.wantSamePage("Cancel")
+			d.open(srv + path)
+			d.waitPath(path)
+
+			d.click(".logout-form button")
+			d.alertText()
+			d.call("POST", "/alert/accept", map[string]any{}, nil)
+			d.waitPath("/login")
+			d.open(srv + "/")
+			d.waitPath("/login?next=/")
 		})
 	}
 }
