@@ -19,7 +19,7 @@ var styleNames = []string{
 	"honey", "paper", "newsprint", "terminal", "nordic", "coffee", "contrast",
 }
 
-// The Appearance dialog (#270) is on every app page, the login screen too.
+// The Settings dialog (#270, #338) is on every app page, the login screen too.
 func TestWebTheme_Dialog(t *testing.T) {
 	e := newWebEnv(t)
 	c := e.login(t)
@@ -27,8 +27,8 @@ func TestWebTheme_Dialog(t *testing.T) {
 		w := e.do(req)
 		wantBody(t, w, http.StatusOK,
 			// Hidden until theme.js shows it: without JavaScript it can't work.
-			`data-appearance-open aria-label="Appearance" title="Appearance" hidden>🎨</button>`,
-			`<dialog id="appearance"`,
+			`data-settings-open aria-label="Settings" title="Settings" hidden>⚙️ <span class="settings-label">Settings</span></button>`,
+			`<dialog id="settings"`, `>Settings</h2>`, `>Appearance</h3>`,
 			`data-theme-choice="system"`, `data-theme-choice="light"`, `data-theme-choice="dark"`,
 		)
 		var got []string
@@ -112,7 +112,7 @@ func TestWebTheme_SavedLook(t *testing.T) {
 			at = i
 		}
 	}
-	wantNot(t, e.do(get("/help")).Body.String(), "data-appearance-open", `id="appearance"`)
+	wantNot(t, e.do(get("/help")).Body.String(), "data-settings-open", `id="settings"`)
 }
 
 // The link-gone page keeps the default look, whatever is saved: it has no

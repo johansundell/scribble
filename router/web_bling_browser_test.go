@@ -91,13 +91,13 @@ func TestWebBlingBrowser(t *testing.T) {
 		d.window(other.Handle)
 		d.open(srv + "/")
 		d.window(first)
-		d.click("[data-appearance-open]")
+		d.click("[data-settings-open]")
 		d.click("[data-bling-choice=off]")
 		wantPressed(d, "off")
 		if d.visible(".bling-note") {
 			t.Error("the dialog speaks of reduced motion, which is not on")
 		}
-		d.click("#appearance form button")
+		d.click("#settings form button")
 		d.window(other.Handle)
 		wantPressed(d, "off")
 		d.window(first)
@@ -114,10 +114,10 @@ func TestWebBlingBrowser(t *testing.T) {
 
 		// On again. The burst starts before the save is answered, and nothing
 		// in it can be clicked or read out.
-		d.click("[data-appearance-open]")
+		d.click("[data-settings-open]")
 		d.click("[data-bling-choice=on]")
 		wantPressed(d, "on")
-		d.click("#appearance form button")
+		d.click("#settings form button")
 		var burst struct {
 			Revision, Hidden, Pointer string
 			Particles                 int
@@ -206,7 +206,7 @@ func TestWebBlingBrowser(t *testing.T) {
 		d.click(box("0"))
 		atRevision(d, "12")
 		want(d, "reduced motion", 0)
-		d.click("[data-appearance-open]")
+		d.click("[data-settings-open]")
 		wantPressed(d, "on")
 		if !d.visible(".bling-note") {
 			t.Error("the dialog doesn't say why there is no burst")

@@ -170,7 +170,7 @@ func TestWebNoteLookBrowser(t *testing.T) {
 			// The plain editor, last: the choice is kept.
 			d.open(note + "/edit")
 			d.waitEditor("live")
-			d.click("[data-appearance-open]")
+			d.click("[data-settings-open]")
 			d.click("[data-editor-choice=plain]")
 			d.waitEditor("plain")
 			d.wantBackgrounds("plain editor", ".editor-text", dev.styles)
