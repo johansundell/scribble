@@ -494,8 +494,9 @@ limit stays. Never set it on a server with notes of your own.
   JavaScript. (#329)
 - **Bling:** a small burst comes out of a task's box when you tick it, on the
   note page and in the live editor. It is on by default; **⚙️ Settings**
-  turns it off, and the choice is saved in the browser. On an edit link's pages it is always on.
-  It never shows when the system asks for reduced motion. (#334, #336)
+  turns it off, and the choice is saved in the browser. On an edit link's
+  pages it is always on. It never shows when the system asks for reduced
+  motion. (#334, #336)
 - **Images:** see [Images](#images).
 - **Pinned notes:** **Pin note** on a note (under **⋯** on phones) keeps it
   at the top of the list, marked 📌; **Unpin note** lets it sort by date
