@@ -1,6 +1,6 @@
 // The page's look: its theme (#87: system, light or dark) and its style
 // (#270), each kept in localStorage. look.html's inline script sets both on
-// <html> before the page paints. This runs the Appearance dialog, cycles the
+// <html> before the page paints. This runs the Settings dialog, cycles the
 // theme for shortcuts.js (t, Alt+T), and keeps the browser's bars and other
 // open tabs in step. The help page has no dialog and only follows. Without
 // JavaScript the page is in the default style and follows the system.
@@ -12,7 +12,7 @@
 	"use strict";
 	var THEMES = scribbleLook.themes;
 
-	var dialog = document.getElementById("appearance");
+	var dialog = document.getElementById("settings");
 	var themeButtons = document.querySelectorAll("[data-theme-choice]");
 	var styleButtons = document.querySelectorAll("[data-style-choice]");
 	var editorButtons = document.querySelectorAll("[data-editor-choice]");
@@ -43,7 +43,7 @@
 		if (field) field.value = style;
 	}, true);
 
-	var opener = document.querySelector("[data-appearance-open]");
+	var opener = document.querySelector("[data-settings-open]");
 	if (opener && dialog) {
 		opener.hidden = false;
 		opener.addEventListener("click", function () {

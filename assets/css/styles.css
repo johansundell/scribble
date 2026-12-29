@@ -1,4 +1,4 @@
-/* The styles to pick from in the Appearance dialog (#270). A style sets the
+/* The styles to pick from in the Settings dialog (#270). A style sets the
    colours, the font and the corner roundness, and nothing else. Each colour
    is light-dark(light, dark): color-scheme picks one, which follows the
    system unless theme.js pins it with data-theme (app.css).

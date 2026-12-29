@@ -199,12 +199,6 @@ body.web {
 	margin: 0;
 }
 
-.appearance-open {
-	padding: 0;
-	font-size: 1.25rem;
-	line-height: 1;
-}
-
 .button {
 	min-height: 44px;
 	min-width: 44px;
@@ -364,8 +358,8 @@ a.button {
 	text-align: right;
 }
 
-/* The Appearance dialog (#270) uses the overlay's look. */
-.appearance {
+/* The Settings dialog (#270, #338) uses the overlay's look. */
+.settings {
 	width: min(42rem, calc(100vw - 2rem));
 }
 
@@ -388,7 +382,7 @@ a.button {
 	gap: 0.5rem;
 }
 
-.appearance h3 {
+.settings h3 {
 	margin: 1rem 0 0.5rem;
 	font-size: 1rem;
 }
@@ -1589,7 +1583,8 @@ body.web:has(.app-main) {
 /* Phones (#65): one pane at a time, the note pane with a top bar, and the
    editor's actions in a bar stuck to the bottom of the screen. */
 @media (width < 700px) {
-	.app-tagline {
+	.app-tagline,
+	.settings-label {
 		display: none;
 	}
 

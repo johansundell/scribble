@@ -118,7 +118,7 @@ func TestWebLiveEditorBrowser(t *testing.T) {
 		// Picking Plain keeps the unsaved text, and so does Live again.
 		want := "# Typing\nsome words\n\n- [x] milk\n- [ ] bread\nafter [[Beta]]"
 		for _, editor := range []string{"plain", "live"} {
-			d.click("[data-appearance-open]")
+			d.click("[data-settings-open]")
 			d.click("[data-editor-choice=" + editor + "]")
 			d.waitEditor(editor)
 			var pressed string
@@ -131,7 +131,7 @@ func TestWebLiveEditorBrowser(t *testing.T) {
 				t.Errorf("%s picked, but the live editor shows = %v", editor, editor != "live")
 			}
 			d.wantValue(want)
-			d.click("#appearance form button")
+			d.click("#settings form button")
 		}
 
 		// Ctrl+S saves and stays.
@@ -208,8 +208,8 @@ func TestWebLiveEditorBrowser(t *testing.T) {
 		if len(small) > 0 {
 			t.Errorf("task boxes under 44 px: %v", small)
 		}
-		d.click("[data-appearance-open]")
-		d.checkPage("appearance dialog, logged in")
+		d.click("[data-settings-open]")
+		d.checkPage("settings dialog, logged in")
 	})
 }
 

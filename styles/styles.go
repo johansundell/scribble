@@ -1,6 +1,6 @@
-// Package styles lists the styles both the web app and the desktop app offer
-// in their Appearance dialogs (#270, #280). The web app's looks are in
-// assets/css/styles.css, the desktop app's in gui/palette.go.
+// Package styles lists the styles that the web app's Settings dialog and the
+// desktop app's Appearance dialog both offer (#270, #280, #338). The web app's
+// looks are in assets/css/styles.css, the desktop app's in gui/palette.go.
 package styles
 
 // Style is a style's ID, which is what gets saved and its data-style in

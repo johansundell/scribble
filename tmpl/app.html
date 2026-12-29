@@ -32,8 +32,9 @@
 	<header class="app-header">
 		{{template "brand"}}
 		<div class="header-actions">
-			{{/* theme.js shows it and opens the Appearance dialog. */}}
-			<button type="button" class="button appearance-open" data-appearance-open aria-label="Appearance" title="Appearance" hidden>🎨</button>
+			{{/* theme.js shows it and opens the Settings dialog. Phones show
+			only the icon (app.css). */}}
+			<button type="button" class="button" data-settings-open aria-label="Settings" title="Settings" hidden>⚙️ <span class="settings-label">Settings</span></button>
 			{{- if .LoggedIn}}
 			<form method="post" action="/logout" class="logout-form">
 				<button type="submit" class="button">Log out</button>
@@ -53,12 +54,13 @@
 		<button type="button" class="link-button" data-import-open hidden>Import notes</button>
 		{{- end}}
 	</footer>
-	{{/* The Appearance dialog (#270). theme.js marks the current choices and
+	{{/* The Settings dialog (#270, #338). theme.js marks the current choices and
 	applies a click at once. A preview's data-style gives it that style's
 	colours (styles.css). */}}
-	<dialog id="appearance" class="shortcuts appearance" aria-labelledby="appearance-heading">
+	<dialog id="settings" class="shortcuts settings" aria-labelledby="settings-heading">
 		<div class="shortcuts-body">
-			<h2 id="appearance-heading">Appearance</h2>
+			<h2 id="settings-heading">Settings</h2>
+			<h3>Appearance</h3>
 			<div class="theme-choices" role="group" aria-label="Theme">
 				<button type="button" class="choice" data-theme-choice="system" aria-pressed="false">💻 System</button>
 				<button type="button" class="choice" data-theme-choice="light" aria-pressed="false">☀️ Light</button>

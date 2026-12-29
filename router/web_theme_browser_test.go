@@ -8,7 +8,69 @@ import (
 	"time"
 )
 
-// The Appearance dialog (#270) in a real browser.
+// The Settings button (#338) has its text from 700 px up. On a phone it is only
+// the icon, still named Settings and large enough to tap.
+func TestWebSettingsButtonBrowser(t *testing.T) {
+	wd := os.Getenv("SCRIBBLE_WEBDRIVER")
+	if wd == "" {
+		t.Skip("SCRIBBLE_WEBDRIVER is not set")
+	}
+	srv, _ := newBrowserServer(t, "# Alpha\nSome text.")
+	for _, dev := range []struct {
+		width, height int
+		ratio         float64
+		text          bool
+	}{
+		{375, 667, 2, false},
+		{699, 768, 1, false},
+		{700, 768, 1, true},
+		{1024, 768, 1, true},
+	} {
+		t.Run(fmt.Sprintf("%d px", dev.width), func(t *testing.T) {
+			d := newDriver(t, wd, dev.width, dev.height, dev.ratio, false)
+			check := func(page string) {
+				t.Helper()
+				d.checkPage(page)
+				if got := d.visible(".settings-label"); got != dev.text {
+					t.Errorf("%s: the text shows = %v, want %v", page, got, dev.text)
+				}
+				var b struct {
+					Width, Height float64
+					Name, Title   string
+					Overflow      bool
+					Wrapped       []string
+				}
+				d.execInto(&b, `var el = document.querySelector("[data-settings-open]"), r = el.getBoundingClientRect();
+					var header = document.querySelector(".app-header");
+					return {width: r.width, height: r.height, name: el.getAttribute("aria-label"), title: el.title,
+						overflow: header.scrollWidth > header.clientWidth,
+						wrapped: Array.from(header.querySelectorAll("button")).filter(function (b) {
+							var text = document.createRange();
+							text.selectNodeContents(b);
+							return text.getBoundingClientRect().height > 1.5 * parseFloat(getComputedStyle(b).lineHeight);
+						}).map(function (b) { return b.textContent; })}`)
+				if b.Width < 44 || b.Height < 44 {
+					t.Errorf("%s: the button is %v×%v px, want at least 44×44", page, b.Width, b.Height)
+				}
+				if b.Name != "Settings" || b.Title != "Settings" {
+					t.Errorf("%s: the button is named %q with tooltip %q, want Settings", page, b.Name, b.Title)
+				}
+				if b.Overflow {
+					t.Errorf("%s: the header overflows", page)
+				}
+				if len(b.Wrapped) > 0 {
+					t.Errorf("%s: header buttons on more than one line: %q", page, b.Wrapped)
+				}
+			}
+			d.open(srv + "/login")
+			check("login")
+			d.login(srv)
+			check("home")
+		})
+	}
+}
+
+// The Settings dialog (#270, #338) in a real browser.
 func TestWebThemeBrowser(t *testing.T) {
 	wd := os.Getenv("SCRIBBLE_WEBDRIVER")
 	if wd == "" {
@@ -19,11 +81,11 @@ func TestWebThemeBrowser(t *testing.T) {
 	t.Run("login page on a phone", func(t *testing.T) {
 		d := newDriver(t, wd, 375, 667, 2, false)
 		d.open(srv + "/login")
-		d.click("[data-appearance-open]")
-		if !d.visible("#appearance") {
-			t.Fatal("🎨 doesn't open the dialog")
+		d.click("[data-settings-open]")
+		if !d.visible("#settings") {
+			t.Fatal("⚙️ doesn't open the dialog")
 		}
-		d.checkPage("appearance dialog")
+		d.checkPage("settings dialog")
 		d.wantPicked("system", "scribble")
 		if d.nunito() != 0 {
 			t.Error("the dialog's previews fetch the rounded font")
@@ -53,21 +115,21 @@ func TestWebThemeBrowser(t *testing.T) {
 			d.exec(`document.body.dispatchEvent(new KeyboardEvent("keydown", {key: "t", code: "KeyT", altKey: arguments[0], bubbles: true}))`, i%2 == 1)
 			d.wantPicked(want, "scribble")
 		}
-		if d.visible("#appearance") {
+		if d.visible("#settings") {
 			t.Error("t opened the dialog")
 		}
 		// The dialog by keys alone: Enter opens it, Tab and Space pick, Esc
 		// closes.
-		d.exec(`document.querySelector("[data-appearance-open]").focus()`)
+		d.exec(`document.querySelector("[data-settings-open]").focus()`)
 		d.keys("\ue007")
 		d.exec(`document.querySelector("[data-theme-choice=dark]").focus()`)
 		d.keys("\ue004", "\ue004", " ") // past Scribble, to Rose
 		d.wantPicked("light", "rose")
-		if !d.visible("#appearance") {
+		if !d.visible("#settings") {
 			t.Error("picking a style closed the dialog")
 		}
 		d.keys("\ue00c")
-		if d.visible("#appearance") {
+		if d.visible("#settings") {
 			t.Error("Esc doesn't close the dialog")
 		}
 	})
@@ -88,7 +150,7 @@ func TestWebThemeBrowser(t *testing.T) {
 		d.open(srv + "/")
 		d.window(first)
 
-		d.click("[data-appearance-open]")
+		d.click("[data-settings-open]")
 		d.click("[data-style-choice=mint]")
 		d.wantPicked("system", "mint")
 		light := d.background()
@@ -106,7 +168,7 @@ func TestWebThemeBrowser(t *testing.T) {
 		if d.background() == light {
 			t.Error("dark Mint has light Mint's background")
 		}
-		if !d.visible("#appearance") {
+		if !d.visible("#settings") {
 			t.Error("the dialog closed after a pick")
 		}
 		d.waitFor(`return performance.getEntriesByType("resource").some(function (e) { return e.name.includes("/nunito/"); })`)
@@ -170,7 +232,7 @@ func (d *webDriver) wantPicked(theme, style string) {
 	}
 	d.execInto(&got, `return {
 		theme: document.documentElement.dataset.theme || "system",
-		marked: Array.from(document.querySelectorAll("#appearance :is([data-theme-choice], [data-style-choice])[aria-pressed=true]"))
+		marked: Array.from(document.querySelectorAll("#settings :is([data-theme-choice], [data-style-choice])[aria-pressed=true]"))
 			.map(function (b) { return b.dataset.themeChoice || b.dataset.styleChoice; }),
 	}`)
 	if got.Theme != theme || !slices.Equal(got.Marked, []string{theme, style}) {

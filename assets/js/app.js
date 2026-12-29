@@ -1,7 +1,7 @@
 // The web app's Markdown editor (#53): GitHub's toolbar and smart paste, the
 // Write / Preview tabs, the formatting shortcuts and lists that continue on
 // Enter. Without it the editor is the plain textarea from #50. Unless OG is
-// picked in the Appearance dialog, live.js puts the live editor over that
+// picked in the Settings dialog, live.js puts the live editor over that
 // textarea (#301).
 import "./vendor/markdown-toolbar-element/markdown-toolbar-element.js";
 import { installLink, installTable } from "./vendor/paste-markdown/paste-markdown.js";
@@ -32,7 +32,7 @@ function grow(text) {
 	text.style.height = text.scrollHeight + 2 + "px";
 }
 
-// editorChoice is the editor picked in the Appearance dialog: "live", the
+// editorChoice is the editor picked in the Settings dialog: "live", the
 // default, or "plain". An edit link's page has no dialog but follows a choice
 // saved in the same browser.
 var editorChoice = "live";

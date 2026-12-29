@@ -387,9 +387,10 @@ limit stays. Never set it on a server with notes of your own.
 - **The editor** is live: headings, bold, lists, links and so on look
   formatted as you type, and the Markdown marks are hidden unless the cursor
   is on them. A click on a task's box ticks it. The note is still plain
-  Markdown, and opening it never changes its text. 🎨 at the top of the page
-  switches between this editor, **Gen Z**, and the plain one, **OG**, which
-  shows the Markdown as text; the choice is saved in the browser. The live editor is
+  Markdown, and opening it never changes its text. **⚙️ Settings** at the top
+  of the page switches between this editor, **Gen Z**, and the plain one,
+  **OG**, which shows the Markdown as text; the choice is saved in the
+  browser. The live editor is
   [CodeMirror 6](https://codemirror.net/) (MIT), vendored in
   `assets/js/vendor/codemirror/` and updated with
   `scripts/build-codemirror.sh`. (#301)
@@ -429,8 +430,9 @@ limit stays. Never set it on a server with notes of your own.
   | `Alt+T`, or `t` | | Switch theme: system, light, dark |
   | `?` | | Show the shortcuts |
   | `Esc` | | Close the shortcuts, or leave the search box |
-- **Appearance:** 🎨 at the top of the app and the login page picks System,
-  Light or Dark, and one of 15 styles. A style sets the colours, the font and
+- **Appearance:** the Settings dialog, opened with **⚙️ Settings** at the top
+  of the app and the login page (only ⚙️ on phones), picks System, Light or
+  Dark, and one of 15 styles. A style sets the colours, the font and
   the corner roundness, and works in light and dark. `t` or `Alt+T` cycles
   system, light and dark. Both choices are saved in the browser, not on the
   server, and `/help` follows them; a share link's pages keep the style it was made
@@ -439,7 +441,7 @@ limit stays. Never set it on a server with notes of your own.
   `gui/palette.go`. The rounded font is Nunito (SIL Open Font
   License), kept in `assets/fonts/nunito/` and fetched only by the styles
   that use it. The styles need a browser from May 2024 or later (CSS
-  `light-dark()`). (#87, #270)
+  `light-dark()`). (#87, #270, #338)
 - **On a phone** (below 700 px wide) the app shows one screen at a time: the
   list, or the open note with "← Notes" to go back (the search and project
   filter stay). New and Edit are at the top; History, Pin note, Auto-link, Share,
@@ -491,9 +493,10 @@ limit stays. Never set it on a server with notes of your own.
   are read-only on view links and in History, Preview and Help. It needs
   JavaScript. (#329)
 - **Bling:** a small burst comes out of a task's box when you tick it, on the
-  note page and in the live editor. It is on by default; 🎨 turns it off, and
-  the choice is saved in the browser. On an edit link's pages it is always on.
-  It never shows when the system asks for reduced motion. (#334, #336)
+  note page and in the live editor. It is on by default; **⚙️ Settings**
+  turns it off, and the choice is saved in the browser. On an edit link's
+  pages it is always on. It never shows when the system asks for reduced
+  motion. (#334, #336)
 - **Images:** see [Images](#images).
 - **Pinned notes:** **Pin note** on a note (under **⋯** on phones) keeps it
   at the top of the list, marked 📌; **Unpin note** lets it sort by date
