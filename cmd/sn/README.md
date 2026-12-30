@@ -529,8 +529,8 @@ removed the news
 ```
 
 The text is one line of at most 200 characters. Text that starts with `-`
-goes after `--`. If the server has no news set up, the error is
-`news is not set up on this server`.
+goes after `--`. If the server has the news turned off, or is a
+public demo, the error is `news is not set up on this server`.
 
 ### completion
 

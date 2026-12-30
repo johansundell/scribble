@@ -267,16 +267,20 @@ func TestLoadSettings_Timeout(t *testing.T) {
 
 func TestLoadSettings_News(t *testing.T) {
 	defer loadSettings()
-	t.Setenv("NEWS_FILE", "")
-	t.Setenv("NEWS_NAME", "")
+	defer unsetEnv("NEWS_FILE", "NEWS_NAME")()
 	loadSettings()
-	if settings.NewsFile != "" || settings.NewsName != "" {
+	if settings.NewsFile != "/var/lib/scribble/news" || settings.NewsName != "" {
 		t.Errorf("defaults: NewsFile = %q, NewsName = %q", settings.NewsFile, settings.NewsName)
 	}
-	t.Setenv("NEWS_FILE", "/var/lib/scribble/news")
+	t.Setenv("NEWS_FILE", "")
+	loadSettings()
+	if settings.NewsFile != "" {
+		t.Errorf("an empty NEWS_FILE gives %q, want no news", settings.NewsFile)
+	}
+	t.Setenv("NEWS_FILE", "/srv/news")
 	t.Setenv("NEWS_NAME", " Johan ")
 	loadSettings()
-	if settings.NewsFile != "/var/lib/scribble/news" || settings.NewsName != "Johan" {
+	if settings.NewsFile != "/srv/news" || settings.NewsName != "Johan" {
 		t.Errorf("NewsFile = %q, NewsName = %q", settings.NewsFile, settings.NewsName)
 	}
 }

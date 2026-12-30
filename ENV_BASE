@@ -25,8 +25,8 @@ WEB_LOGIN_HINT=""
 # everyone (the per-address limit stays)
 PUBLIC_DEMO=false
 # file with the news row under the logo, shared by every instance on the
-# server, e.g. /var/lib/scribble/news; empty is no news
-NEWS_FILE=""
+# server; unset is this path, empty is no news
+NEWS_FILE="/var/lib/scribble/news"
 # name shown with news posted through this instance
 NEWS_NAME=""
 # proxies whose X-Forwarded-For is believed, e.g. 127.0.0.1 for nginx on this host
