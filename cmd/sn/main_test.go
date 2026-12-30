@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"io/fs"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -12,6 +13,7 @@ import (
 	"testing/fstest"
 
 	"github.com/gin-gonic/gin"
+	"github.com/johansundell/scribble/auth"
 	"github.com/johansundell/scribble/client"
 	"github.com/johansundell/scribble/handlers"
 	"github.com/johansundell/scribble/notes"
@@ -35,19 +37,26 @@ func newClient(t *testing.T) *client.Client {
 // token as the one access token it takes, and returns its address.
 func newServerURL(t *testing.T, token string, opts ...handlers.Option) string {
 	t.Helper()
+	return startServer(t, token, fstest.MapFS{}, nil, opts...)
+}
+
+// startServer is newServerURL with the templates and assets in files, and
+// with the web app on when a is not nil.
+func startServer(t *testing.T, token string, files fs.FS, a *auth.Authenticator, opts ...handlers.Option) string {
+	t.Helper()
 	gin.SetMode(gin.TestMode)
 	s, err := store.NewSQLite(filepath.Join(t.TempDir(), "cli.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { s.Close() })
-	h, err := handlers.NewHandler(s, false, fstest.MapFS{}, "test", "dev", opts...)
+	h, err := handlers.NewHandler(s, false, files, "test", "dev", append([]handlers.Option{handlers.WithAuth(a)}, opts...)...)
 	if err != nil {
 		t.Fatal(err)
 	}
 	r, err := router.NewRouter(router.Config{
-		Handler: h, LogSink: discardSink{}, Tokens: routertest.Token(token),
-		Assets: fstest.MapFS{}, Version: "dev",
+		Handler: h, Auth: a, LogSink: discardSink{}, Tokens: routertest.Token(token),
+		Assets: files, Version: "dev",
 	})
 	if err != nil {
 		t.Fatal(err)

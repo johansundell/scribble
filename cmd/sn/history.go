@@ -15,7 +15,7 @@ import (
 	"github.com/johansundell/scribble/notes"
 )
 
-// timeLayout is how history and deleted print times, in local time.
+// timeLayout is how history, deleted and share print times, in local time.
 const timeLayout = "2006-01-02 15:04"
 
 // noRevision is the error when the note titled title has no revision rev.

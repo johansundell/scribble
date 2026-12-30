@@ -475,7 +475,8 @@ limit stays. Never set it on a server with notes of your own.
   public link, Copy link, a QR code and Revoke link. (#142) Against a
   server at API level 8 its dialog has a **View link** tab and an **Edit
   link** tab, each with an expiry picker, and a tab's label is marked ●
-  while its link is live. (#157) Both note lists mark a note with a working
+  while its link is live. (#157) From the command line, `sn share` prints,
+  makes and stops both links. (#355) Both note lists mark a note with a working
   view link 🔗 and one with a working edit link ✏️. (#208, #282)
 - **Shared links page:** **Shared links** above the note list opens `/shared`,
   which lists every working view link and edit link, whatever the filter: the
