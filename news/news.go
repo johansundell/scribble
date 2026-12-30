@@ -19,6 +19,9 @@ import (
 // MaxLength is how many characters the text may have.
 const MaxLength = 200
 
+// MaxAge is how long news is shown after it was posted (#351).
+const MaxAge = 5 * 24 * time.Hour
+
 // ErrText is why Post refuses a text.
 var ErrText = fmt.Errorf("the news must be one line of plain text, at most %d characters", MaxLength)
 
@@ -52,7 +55,7 @@ func checkText(text string) (string, error) {
 	return text, nil
 }
 
-// Get reads the news, or nil when there is none.
+// Get reads the news, or nil when there is none or it is older than MaxAge.
 func (b *Board) Get() (*Item, error) {
 	raw, err := os.ReadFile(b.path)
 	if errors.Is(err, fs.ErrNotExist) {
@@ -70,6 +73,9 @@ func (b *Board) Get() (*Item, error) {
 	}
 	if it.Time.IsZero() {
 		return nil, fmt.Errorf("read the news in %s: it has no time", b.path)
+	}
+	if time.Since(it.Time) >= MaxAge {
+		return nil, nil
 	}
 	return &it, nil
 }
