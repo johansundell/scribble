@@ -93,7 +93,7 @@ type webPage struct {
 	Backlinks []notes.Note
 	Message   string
 	// Notice is a line above the open note, such as what Auto-link did
-	// (#239), or above the shared links.
+	// (#239), or above the shared links or the deleted notes.
 	Notice *notice
 	// TaskError is why a tick on the open note wasn't saved (#329).
 	TaskError string
@@ -105,6 +105,8 @@ type webPage struct {
 	Share  *shareForm
 	// SharedLinks is the Shared links page (#324).
 	SharedLinks *sharedLinks
+	// Deleted is the Deleted notes page (#344).
+	Deleted *deletedNotes
 	// History is the note's history pane (#110), and Meta the note view's
 	// line about its revision.
 	History *historyView
@@ -141,10 +143,10 @@ func (p webPage) filterValues() url.Values {
 }
 
 // NotePane reports whether the page is about a note (or says why there is
-// none) or lists the shared links, so that phones show it in place of the
-// list (#65).
+// none) or lists the shared links or the deleted notes, so that phones show
+// it in place of the list (#65).
 func (p webPage) NotePane() bool {
-	return p.Note != nil || p.Edit != nil || p.Rename != nil || p.Delete != nil || p.Share != nil || p.SharedLinks != nil || p.History != nil || p.Message != ""
+	return p.Note != nil || p.Edit != nil || p.Rename != nil || p.Delete != nil || p.Share != nil || p.SharedLinks != nil || p.Deleted != nil || p.History != nil || p.Message != ""
 }
 
 // Filtered reports whether the list is filtered.
@@ -226,6 +228,11 @@ func (h *Handler) AppNote(c *gin.Context) error {
 		return err
 	}
 	p.Notice = linkedNotice(c)
+	if c.Query("undeleted") != "" {
+		if p.Notice, err = undeletedNotice(c.Request.Context(), ns, n); err != nil {
+			return err
+		}
+	}
 	return h.renderNote(c, http.StatusOK, p, ns, n)
 }
 
@@ -459,10 +466,10 @@ func SafeNext(next string) string {
 }
 
 // isAppPage reports whether p is a web app page: the list, the new-note
-// editor, the shared links, or a page under a note or title.
+// editor, the shared links, the deleted notes, or a page under a note or title.
 func isAppPage(p string) bool {
 	switch p {
-	case AppHome, NewPath, SharedLinksPath:
+	case AppHome, NewPath, SharedLinksPath, DeletedPath:
 		return true
 	}
 	for _, prefix := range []string{NotePrefix, TitlePrefix} {

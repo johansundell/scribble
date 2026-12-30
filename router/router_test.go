@@ -197,6 +197,8 @@ func TestGetRoutes(t *testing.T) {
 		"AppShare":       {method: "POST", pattern: "/note/:id/share", web: true, useSession: true},
 		"AppSharedLinks": {method: "GET", pattern: "/shared", web: true, useSession: true},
 		"AppStopSharing": {method: "POST", pattern: "/shared", web: true, useSession: true},
+		"AppDeleted":     {method: "GET", pattern: "/deleted", web: true, useSession: true},
+		"AppUndelete":    {method: "POST", pattern: "/deleted", web: true, useSession: true},
 		"AppTick":        {method: "POST", pattern: "/note/:id/task", web: true, useSession: true},
 		"AppHistory":     {method: "GET", pattern: "/note/:id/history", web: true, useSession: true},
 		"AppRestore":     {method: "POST", pattern: "/note/:id/history", web: true, useSession: true},

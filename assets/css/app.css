@@ -1391,24 +1391,29 @@ body.web:has(.app-main) {
 	font-weight: 600;
 }
 
-/* The Shared links page (#324): a row per link, with its buttons beside
-   the title, or under it when there is no room. */
-.shared-links {
+/* The Shared links page (#324) and the Deleted notes page (#344): a row per
+   link or note, with its buttons beside the title, or under it when there is
+   no room. */
+.shared-links,
+.deleted-notes {
 	max-width: 48rem;
 }
 
-.shared-links h1 {
+.shared-links h1,
+.deleted-notes h1 {
 	margin: 0 0 0.75rem;
 	font-size: 1.5rem;
 }
 
-.shared-links ul {
+.shared-links ul,
+.deleted-notes ul {
 	margin: 0;
 	padding: 0;
 	list-style: none;
 }
 
-.shared-row {
+.shared-row,
+.deleted-row {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
@@ -1417,7 +1422,8 @@ body.web:has(.app-main) {
 	border-top: 1px solid var(--border);
 }
 
-.shared-about {
+.shared-about,
+.deleted-about {
 	flex: 1 1 14rem;
 	min-width: 0;
 }
@@ -1437,7 +1443,14 @@ body.web:has(.app-main) {
 	outline-offset: 2px;
 }
 
-.shared-row form {
+.deleted-title {
+	display: block;
+	font-weight: 600;
+	overflow-wrap: anywhere;
+}
+
+.shared-row form,
+.deleted-row form {
 	align-items: center;
 	margin: 0;
 }
@@ -1447,8 +1460,8 @@ body.web:has(.app-main) {
 	margin-left: -0.5rem;
 }
 
-/* What Auto-link did (#239), above the note, or which link was stopped
-   (#324). */
+/* What Auto-link did (#239) or which note was undeleted (#344), above the
+   note, or which link was stopped (#324). */
 .note-notice {
 	margin: 0 0 0.75rem;
 	color: var(--accent);

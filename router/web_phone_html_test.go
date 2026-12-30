@@ -136,7 +136,7 @@ func TestWebPhoneHTML_NoteMenu(t *testing.T) {
 		`<details class="more-menu">`,
 		`<summary class="button" aria-label="More actions">⋯</summary>`,
 		fmt.Sprintf(`href="/note/%d/rename" data-filtered="rename-more">Rename</a>`, n.ID),
-		fmt.Sprintf(`href="/note/%d/delete" data-filtered="delete-more" data-confirm="Delete &#34;Alpha&#34;? This cannot be undone.">Delete</a>`, n.ID),
+		fmt.Sprintf(`href="/note/%d/delete" data-filtered="delete-more" data-confirm="Delete &#34;Alpha&#34;? You can bring it back from Deleted notes.">Delete</a>`, n.ID),
 	)
 }
 

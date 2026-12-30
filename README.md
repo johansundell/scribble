@@ -473,6 +473,11 @@ limit stays. Never set it on a server with notes of your own.
   which lists every working view link and edit link, whatever the filter: the
   note, when the link expires, Copy link, and Stop sharing, which asks first
   and stops only that link. (#324)
+- **Deleted notes page:** **Deleted notes** above the note list opens
+  `/deleted`, which lists every deleted note, most recently deleted first,
+  whatever the filter. **Undelete** brings the note back and opens it, by the
+  same rules as `sn undelete`: if a live note has its title `X`, it comes back
+  as `X (revived)`. (#344)
 - **Edit links:** the Share pane has a second section, **Edit link**, with
   its own expiry (1 day by default; #157), Copy link, QR code and Stop sharing edit link. Anyone with an edit link
   (`/e/<token>`) can, without logging in, read the note, edit it in the web

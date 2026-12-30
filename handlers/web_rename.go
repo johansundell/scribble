@@ -48,7 +48,7 @@ func titleTaken(title string) string {
 // deleteQuestion is what Delete asks, on the page and in the confirm()
 // dialog.
 func deleteQuestion(title string) string {
-	return `Delete "` + title + `"? This cannot be undone.`
+	return `Delete "` + title + `"? You can bring it back from Deleted notes.`
 }
 
 // AppRenameForm shows the rename form with the note's title.
