@@ -212,7 +212,7 @@ func runWith(stdout io.Writer, args []string) error {
 
 	cmd, rest := args[0], args[1:]
 	switch cmd {
-	case "show", "cat", "restore", "share", "import", "news":
+	case "show", "cat", "restore", "undelete", "share", "import", "news":
 		// These have flags, and parseFlags handles --.
 	default:
 		if len(rest) > 0 && rest[0] == "--" {
