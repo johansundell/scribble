@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"time"
 
 	"github.com/johansundell/scribble/notes"
@@ -176,26 +177,32 @@ func (s *SQLStore) DeletedNotes(ctx context.Context) ([]notes.DeletedNote, error
 	return out, rows.Err()
 }
 
-// UndeleteNote brings deleted note id back with its last text. It gives
-// ErrNoteNotFound when id is not a deleted note, and ErrTitleTaken when a
-// live note has its title.
+// UndeleteNote brings deleted note id back with its last text. When a live
+// note has its title X, it comes back as "X (revived)", or "X (revived 2)"
+// and so on (#342). It gives ErrNoteNotFound when id is not a deleted note.
 func (s *SQLStore) UndeleteNote(ctx context.Context, id int64) (*notes.Note, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return nil, err
 	}
 	defer tx.Rollback()
-	now := time.Now()
-	res, err := tx.ExecContext(ctx, `UPDATE notes SET deleted = 0, revision = revision + 1,
-		seq = `+nextSeq+`, updated_at = ? WHERE id = ? AND deleted = 1`, timeArg(now), id)
-	if isUniqueViolation(err) {
-		return nil, ErrTitleTaken
-	}
+	gone, err := scanNote(tx.QueryRowContext(ctx, `SELECT `+noteCols+` FROM notes WHERE id = ? AND deleted = 1`, id))
 	if err != nil {
 		return nil, err
 	}
-	if n, _ := res.RowsAffected(); n == 0 {
-		return nil, ErrNoteNotFound
+	title, err := revivedTitle(ctx, tx, gone.Title)
+	if err != nil {
+		return nil, err
+	}
+	body := gone.Body
+	if title != gone.Title {
+		body = notes.SetTitle(body, title)
+	}
+	now := time.Now()
+	if _, err := tx.ExecContext(ctx, `UPDATE notes SET deleted = 0, title = ?, title_key = ?, body = ?,
+		revision = revision + 1, seq = `+nextSeq+`, updated_at = ? WHERE id = ?`,
+		title, notes.FoldKey(title), body, timeArg(now), id); err != nil {
+		return nil, err
 	}
 	if err := addVersion(ctx, tx, now, id, reasonUndelete); err != nil {
 		return nil, err
@@ -205,4 +212,25 @@ func (s *SQLStore) UndeleteNote(ctx context.Context, id int64) (*notes.Note, err
 		return nil, err
 	}
 	return n, tx.Commit()
+}
+
+// revivedTitle returns title, or when a live note has it, the first of
+// "title (revived)", "title (revived 2)", ... that is free.
+func revivedTitle(ctx context.Context, x dbx, title string) (string, error) {
+	free := title
+	for i := 1; ; i++ {
+		var taken bool
+		if err := x.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM notes WHERE title_key = ? AND deleted = 0)`,
+			notes.FoldKey(free)).Scan(&taken); err != nil {
+			return "", err
+		}
+		if !taken {
+			return free, nil
+		}
+		if i == 1 {
+			free = title + " (revived)"
+		} else {
+			free = fmt.Sprintf("%s (revived %d)", title, i)
+		}
+	}
 }

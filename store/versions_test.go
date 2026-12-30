@@ -5,8 +5,11 @@ import (
 	"errors"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
+
+	"github.com/johansundell/scribble/notes"
 )
 
 // history returns the reasons and revisions of note id's versions, newest
@@ -248,10 +251,63 @@ func TestDeletedNotesAndUndelete(t *testing.T) {
 		t.Errorf("after undelete, DeletedNotes = %+v", del)
 	}
 
-	// A live note took the title meanwhile.
-	s.CreateNote(ctx, "# beta\nnew")
-	if _, err := s.UndeleteNote(ctx, b.ID); !errors.Is(err, ErrTitleTaken) {
-		t.Errorf("title clash: want ErrTitleTaken, got %v", err)
+}
+
+// An undeleted note whose title a live note has taken comes back with
+// another one (#342).
+func TestUndeleteWithTheTitleTaken(t *testing.T) {
+	ctx := context.Background()
+	s := newNoteStore(t)
+
+	var gone []int64
+	for _, body := range []string{"\n## Öl\nfirst", "Öl\nsecond", "# ÖL\nthird"} {
+		n, err := s.CreateNote(ctx, body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := s.DeleteNote(ctx, n.ID); err != nil {
+			t.Fatal(err)
+		}
+		gone = append(gone, n.ID)
+	}
+	live, err := s.CreateNote(ctx, "# öl\nlive")
+	if err != nil {
+		t.Fatal(err)
+	}
+	linking, err := s.CreateNote(ctx, "# Links\n[[Öl]]")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for i, want := range []struct{ title, body string }{
+		{"Öl (revived)", "\n## Öl (revived)\nfirst"},
+		{"Öl (revived 2)", "Öl (revived 2)\nsecond"},
+		{"ÖL (revived 3)", "# ÖL (revived 3)\nthird"},
+	} {
+		before := s.latestSeq(t)
+		n, err := s.UndeleteNote(ctx, gone[i])
+		if err != nil {
+			t.Fatal(err)
+		}
+		if n.Deleted || n.Title != want.title || n.Body != want.body || n.Revision != 3 || n.Seq != before+1 {
+			t.Errorf("undeleted note %+v, want %+v", n, want)
+		}
+		wantHistory(t, s, n.ID, "undelete", "delete", "create")
+		if v, err := s.NoteVersion(ctx, n.ID, 3); err != nil || v.Title != want.title || v.Body != want.body {
+			t.Errorf("undelete version = %+v, %v", v, err)
+		}
+		if got, err := s.GetNoteByTitle(ctx, strings.ToLower(want.title)); err != nil || got.ID != n.ID {
+			t.Errorf("GetNoteByTitle(%q) = %+v, %v", want.title, got, err)
+		}
+	}
+
+	for _, was := range []*notes.Note{live, linking} {
+		if n, err := s.GetNote(ctx, was.ID); err != nil || *n != *was {
+			t.Errorf("undelete changed another note: %+v, %v, want %+v", n, err, was)
+		}
+	}
+	if back, err := s.NoteBacklinks(ctx, live.ID); err != nil || len(back) != 1 || back[0].ID != linking.ID {
+		t.Errorf("backlinks of the live note = %+v, %v", back, err)
 	}
 }
 

@@ -95,9 +95,10 @@ sn() {
         echo "📌 Work Notes"
         echo "-todo"
     elif [[ "$1" == "deleted" ]]; then
-        echo "2026-10-20 12:00  Old Plans"
-        echo "2026-10-19 09:30  Old Plans"
-        echo "2026-10-18 08:15  Recipes"
+        echo "2026-10-20 12:00  30  Old Plans"
+        echo "2026-10-19 09:30  7  Old Plans"
+        echo "2026-10-18 08:15  12  Recipes"
+        echo "2026-10-17 08:15  5  -done"
     elif [[ "$1" == "projects" ]]; then
         echo "home"
         echo "work"
@@ -214,6 +215,22 @@ run_comp "sn" "undelete" "old"
 if [[ "${COMPREPLY[*]}" != 'Old\ Plans' ]]; then
     echo "undelete completion failed: expected 'Old\\ Plans', got '${COMPREPLY[*]}'"
     exit 14
+fi
+run_comp "sn" "undelete" "3"
+if [[ ${#COMPREPLY[@]} -ne 0 ]]; then
+    echo "undelete offered an ID: got '${COMPREPLY[*]}'"
+    exit 23
+fi
+run_comp "sn" "undelete" "--" "-d"
+if [[ "${COMPREPLY[*]}" != '-done' ]]; then
+    echo "title after undelete -- failed: expected '-done', got '${COMPREPLY[*]}'"
+    exit 24
+fi
+COMPREPLY=()
+run_comp "sn" "undelete" "--id" ""
+if [[ ${#COMPREPLY[@]} -ne 0 ]]; then
+    echo "undelete --id offered titles: got '${COMPREPLY[*]}'"
+    exit 25
 fi
 
 # 15. a pinned note completes without its pin mark, also for pin and unpin

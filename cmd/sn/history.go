@@ -3,6 +3,7 @@ package main
 import (
 	"bufio"
 	"context"
+	"errors"
 	"flag"
 	"fmt"
 	"io"
@@ -198,7 +199,8 @@ func cmdRestore(ctx context.Context, c *client.Client, w io.Writer, in io.Reader
 	})
 }
 
-// cmdDeleted lists the deleted notes, most recently deleted first.
+// cmdDeleted lists the deleted notes, most recently deleted first, with
+// their IDs for undelete --id. The bash completion parses these lines.
 func cmdDeleted(ctx context.Context, c *client.Client, w io.Writer, args []string) error {
 	if len(args) != 0 {
 		return fmt.Errorf("usage: sn deleted")
@@ -208,31 +210,53 @@ func cmdDeleted(ctx context.Context, c *client.Client, w io.Writer, args []strin
 		return err
 	}
 	for _, d := range list {
-		fmt.Fprintf(w, "%s  %s\n", d.DeletedAt.Local().Format(timeLayout), d.Title)
+		fmt.Fprintf(w, "%s  %d  %s\n", d.DeletedAt.Local().Format(timeLayout), d.ID, d.Title)
 	}
 	return nil
 }
 
+const undeleteUsage = "usage: sn undelete <title> | --id <id>"
+
 // cmdUndelete brings back the most recently deleted note with a title,
-// ignoring case.
+// ignoring case, or with --id the deleted note with that ID.
 func cmdUndelete(ctx context.Context, c *client.Client, w io.Writer, args []string) error {
-	if len(args) != 1 {
-		return fmt.Errorf("usage: sn undelete <title>")
+	fs := flag.NewFlagSet("undelete", flag.ContinueOnError)
+	id := fs.Int64("id", 0, "ID of the deleted note")
+	args, err := parseFlags(fs, args)
+	if err != nil {
+		return fmt.Errorf("%v (%s)", err, undeleteUsage)
+	}
+	byID := fs.NFlag() > 0
+	if byID && len(args) != 0 || !byID && len(args) != 1 {
+		return errors.New(undeleteUsage)
+	}
+	var missing error
+	if byID {
+		missing = fmt.Errorf("no deleted note with ID %d", *id)
+	} else {
+		missing = fmt.Errorf("no deleted note titled %q", args[0])
 	}
 	list, err := c.Deleted(ctx)
 	if err != nil {
 		return err
 	}
 	for _, d := range list {
-		if !strings.EqualFold(d.Title, args[0]) {
+		if byID && d.ID != *id || !byID && !strings.EqualFold(d.Title, args[0]) {
 			continue
 		}
 		n, err := c.Undelete(ctx, d.ID)
+		if client.IsNotFound(err) { // undeleted elsewhere since
+			return missing
+		}
 		if err != nil {
 			return explain(err, d.Title)
 		}
-		fmt.Fprintf(w, "undeleted %q\n", n.Title)
+		fmt.Fprintf(w, "undeleted %q", d.Title)
+		if n.Title != d.Title {
+			fmt.Fprintf(w, " (now titled %q)", n.Title)
+		}
+		fmt.Fprintln(w)
 		return nil
 	}
-	return fmt.Errorf("no deleted note titled %q", args[0])
+	return missing
 }

@@ -177,11 +177,17 @@ Do not ask.
 .TP
 .B sn deleted
 List the deleted notes, most recently deleted first, with the local time each
-was deleted.
+was deleted and its ID.
 .TP
-.B sn undelete \fItitle\fR
-Bring back the most recently deleted note with that title.
-It is an error if a note now has the title.
+.B sn undelete \fItitle\fR | \fB\-\-id\fR \fIid\fR
+Bring back the most recently deleted note with that title, or the deleted note
+with that ID.
+If a note now has the title, the deleted one comes back with
+.B (revived)
+after its title, or
+.B (revived 2)
+and so on when that is taken too.
+The note that has the title does not change.
 .SS Export and import
 .TP
 .B sn export [\fIfile.zip\fR]

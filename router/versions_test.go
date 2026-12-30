@@ -139,10 +139,16 @@ func TestNoteHistoryAPI(t *testing.T) {
 		t.Errorf("undelete missing from changes: %+v", ch)
 	}
 
-	// Undelete with the title taken.
+	// Undelete with the title taken: it gets another one (#342).
 	wantStatus(do("DELETE", "/notes/1", ""), http.StatusNoContent)
 	wantStatus(do("POST", "/notes", `{"body":"# omega\nnew"}`), http.StatusCreated)
-	wantStatus(do("POST", "/notes/1/undelete", ""), http.StatusConflict)
+	w = do("POST", "/notes/1/undelete", "")
+	wantStatus(w, http.StatusOK)
+	back = notes.Note{}
+	decode(w, &back)
+	if back.ID != 1 || back.Title != "Omega (revived)" || notes.TitleOf(back.Body) != back.Title {
+		t.Errorf("undeleted with the title taken %+v", back)
+	}
 
 	if len(sink.entries) != 0 {
 		t.Errorf("history endpoints must not be request-logged, got %+v", sink.entries)

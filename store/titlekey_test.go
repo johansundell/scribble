@@ -47,9 +47,6 @@ func TestTitlesIgnoreTheCaseOfAllLetters(t *testing.T) {
 	if _, err := s.RenameNote(ctx, other.ID, "öl"); !errors.Is(err, ErrTitleTaken) {
 		t.Errorf("rename: want ErrTitleTaken, got %v", err)
 	}
-	if _, err := s.UndeleteNote(ctx, gone.ID); !errors.Is(err, ErrTitleTaken) {
-		t.Errorf("undelete: want ErrTitleTaken, got %v", err)
-	}
 
 	// The note itself may change case, and a new title frees the old one.
 	if _, err := s.RenameNote(ctx, oil.ID, "öl"); err != nil {
@@ -58,8 +55,8 @@ func TestTitlesIgnoreTheCaseOfAllLetters(t *testing.T) {
 	if _, err := s.RenameNote(ctx, oil.ID, "Oil"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.UndeleteNote(ctx, gone.ID); err != nil {
-		t.Errorf("undelete once the title is free: %v", err)
+	if n, err := s.UndeleteNote(ctx, gone.ID); err != nil || n.Title != "öl" {
+		t.Errorf("undelete once the title is free: %+v, %v", n, err)
 	}
 }
 
@@ -239,7 +236,7 @@ func TestTitleKeyMigration(t *testing.T) {
 	if n, err := s.GetNoteByTitle(ctx, "öå"); err != nil || n.ID != 1 {
 		t.Errorf("[[öå]] opens %+v, %v", n, err)
 	}
-	if _, err := s.UndeleteNote(ctx, 5); !errors.Is(err, ErrTitleTaken) {
-		t.Errorf("undelete: want ErrTitleTaken, got %v", err)
+	if n, err := s.UndeleteNote(ctx, 5); err != nil || !strings.HasSuffix(n.Title, " (revived)") {
+		t.Errorf("undelete = %+v, %v, want it revived with another title", n, err)
 	}
 }

@@ -355,9 +355,9 @@ func TestCmdDeletedAndUndelete(t *testing.T) {
 	}
 	var want strings.Builder
 	for _, d := range list {
-		fmt.Fprintf(&want, "%s  %s\n", d.DeletedAt.Local().Format(timeLayout), d.Title)
+		fmt.Fprintf(&want, "%s  %d  %s\n", d.DeletedAt.Local().Format(timeLayout), d.ID, d.Title)
 	}
-	if out.String() != want.String() || !strings.HasSuffix(strings.SplitN(out.String(), "\n", 2)[0], "  Old") {
+	if out.String() != want.String() || !strings.HasSuffix(strings.SplitN(out.String(), "\n", 2)[0], fmt.Sprintf("  %d  Old", n.ID)) {
 		t.Errorf("printed:\n%s\nwant:\n%s", out.String(), want.String())
 	}
 
@@ -372,14 +372,79 @@ func TestCmdDeletedAndUndelete(t *testing.T) {
 		t.Errorf("Old = %v, %v", got, err)
 	}
 
-	if err := cmdUndelete(ctx, c, &out, []string{"Old"}); err == nil || err.Error() != `a note titled "Old" already exists` {
-		t.Errorf("title clash err = %v", err)
+	// The first Old is still deleted, and its title is taken now.
+	out.Reset()
+	if err := cmdUndelete(ctx, c, &out, []string{"Old"}); err != nil {
+		t.Fatal(err)
+	}
+	if out.String() != "undeleted \"Old\" (now titled \"Old (revived)\")\n" {
+		t.Errorf("printed %q", out.String())
 	}
 	if err := cmdUndelete(ctx, c, &out, []string{"Never"}); err == nil || err.Error() != `no deleted note titled "Never"` {
 		t.Errorf("missing err = %v", err)
 	}
 	if err := cmdDeleted(ctx, c, &out, []string{"x"}); err == nil {
 		t.Error("deleted takes no arguments")
+	}
+}
+
+func TestCmdUndeleteByID(t *testing.T) {
+	ctx := context.Background()
+	c := newClient(t)
+	removed := func(body string) string {
+		t.Helper()
+		n, err := c.Create(ctx, body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := c.Delete(ctx, n.ID); err != nil {
+			t.Fatal(err)
+		}
+		return fmt.Sprint(n.ID)
+	}
+	older := removed("# Old\nfirst")
+	removed("# Old\nsecond")
+	removed("# 2026\nyear")
+	live, err := c.Create(ctx, "# Live")
+	if err != nil {
+		t.Fatal(err)
+	}
+	liveID := fmt.Sprint(live.ID)
+
+	for _, tc := range []struct {
+		args []string
+		err  string
+	}{
+		{nil, undeleteUsage},
+		{[]string{"Old", "2026"}, undeleteUsage},
+		{[]string{"--id", older, "Old"}, undeleteUsage},
+		{[]string{"Old", "--id", older}, undeleteUsage},
+		{[]string{"--id", "x"}, undeleteUsage},
+		{[]string{"--id", "99"}, "no deleted note with ID 99"},
+		{[]string{"--id", "0"}, "no deleted note with ID 0"},
+		{[]string{"--id", liveID}, "no deleted note with ID " + liveID},
+		{[]string{older}, `no deleted note titled "` + older + `"`},
+	} {
+		var out bytes.Buffer
+		if err := cmdUndelete(ctx, c, &out, tc.args); err == nil || !strings.Contains(err.Error(), tc.err) || out.Len() > 0 {
+			t.Errorf("undelete %q: err = %v, printed %q, want %q", tc.args, err, out.String(), tc.err)
+		}
+	}
+
+	for _, tc := range []struct {
+		args             []string
+		out, title, body string
+	}{
+		{[]string{"--id", older}, "undeleted \"Old\"\n", "Old", "# Old\nfirst"},
+		{[]string{"2026"}, "undeleted \"2026\"\n", "2026", "# 2026\nyear"},
+	} {
+		var out bytes.Buffer
+		if err := cmdUndelete(ctx, c, &out, tc.args); err != nil || out.String() != tc.out {
+			t.Errorf("undelete %q: printed %q, %v", tc.args, out.String(), err)
+		}
+		if n, err := c.ByTitle(ctx, tc.title); err != nil || n.Body != tc.body {
+			t.Errorf("%s = %+v, %v", tc.title, n, err)
+		}
 	}
 }
 

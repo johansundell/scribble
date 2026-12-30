@@ -106,7 +106,8 @@ type NoteStore interface {
 	AutoLinkNote(ctx context.Context, id, baseRev int64) (*notes.Note, int, error)
 	// DeletedNotes lists deleted notes, most recently deleted first.
 	DeletedNotes(ctx context.Context) ([]notes.DeletedNote, error)
-	// UndeleteNote brings a deleted note back with its last text.
+	// UndeleteNote brings a deleted note back with its last text, and with
+	// " (revived)" after its title when a live note has that title.
 	UndeleteNote(ctx context.Context, id int64) (*notes.Note, error)
 }
 
