@@ -77,6 +77,9 @@ Usage:
                                bring back a deleted note, by title or by its ID
                                in sn deleted; if its title is taken, it gets
                                "(revived)" after it
+  sn news [<text...> | --clear]
+                               show, set or remove the news under the logo of
+                               every instance on the server
   sn completion [bash]         output shell completion script
   sn man                       output this program's man page (man source)
   sn version                   print the client's and the server's versions
@@ -203,7 +206,7 @@ func runWith(stdout io.Writer, args []string) error {
 
 	cmd, rest := args[0], args[1:]
 	switch cmd {
-	case "show", "cat", "restore", "import":
+	case "show", "cat", "restore", "import", "news":
 		// These have flags, and parseFlags handles --.
 	default:
 		if len(rest) > 0 && rest[0] == "--" {
@@ -284,6 +287,8 @@ func runWith(stdout io.Writer, args []string) error {
 		return cmdDeleted(ctx, c, stdout, rest)
 	case "undelete":
 		return cmdUndelete(ctx, c, stdout, rest)
+	case "news":
+		return cmdNews(ctx, c, stdout, rest)
 	}
 	return fmt.Errorf("unknown command %q (try: sn help)", cmd)
 }

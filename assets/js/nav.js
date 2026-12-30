@@ -96,6 +96,11 @@
 		// Phones show the note pane only with has-note.
 		document.querySelector(".app-main").className = main.className;
 		document.title = doc.title;
+		// The news (#347) may be new, or gone.
+		var old = document.querySelector(".app-news");
+		var news = doc.querySelector(".app-news");
+		if (old) old.remove();
+		if (news) document.querySelector(".app-header").after(document.importNode(news, true));
 		// On phones the page scrolls, not the note pane.
 		window.scrollTo(0, 0);
 		// For the scripts already loaded, such as note.js.

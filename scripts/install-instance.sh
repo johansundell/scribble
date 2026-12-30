@@ -214,6 +214,8 @@ SETUP_TOKEN=$SETUP_TOKEN
 TRUSTED_PROXIES=127.0.0.1
 WEB_TOTP_SECRET=$WEB_TOTP_SECRET
 SESSION_SECRET=$SESSION_SECRET
+# The news row, shared by the instances. NEWS_NAME=<name> says who posts here.
+NEWS_FILE=/var/lib/scribble/news
 EOF
 
 # A copy, because the server reads the .env beside its binary.

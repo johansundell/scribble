@@ -64,6 +64,21 @@ The `cd` matters: the server reads a `.env` in the current folder before its own
 
 The next morning, `journalctl -t scribble-isabel-backup` shows the first scheduled one. The archives are on the same disk as the notes, so copy them off the server too. If the server already [copies its backups to S3](deploy-vps.md#10-copy-the-backups-to-s3), this instance is included.
 
+### News
+
+The instances on the VPS share one line of news, shown under the logo in the web app. Whoever has an instance can set it with `sn news "Pizza on Friday"`. It is in the file that `NEWS_FILE` names, and the server creates its folder.
+
+The script sets `NEWS_FILE` for a new instance. An instance installed before that needs the line in its `.env`, for example `/opt/scribble-isabel/.env`. For either, add `NEWS_NAME` by hand to show who posted the news:
+
+```sh
+NEWS_FILE=/var/lib/scribble/news
+NEWS_NAME=Isabel
+```
+
+Then run `sudo systemctl restart scribble-isabel`. For the main server, change `/opt/scribble/.env` and restart `scribble-server`. The path must be the same in every instance.
+
+**Check:** `sn news "Hello"` prints the news with the name and the time, and the web app of each instance shows it after a reload. `sn news --clear` removes it.
+
 ### If it fails
 
 - **`nothing was changed`.** The script checks the name, the address and the server before it starts. The line above says what is wrong, for example that the name or the address is already in use.

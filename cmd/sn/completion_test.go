@@ -268,6 +268,13 @@ if [[ "${COMPREPLY[*]}" != 'Groceries' ]]; then
     echo "title after appendcode failed: expected 'Groceries', got '${COMPREPLY[*]}'"
     exit 19
 fi
+
+# 18. news completes its flag
+run_comp "sn" "news" "--"
+if [[ "${COMPREPLY[*]}" != '--clear' ]]; then
+    echo "news completion failed: expected '--clear', got '${COMPREPLY[*]}'"
+    exit 26
+fi
 `
 
 	cmd := exec.Command("bash", "-c", bashTest)

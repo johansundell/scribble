@@ -265,6 +265,22 @@ func TestLoadSettings_Timeout(t *testing.T) {
 	}
 }
 
+func TestLoadSettings_News(t *testing.T) {
+	defer loadSettings()
+	t.Setenv("NEWS_FILE", "")
+	t.Setenv("NEWS_NAME", "")
+	loadSettings()
+	if settings.NewsFile != "" || settings.NewsName != "" {
+		t.Errorf("defaults: NewsFile = %q, NewsName = %q", settings.NewsFile, settings.NewsName)
+	}
+	t.Setenv("NEWS_FILE", "/var/lib/scribble/news")
+	t.Setenv("NEWS_NAME", " Johan ")
+	loadSettings()
+	if settings.NewsFile != "/var/lib/scribble/news" || settings.NewsName != "Johan" {
+		t.Errorf("NewsFile = %q, NewsName = %q", settings.NewsFile, settings.NewsName)
+	}
+}
+
 func TestLoadSettings_Web(t *testing.T) {
 	load := func(content string) types.AppSettings {
 		defer unsetEnv("WEB_PIN", "WEB_TOTP_SECRET", "SESSION_SECRET", "WEB_SESSION_TIMEOUT", "TRUSTED_PROXIES", "COOKIE_SECURE", "WEB_LOGIN_HINT", "WEB_SETUP_HINT", "PUBLIC_DEMO")()

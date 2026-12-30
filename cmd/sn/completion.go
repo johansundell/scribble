@@ -30,7 +30,7 @@ _sn() {
         cword=$COMP_CWORD
     fi
 
-    local commands="new show cat edit append appendcode ls search links backlinks projects pin unpin rename autolink export import rm history diff restore deleted undelete completion man version login logout help"
+    local commands="new show cat edit append appendcode ls search links backlinks projects pin unpin rename autolink export import rm history diff restore deleted undelete news completion man version login logout help"
 
     if [[ $cword -eq 1 ]]; then
         COMPREPLY=( $(compgen -W "$commands" -- "$cur") )
@@ -63,6 +63,11 @@ _sn() {
         import|export)
             compopt -o default 2>/dev/null || true
             COMPREPLY=()
+            ;;
+        news)
+            if [[ $cword -eq 2 && "$cur" == -* ]]; then
+                COMPREPLY=( $(compgen -W "--clear" -- "$cur") )
+            fi
             ;;
         completion)
             if [[ $cword -eq 2 ]]; then

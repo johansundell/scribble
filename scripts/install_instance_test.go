@@ -175,6 +175,7 @@ func TestInstallInstance(t *testing.T) {
 		"SETUP_TOKEN":     `^[0-9a-f]{32}$`,
 		"SESSION_SECRET":  `^[0-9a-f]{64}$`,
 		"WEB_TOTP_SECRET": `^[A-Z2-7]{32}$`,
+		"NEWS_FILE":       `^/var/lib/scribble/news$`,
 	} {
 		if !regexp.MustCompile(want).MatchString(env[key]) {
 			t.Errorf("%s is %q, want a match of %s", key, env[key], want)
@@ -235,6 +236,7 @@ func TestInstallInstanceNginxSiteMatchesDocs(t *testing.T) {
 	}
 }
 
+// Only NEWS_FILE is the same (ADR 19).
 func TestInstallInstanceSharesNothing(t *testing.T) {
 	t.Parallel()
 	v := newInstanceVPS(t)

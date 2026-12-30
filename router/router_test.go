@@ -250,6 +250,9 @@ func TestGetRoutes(t *testing.T) {
 		"ExportNotes": {method: "GET", pattern: "/export", useAuth: true, checkClient: true},
 		"ImportNotes": {method: "POST", pattern: "/import", useAuth: true, checkClient: true},
 		"UploadImage": {method: "POST", pattern: "/images", useAuth: true, checkClient: true},
+		"GetNews":     {method: "GET", pattern: "/news", useAuth: true, checkClient: true},
+		"PutNews":     {method: "PUT", pattern: "/news", useAuth: true, checkClient: true},
+		"DeleteNews":  {method: "DELETE", pattern: "/news", useAuth: true, checkClient: true},
 		// Share links over the API (#142): the same rules.
 		"GetShare":        {method: "GET", pattern: "/notes/:id/share", useAuth: true, checkClient: true},
 		"ShareNote":       {method: "POST", pattern: "/notes/:id/share", useAuth: true, checkClient: true},

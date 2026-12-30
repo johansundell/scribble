@@ -71,6 +71,10 @@ func GetRoutes(handler *handlers.Handler) Routes {
 		Route{Name: "ImportNotes", Method: "POST", Pattern: "/import", HandlerFunc: handler.ImportNotes, UseAuth: true, CheckClient: true},
 		// An image for a note (#279, ADR 16).
 		Route{Name: "UploadImage", Method: "POST", Pattern: handlers.APIImagesPath, HandlerFunc: handler.UploadImage, UseAuth: true, CheckClient: true},
+		// The news row, shared by the instances on a server (#347).
+		Route{Name: "GetNews", Method: "GET", Pattern: "/news", HandlerFunc: handler.GetNews, UseAuth: true, CheckClient: true},
+		Route{Name: "PutNews", Method: "PUT", Pattern: "/news", HandlerFunc: handler.PutNews, UseAuth: true, CheckClient: true},
+		Route{Name: "DeleteNews", Method: "DELETE", Pattern: "/news", HandlerFunc: handler.DeleteNews, UseAuth: true, CheckClient: true},
 		// The web app (Web: registered only when WEB_TOTP_SECRET is set). It
 		// logs in with an authenticator code, not a static token, and is never
 		// request-logged: the log would copy codes, tokens and note bodies.

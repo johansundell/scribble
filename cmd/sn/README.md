@@ -176,6 +176,7 @@ stderr as `sn: <message>`.
 | `restore [-y] <title> <rev>` | make an old version of a note its current text |
 | `deleted` | list deleted notes, most recently deleted first |
 | `undelete <title>` or `--id <id>` | bring back a deleted note |
+| `news [<text...>]` or `--clear` | show, set or remove the news under the web app's logo |
 | `completion [bash]` | output shell completion script |
 | `man` | output the man page (man source) |
 | `version` | print the client's and the server's versions and API levels, and the server's schema version |
@@ -509,6 +510,27 @@ undeleted "Shopping list" (now titled "Shopping list (revived)")
 
 It fails with `no deleted note titled "..."` or `no deleted note with ID ...`
 when there is none.
+
+### news
+
+With no argument, shows the news: one line of text under the logo of the web
+app, the same on every instance on the server. It ends with the name of who
+posted it, if known, and the local time. With text, sets the news, whoever
+posted the old one. Multiple arguments are joined with spaces. `--clear`
+removes it.
+
+```sh
+$ sn news "Pizza on Friday"
+Pizza on Friday · Johan, 2026-12-30 14:02
+$ sn news
+Pizza on Friday · Johan, 2026-12-30 14:02
+$ sn news --clear
+removed the news
+```
+
+The text is one line of at most 200 characters. Text that starts with `-`
+goes after `--`. If the server has no news set up, the error is
+`news is not set up on this server (NEWS_FILE)`.
 
 ### completion
 

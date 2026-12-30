@@ -18,13 +18,14 @@ import (
 	"sync"
 	"time"
 
+	"github.com/johansundell/scribble/news"
 	"github.com/johansundell/scribble/notes"
 )
 
 // APILevel is the server API level this client is written for. The CLI and
 // the GUI share it. Raise it with the server's when the client starts using
 // what a new level adds (ADR 8).
-const APILevel = 12
+const APILevel = 13
 
 // ReleasesURL is where the latest release can be downloaded.
 const ReleasesURL = "https://github.com/johansundell/scribble/releases/latest"
@@ -501,6 +502,35 @@ func (c *Client) UploadImage(ctx context.Context, name string, data []byte) (str
 		return "", err
 	}
 	return out.URL, nil
+}
+
+// News returns the news that the server's instances share (#347), or nil when
+// there is none. It and the two calls below need server API level 13, and
+// the server refuses them with 501 while its NEWS_FILE is unset.
+func (c *Client) News(ctx context.Context) (*news.Item, error) {
+	var it news.Item
+	if err := c.do(ctx, "GET", "/news", nil, nil, &it); err != nil {
+		return nil, err
+	}
+	if it.Text == "" { // 204
+		return nil, nil
+	}
+	return &it, nil
+}
+
+// SetNews replaces the news with text and returns it as the server saved it.
+// The *Error of a refused text (400) says what is wrong with it.
+func (c *Client) SetNews(ctx context.Context, text string) (*news.Item, error) {
+	var it news.Item
+	if err := c.do(ctx, "PUT", "/news", nil, map[string]string{"text": text}, &it); err != nil {
+		return nil, err
+	}
+	return &it, nil
+}
+
+// ClearNews removes the news.
+func (c *Client) ClearNews(ctx context.Context) error {
+	return c.do(ctx, "DELETE", "/news", nil, nil, nil)
 }
 
 // sendAuthed sends req with the token and turns a non-2xx answer into an
