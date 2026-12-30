@@ -30,7 +30,7 @@ _sn() {
         cword=$COMP_CWORD
     fi
 
-    local commands="new show cat edit append appendcode ls search links backlinks projects pin unpin rename autolink export import rm history diff restore deleted undelete news completion man version login logout help"
+    local commands="new show cat edit append appendcode ls search links backlinks projects pin unpin rename autolink share export import rm history diff restore deleted undelete news completion man version login logout help"
 
     if [[ $cword -eq 1 ]]; then
         COMPREPLY=( $(compgen -W "$commands" -- "$cur") )
@@ -47,6 +47,18 @@ _sn() {
         edit|append|appendcode|links|backlinks|autolink|rm|history|diff|rename|pin|unpin)
             if [[ $cword -eq 2 ]]; then
                 _sn_complete_titles "$cur" "$(sn ls 2>/dev/null)"
+            fi
+            ;;
+        share)
+            # --expires=7d arrives as --expires, =, 7d.
+            local flag="$prev"
+            [[ "$prev" == "=" ]] && flag="${words[cword-2]}"
+            if [[ "$flag" == -expires || "$flag" == --expires ]]; then
+                COMPREPLY=( $(compgen -W "1h 1d 7d 30d never" -- "${cur#=}") )
+            elif _sn_at_first_arg; then
+                _sn_complete_titles "$cur" "$(sn ls 2>/dev/null)"
+            elif [[ "$cur" == -* ]]; then
+                COMPREPLY=( $(compgen -W "--expires --edit --stop" -- "$cur") )
             fi
             ;;
         undelete)
@@ -85,9 +97,9 @@ _sn() {
 }
 
 # _sn_at_first_arg succeeds when the word being completed is the first
-# argument of show, cat, restore or undelete, the commands that take flags.
-# Flags before it are skipped, with the value of -r; after --, a word that
-# starts with - is an argument too.
+# argument of show, cat, restore, share or undelete, the commands that take
+# flags. Flags before it are skipped, with the value of -r and --expires;
+# after --, a word that starts with - is an argument too.
 _sn_at_first_arg() {
     local i args=0 dashdash=0
     for (( i=2; i<cword; i++ )); do
@@ -96,7 +108,7 @@ _sn_at_first_arg() {
                 --) dashdash=1; continue ;;
                 # -r=3 arrives as -r, =, 3.
                 =) (( i++ )); continue ;;
-                -r|--r) [[ "${words[i+1]}" == "=" ]] || (( i++ )); continue ;;
+                -r|--r|-expires|--expires) [[ "${words[i+1]}" == "=" ]] || (( i++ )); continue ;;
                 -*) continue ;;
             esac
         fi

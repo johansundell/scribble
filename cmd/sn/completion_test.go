@@ -114,8 +114,8 @@ run_comp() {
 
 # 1. Complete top-level subcommands
 run_comp "sn" "sh"
-if [[ "${COMPREPLY[*]}" != "show" ]]; then
-    echo "subcommand completion failed: expected 'show', got '${COMPREPLY[*]}'"
+if [[ "${COMPREPLY[*]}" != "show share" ]]; then
+    echo "subcommand completion failed: expected 'show share', got '${COMPREPLY[*]}'"
     exit 2
 fi
 
@@ -275,6 +275,31 @@ if [[ "${COMPREPLY[*]}" != '--clear' ]]; then
     echo "news completion failed: expected '--clear', got '${COMPREPLY[*]}'"
     exit 26
 fi
+
+# 19. share completes titles, flags and expiries; --expires=7d arrives as
+# --expires, =, 7d
+while IFS='|' read -r words want; do
+    COMPREPLY=()
+    eval "run_comp sn share $words"
+    if [[ "${COMPREPLY[*]}" != "$want" ]]; then
+        echo "'share $words' failed: expected '$want', got '${COMPREPLY[*]}'"
+        exit 27
+    fi
+done <<'EOF'
+groc|Groceries
+--edit groc|Groceries
+--expires 7d groc|Groceries
+--expires = 7d groc|Groceries
+-- -t|-todo
+Groceries G|
+-|--expires --edit --stop
+Groceries --e|--expires --edit
+--expires ''|1h 1d 7d 30d never
+Groceries --expires 1|1h 1d
+Groceries --expires =|1h 1d 7d 30d never
+Groceries --expires = n|never
+EOF
+[[ $? -eq 0 ]] || exit 27
 `
 
 	cmd := exec.Command("bash", "-c", bashTest)

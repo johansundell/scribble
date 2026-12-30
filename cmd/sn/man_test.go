@@ -14,7 +14,7 @@ import (
 // the bash completion and the README must each name exactly these (#264).
 var commands = []string{
 	"new", "show", "cat", "edit", "append", "appendcode", "ls", "search", "links", "backlinks",
-	"projects", "pin", "unpin", "rename", "autolink", "export", "import",
+	"projects", "pin", "unpin", "rename", "autolink", "share", "export", "import",
 	"rm", "history", "diff", "restore", "deleted", "undelete",
 	"news", "completion", "man", "version", "login", "logout",
 }

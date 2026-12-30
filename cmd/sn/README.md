@@ -42,8 +42,7 @@ go build -o sn ./cmd/sn
 
 ## Configuration
 
-Apart from `show -r`, `restore -y`, `undelete --id` and `import --overwrite`,
-the commands have no flags of their own. Log in once with a code from the authenticator
+Most commands have no flags of their own. Log in once with a code from the authenticator
 app you set up for the web app
 ([ADR 14](../../docs/adr/0014-oauth2-api-authentication.md)):
 
@@ -170,6 +169,7 @@ stderr as `sn: <message>`.
 | `pin <title>`, `unpin <title>` | keep a note at the top of lists, or stop |
 | `rename <title> <new>` | retitle a note and fix `[[links]]` to it |
 | `autolink <title>` | turn mentions of other note titles into `[[links]]` |
+| `share <title> [--edit] [--expires <time>]`, or with `--stop` | print, make or stop a note's public link |
 | `export [file.zip]` | save every note as `<title>.md` in a ZIP archive |
 | `import [--overwrite] <path...>` | import ZIP archives of notes, and Tomboy `.note` XML files or directories |
 | `rm <title>` | delete a note |
@@ -235,7 +235,7 @@ sn show -r r3 Ideas > ideas-r3.md
 If the note has no such revision, the error is
 `no revision r3 of "Ideas" (see: sn history Ideas)`.
 
-Because `show`, `cat`, `restore` and `undelete` take flags, a title that starts with `-` goes
+Because `show`, `cat`, `restore`, `share` and `undelete` take flags, a title that starts with `-` goes
 after `--`: `sn show -- -todo`.
 
 ### edit
@@ -358,6 +358,41 @@ nothing is linked.
 ```sh
 sn autolink "Work log"
 ```
+
+### share
+
+Prints a note's view link: anyone with it can read the note without logging
+in. If the note has no working link, `share` makes one that never expires. A
+link that works already is printed as it is, with the expiry it has.
+
+```sh
+$ sn share "Shopping list" --expires 7d
+https://notes.example.com/s/32f7…
+expires 2027-01-06 14:02
+```
+
+- `--expires 1h`, `1d`, `7d`, `30d` or `never` sets when the link expires,
+  from now. If the note has a working link, the link stays the same and only
+  its expiry changes.
+- `--edit` does the same for the edit link, with which anyone can also change
+  the note. A new edit link expires after 1 day unless you give `--expires`.
+  The two links don't affect each other.
+- `--stop` stops the view link, and `--stop --edit` the edit link, so it no
+  longer opens. Sharing the note again makes a new link. With no working link,
+  it says so.
+
+The flags may come before or after the title. Only the link goes to stdout;
+the expiry (local time) and other messages go to stderr, so you can pipe the
+link:
+
+```sh
+sn share Ideas | clip             # copy the link, on Windows
+sn share Ideas --edit --expires 1h
+sn share Ideas --stop
+```
+
+Pages shared from `sn` have the default style. If the server's web app is off,
+making a link fails with `sharing is not available on this server`.
 
 ### export
 
@@ -540,7 +575,8 @@ public demo, the error is `news is not set up on this server`.
 Outputs the shell completion script for bash. Does not require `SCRIBBLE_TOKEN`.
 
 It completes commands, note titles (also after `show -r <rev>` and
-`restore -y`), deleted notes' titles for `undelete`, and projects.
+`restore -y`), deleted notes' titles for `undelete`, the flags and expiries of
+`share`, and projects.
 
 ```sh
 # Load in your current shell:

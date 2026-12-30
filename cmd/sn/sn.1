@@ -129,6 +129,43 @@ List the notes that link to a note.
 .B sn autolink \fItitle\fR
 Turn plain mentions of other notes' titles in a note into [[links]] and save
 it.
+.SS Sharing
+.TP
+.B sn share \fItitle\fR [\fB\-\-edit\fR] [\fB\-\-expires\fR \fItime\fR | \fB\-\-stop\fR]
+Print a note's view link, with which anyone can read the note without logging
+in.
+If the note has no working link, make one that never expires.
+A link that works already is printed as it is.
+.IP
+Only the link goes to standard output.
+When it expires, in local time, goes to standard error.
+The page has the default style.
+It is an error to make a link while the server's web app is off.
+The flags may come before or after the title.
+.RS
+.TP
+.BI \-\-expires " time"
+Set when the link expires:
+.BR 1h ,
+.BR 1d ,
+.B 7d
+or
+.B 30d
+from now, or
+.BR never .
+A link that works already stays the same, and only its expiry changes.
+.TP
+.B \-\-edit
+Use the edit link instead, with which anyone can also change the note.
+A new one expires after 1 day, unless
+.B \-\-expires
+is given.
+The two links do not affect each other.
+.TP
+.B \-\-stop
+Stop the link, so that it no longer opens.
+Sharing the note again makes a new link.
+.RE
 .SS History
 .TP
 .B sn history \fItitle\fR
@@ -417,6 +454,15 @@ See what changed in a note, and go back to revision 3:
 sn history "Work log"
 sn diff "Work log" 3
 sn restore "Work log" 3
+.fi
+.RE
+.PP
+Share a note for a week, and stop sharing it:
+.PP
+.RS 4
+.nf
+sn share "Shopping list" \-\-expires 7d
+sn share "Shopping list" \-\-stop
 .fi
 .RE
 .PP

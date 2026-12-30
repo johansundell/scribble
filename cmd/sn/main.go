@@ -60,6 +60,10 @@ Usage:
   sn unpin <title>             let it sort by date again
   sn rename <title> <new>      retitle a note and fix [[links]] to it
   sn autolink <title>          turn mentions of other note titles into [[links]]
+  sn share <title> [--edit] [--expires 1h|1d|7d|30d|never | --stop]
+                               print a public link to read a note, or with --edit
+                               to edit it; makes the link if there is none, sets
+                               when it expires, or stops it
   sn export [file.zip]         save every note as <title>.md in a ZIP archive
                                (default scribble-notes-YYYY-MM-DD.zip)
   sn import [--overwrite] <path...>
@@ -96,6 +100,8 @@ Examples:
   sn diff "Work log" 3 5       what changed from r3 to r5
   sn restore "Work log" r3     make r3 the current text again
   sn deleted                   then: sn undelete "Work log", or --id 12
+  sn share "Work log" --expires 7d
+                               a link to read it that works for 7 days
 
 Environment:
   SCRIBBLE_URL    server address (default https://notes.sudde.net)
@@ -206,7 +212,7 @@ func runWith(stdout io.Writer, args []string) error {
 
 	cmd, rest := args[0], args[1:]
 	switch cmd {
-	case "show", "cat", "restore", "import", "news":
+	case "show", "cat", "restore", "share", "import", "news":
 		// These have flags, and parseFlags handles --.
 	default:
 		if len(rest) > 0 && rest[0] == "--" {
@@ -265,6 +271,8 @@ func runWith(stdout io.Writer, args []string) error {
 		return cmdProjects(ctx, c, os.Stdout, rest)
 	case "autolink":
 		return cmdAutoLink(ctx, c, os.Stdout, rest)
+	case "share":
+		return cmdShare(ctx, c, stdout, os.Stderr, rest)
 	case "export":
 		return cmdExport(ctx, c, stdout, rest, time.Now())
 	case "import":
