@@ -14,8 +14,9 @@ import (
 
 // The news row under the logo (#347), shared by the instances on a server.
 
-// msgNewsOff is the answer while NEWS_FILE is unset. sn shows it as it is.
-const msgNewsOff = "news is not set up on this server (NEWS_FILE)"
+// msgNewsOff is the answer while NEWS_FILE is unset, and on a public demo. sn
+// shows it as it is.
+const msgNewsOff = "news is not set up on this server"
 
 // WithNews turns on the news on b. A nil b leaves it off. l gets the errors
 // of reading it for a page.

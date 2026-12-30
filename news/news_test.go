@@ -82,7 +82,8 @@ func TestPostChecksTheText(t *testing.T) {
 
 // A broken file is an error, never news, and new news repairs it.
 func TestBrokenFile(t *testing.T) {
-	for name, content := range map[string]string{"empty": "", "not JSON": "Pizza", "no text": "{}", "two lines": `{"text":"a\nb"}`} {
+	for name, content := range map[string]string{"empty": "", "not JSON": "Pizza", "no text": `{"time":"2026-12-30T12:00:00Z"}`,
+		"two lines": `{"text":"a\nb","time":"2026-12-30T12:00:00Z"}`, "no time": `{"text":"Pizza"}`} {
 		t.Run(name, func(t *testing.T) {
 			path := filepath.Join(t.TempDir(), "news")
 			if err := os.WriteFile(path, []byte(content), 0o644); err != nil {

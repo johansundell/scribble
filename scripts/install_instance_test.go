@@ -236,8 +236,8 @@ func TestInstallInstanceNginxSiteMatchesDocs(t *testing.T) {
 	}
 }
 
-// Only NEWS_FILE is the same (ADR 19).
-func TestInstallInstanceSharesNothing(t *testing.T) {
+// Instances share the news and nothing else (ADR 19).
+func TestInstallInstanceSharesOnlyTheNews(t *testing.T) {
 	t.Parallel()
 	v := newInstanceVPS(t)
 	v.mustRun("anna", "anna.example.com")
@@ -248,6 +248,9 @@ func TestInstallInstanceSharesNothing(t *testing.T) {
 		if a[key] == b[key] {
 			t.Errorf("both instances have %s=%s", key, a[key])
 		}
+	}
+	if a["NEWS_FILE"] != b["NEWS_FILE"] {
+		t.Errorf("the instances have different news: %q and %q", a["NEWS_FILE"], b["NEWS_FILE"])
 	}
 	site := v.read(filepath.Join(v.etc, "nginx/sites-enabled/scribble-anna-work"))
 	if !strings.Contains(site, "upstream scribble_anna_work {") {

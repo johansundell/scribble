@@ -506,7 +506,7 @@ func (c *Client) UploadImage(ctx context.Context, name string, data []byte) (str
 
 // News returns the news that the server's instances share (#347), or nil when
 // there is none. It and the two calls below need server API level 13, and
-// the server refuses them with 501 while its NEWS_FILE is unset.
+// the server refuses them with 501 while it has no news set up.
 func (c *Client) News(ctx context.Context) (*news.Item, error) {
 	var it news.Item
 	if err := c.do(ctx, "GET", "/news", nil, nil, &it); err != nil {

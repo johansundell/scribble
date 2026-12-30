@@ -68,6 +68,9 @@ func (b *Board) Get() (*Item, error) {
 	if it.Text, err = checkText(it.Text); err != nil {
 		return nil, fmt.Errorf("read the news in %s: %w", b.path, err)
 	}
+	if it.Time.IsZero() {
+		return nil, fmt.Errorf("read the news in %s: it has no time", b.path)
+	}
 	return &it, nil
 }
 
