@@ -282,7 +282,7 @@ available".
 | GET | `/export` | every live note as a ZIP archive (`application/zip`, `scribble-notes-YYYY-MM-DD.zip`); see [Export and import](#export-and-import) |
 | POST | `/import` | `multipart/form-data` with the archive as `file` and optional `overwrite=true`; returns `{"imported": 2, "skipped": 1}`. **400** if it isn't a ZIP archive, a note in it is over 4 MB or an image in it is refused (see [Images](#images)), **413** over 512 MB |
 | POST | `/images` | stores an [image](#images) for a note: `multipart/form-data` with the image as `file`; returns `{"url": "/images/<sha256>.<ext>"}`. **415** if it isn't PNG, JPEG, GIF or WebP, **413** over 10 MB, **400** without a file, each with `{"error": "…"}`, as the editors' uploads below, instead of plain text (#279, API level 10). The web app serves the image |
-| GET | `/news` | the [news](#web-app) (#347, API level 13): `{"text": "Pizza on Friday", "name": "Johan", "time": "…"}`, with `name` left out when it isn't known; **204** when there is none. All three answer **501** while `NEWS_FILE` is unset, and on a public demo |
+| GET | `/news` | the [news](#web-app) (#347, API level 13): `{"text": "Pizza on Friday", "name": "Johan", "time": "…"}`, with `name` left out when it isn't known; **204** when there is none. All three answer **501** while `NEWS_FILE` is set but empty, and on a public demo |
 | PUT | `/news` | `{"text": "…"}` replaces the news, on every instance that shares it, and returns it; the server sets the name (`NEWS_NAME`) and the time. **400** unless it is one line of plain text of at most 200 characters |
 | DELETE | `/news` | 204; removes the news |
 
@@ -453,7 +453,7 @@ limit stays. Never set it on a server with notes of your own.
   screens.
 - **News:** one line under the logo, such as `Pizza on Friday · Johan, 30 Dec`,
   the same on every instance on the server. Set it with `sn news`. It shows on
-  logged-in pages only, and needs `NEWS_FILE` in `.env`
+  logged-in pages only. Add `NEWS_NAME` to `.env` to show who posted it
   ([setup](docs/install-instance.md#news)). (#347)
 - **Share links:** Share on a note creates a public, read-only link
   (`/s/<token>`, 128 random bits) and shows it with a Copy link button and a

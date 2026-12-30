@@ -73,7 +73,7 @@ TRUSTED_PROXIES=127.0.0.1
 - A code logs in only once (#172), and every visitor's app makes the same codes, so two visitors who log in within the same 30 seconds may need to wait for the next code.
 - The session secret stays on the VPS. It is not in the repo, because anyone who knows it can make a login cookie.
 - `TRUSTED_PROXIES=127.0.0.1` gives each visitor their own limit of 5 wrong codes in 15 minutes. With `PUBLIC_DEMO=true`, wrong codes never lock web login for everyone, so one visitor can't lock out the rest.
-- The demo has no [news](install-instance.md#news), because anyone could post it to the other instances. The server ignores `NEWS_FILE` when `PUBLIC_DEMO=true`, and says so in the log.
+- The demo has no [news](install-instance.md#news), because anyone could post it to the other instances. The server ignores `NEWS_FILE` when `PUBLIC_DEMO=true`.
 
 **Check:** `ls -l /opt/scribble-demo/.env` shows `-rw-------`.
 

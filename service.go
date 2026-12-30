@@ -296,14 +296,10 @@ func webHandlerOptions(w types.WebSettings, a *auth.Authenticator) []handlers.Op
 }
 
 // newNews is the news that the server's instances share (#347), or nil when
-// NEWS_FILE is unset. A public demo has none: anyone can log in to it, and
+// NEWS_FILE is empty. A public demo has none: anyone can log in to it, and
 // would post to the other instances.
 func newNews(s types.AppSettings) *news.Board {
-	if s.NewsFile == "" {
-		return nil
-	}
-	if s.Web.PublicDemo {
-		logWarning("NEWS_FILE is ignored: a public demo (PUBLIC_DEMO) has no news")
+	if s.NewsFile == "" || s.Web.PublicDemo {
 		return nil
 	}
 	return news.NewBoard(s.NewsFile, s.NewsName)

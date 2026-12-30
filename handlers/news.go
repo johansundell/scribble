@@ -14,7 +14,7 @@ import (
 
 // The news row under the logo (#347), shared by the instances on a server.
 
-// msgNewsOff is the answer while NEWS_FILE is unset, and on a public demo. sn
+// msgNewsOff is the answer while NEWS_FILE is empty, and on a public demo. sn
 // shows it as it is.
 const msgNewsOff = "news is not set up on this server"
 

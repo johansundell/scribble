@@ -175,7 +175,6 @@ func TestInstallInstance(t *testing.T) {
 		"SETUP_TOKEN":     `^[0-9a-f]{32}$`,
 		"SESSION_SECRET":  `^[0-9a-f]{64}$`,
 		"WEB_TOTP_SECRET": `^[A-Z2-7]{32}$`,
-		"NEWS_FILE":       `^/var/lib/scribble/news$`,
 	} {
 		if !regexp.MustCompile(want).MatchString(env[key]) {
 			t.Errorf("%s is %q, want a match of %s", key, env[key], want)
@@ -249,8 +248,11 @@ func TestInstallInstanceSharesOnlyTheNews(t *testing.T) {
 			t.Errorf("both instances have %s=%s", key, a[key])
 		}
 	}
-	if a["NEWS_FILE"] != b["NEWS_FILE"] {
-		t.Errorf("the instances have different news: %q and %q", a["NEWS_FILE"], b["NEWS_FILE"])
+	// Unset, so both use the server's default file (#349).
+	for name, env := range map[string]map[string]string{"anna": a, "anna-work": b} {
+		if v, ok := env["NEWS_FILE"]; ok {
+			t.Errorf("%s has NEWS_FILE=%s, want the default", name, v)
+		}
 	}
 	site := v.read(filepath.Join(v.etc, "nginx/sites-enabled/scribble-anna-work"))
 	if !strings.Contains(site, "upstream scribble_anna_work {") {

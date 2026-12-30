@@ -66,16 +66,17 @@ The next morning, `journalctl -t scribble-isabel-backup` shows the first schedul
 
 ### News
 
-The instances on the VPS share one line of news, shown under the logo in the web app. Whoever has an instance can set it with `sn news "Pizza on Friday"`. It is in the file that `NEWS_FILE` names, and the server creates its folder.
+The instances on the VPS share one line of news, shown under the logo in the web app. Whoever has an instance can set it with `sn news "Pizza on Friday"`. It is in `/var/lib/scribble/news`, and the server creates that folder.
 
-The script sets `NEWS_FILE` for a new instance. An instance installed before that needs the line in its `.env`, for example `/opt/scribble-isabel/.env`. For either, add `NEWS_NAME` by hand to show who posted the news:
+To show who posted the news, add `NEWS_NAME` to the instance's `.env`, for example `/opt/scribble-isabel/.env`:
 
 ```sh
-NEWS_FILE=/var/lib/scribble/news
 NEWS_NAME=Isabel
 ```
 
-Then run `sudo systemctl restart scribble-isabel`. For the main server, change `/opt/scribble/.env` and restart `scribble-server`. The path must be the same in every instance.
+Then run `sudo systemctl restart scribble-isabel`. For the main server, change `/opt/scribble/.env` and restart `scribble-server`.
+
+To keep the news in another file, set `NEWS_FILE` to the same path in every instance. An empty `NEWS_FILE=` turns the news off for that instance.
 
 **Check:** `sn news "Hello"` prints the news with the name and the time, and the web app of each instance shows it after a reload. `sn news --clear` removes it.
 
