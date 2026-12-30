@@ -228,6 +228,23 @@ func TestShare_WebAppOff(t *testing.T) {
 			t.Errorf("sn share %q: %v", args, err)
 		}
 	}
+
+	// The server shows no links now, but --stop still revokes one made
+	// while the web app was on, so it doesn't come back with it.
+	var deleted []string
+	c.HTTP.Transport = roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		if r.Method == http.MethodDelete {
+			deleted = append(deleted, r.URL.Path)
+		}
+		return http.DefaultTransport.RoundTrip(r)
+	})
+	var info bytes.Buffer
+	if err := cmdShare(context.Background(), c, &bytes.Buffer{}, &info, []string{"Ideas", "--stop"}); err != nil {
+		t.Fatal(err)
+	}
+	if len(deleted) != 1 || !strings.HasSuffix(deleted[0], "/share") || info.String() != "\"Ideas\" has no working view link\n" {
+		t.Errorf("--stop sent DELETE %q and said %q", deleted, info.String())
+	}
 }
 
 // A title that starts with - goes after --, and stdout has only the link.

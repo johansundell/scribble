@@ -392,7 +392,7 @@ sn share Ideas --stop
 ```
 
 Pages shared from `sn` have the default style. If the server's web app is off,
-the error is `sharing is not available on this server`.
+making a link fails with `sharing is not available on this server`.
 
 ### export
 

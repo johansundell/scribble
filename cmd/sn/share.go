@@ -80,12 +80,14 @@ func cmdShare(ctx context.Context, c *client.Client, w, info io.Writer, args []s
 		}
 		url, expires := link.of(sh)
 		if *stop {
+			// Also without a working link: while the server's web app is off
+			// it shows none, but one made earlier would work again later.
+			if err := link.unshare(c, ctx, n.ID); err != nil {
+				return explain(err, n.Title)
+			}
 			if url == "" {
 				fmt.Fprintf(info, "%q has no working %s\n", n.Title, link.name)
 				return nil
-			}
-			if err := link.unshare(c, ctx, n.ID); err != nil {
-				return explain(err, n.Title)
 			}
 			fmt.Fprintf(info, "stopped the %s of %q\n", link.name, n.Title)
 			return nil

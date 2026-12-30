@@ -17,7 +17,7 @@ import (
 	"github.com/johansundell/scribble/store"
 )
 
-// Share links over the API (#142, ADR 11), for the desktop app. They are
+// Share links over the API (#142, ADR 11), for the desktop app and sn. They are
 // served by the web app, so while it is off (WEB_TOTP_SECRET unset) no note reads as
 // shared and none can be.
 
