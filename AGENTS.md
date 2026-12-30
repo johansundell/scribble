@@ -55,25 +55,25 @@ This repo is indexed by Gortex. When the `gortex` MCP tools are available, use t
 
 | Area | Description | Explore |
 |------|-------------|---------|
-| Gui 4 Dirs Fyne Io Fyne V2 Test | 1362 symbols | `analyze(operation:"communities", id:"community-35")` |
-| Router 6 Dirs | 1213 symbols | `analyze(operation:"communities", id:"community-136")` |
-| Handlers 8 Dirs Noteerror | 915 symbols | `analyze(operation:"communities", id:"community-58")` |
-| Sn 6 Dirs | 648 symbols | `analyze(operation:"communities", id:"community-159")` |
-| Offline 3 Dirs | 573 symbols | `analyze(operation:"communities", id:"community-121")` |
-| Replica 6 Dirs | 561 symbols | `analyze(operation:"communities", id:"community-124")` |
-| Handlers 8 Dirs Github Com Gin Gonic Gin | 535 symbols | `analyze(operation:"communities", id:"community-59")` |
-| Client 8 Dirs | 483 symbols | `analyze(operation:"communities", id:"community-7")` |
-| Gui 7 Dirs | 479 symbols | `analyze(operation:"communities", id:"community-33")` |
-| Sn 4 Dirs | 470 symbols | `analyze(operation:"communities", id:"community-20")` |
-| Gui 16 Dirs | 459 symbols | `analyze(operation:"communities", id:"community-57")` |
-| Fmsodata 7 Dirs | 430 symbols | `analyze(operation:"communities", id:"community-23")` |
-| Gui 10 Dirs | 382 symbols | `analyze(operation:"communities", id:"community-15")` |
-| Store 2 Dirs Createnote | 362 symbols | `analyze(operation:"communities", id:"community-171")` |
-| Auth 4 Dirs | 359 symbols | `analyze(operation:"communities", id:"community-1")` |
-| Router 1 Dirs | 273 symbols | `analyze(operation:"communities", id:"community-134")` |
-| Gui 9 Dirs | 249 symbols | `analyze(operation:"communities", id:"community-44")` |
-| 8 Dirs Errorf | 235 symbols | `analyze(operation:"communities", id:"community-146")` |
-| 8 Dirs Loadsettings | 228 symbols | `analyze(operation:"communities", id:"community-138")` |
-| Logqueue 1 Dirs | 214 symbols | `analyze(operation:"communities", id:"community-63")` |
+| Router 6 Dirs | 1843 symbols | `analyze(operation:"communities", id:"community-140")` |
+| Gui 4 Dirs Fyne Io Fyne V2 Test | 1727 symbols | `analyze(operation:"communities", id:"community-43")` |
+| Handlers 9 Dirs | 1225 symbols | `analyze(operation:"communities", id:"community-76")` |
+| Store 8 Dirs | 1128 symbols | `analyze(operation:"communities", id:"community-171")` |
+| Sn 13 Dirs | 991 symbols | `analyze(operation:"communities", id:"community-26")` |
+| Gui 6 Dirs Fyne Io Fyne V2 | 917 symbols | `analyze(operation:"communities", id:"community-59")` |
+| Gui 18 Dirs | 908 symbols | `analyze(operation:"communities", id:"community-75")` |
+| Router 15 Dirs | 849 symbols | `analyze(operation:"communities", id:"community-77")` |
+| Sn 8 Dirs | 824 symbols | `analyze(operation:"communities", id:"community-164")` |
+| Gui 6 Dirs Ui | 759 symbols | `analyze(operation:"communities", id:"community-42")` |
+| Offline 3 Dirs | 633 symbols | `analyze(operation:"communities", id:"community-127")` |
+| Gui 15 Dirs | 610 symbols | `analyze(operation:"communities", id:"community-23")` |
+| Replica 4 Dirs | 601 symbols | `analyze(operation:"communities", id:"community-130")` |
+| Gui 10 Dirs | 525 symbols | `analyze(operation:"communities", id:"community-65")` |
+| Client 7 Dirs | 514 symbols | `analyze(operation:"communities", id:"community-10")` |
+| Router 3 Dirs | 510 symbols | `analyze(operation:"communities", id:"community-139")` |
+| 12 Dirs | 476 symbols | `analyze(operation:"communities", id:"community-149")` |
+| Gui 2 Dirs Arrive | 453 symbols | `analyze(operation:"communities", id:"community-32")` |
+| Auth 1 Dirs | 369 symbols | `analyze(operation:"communities", id:"community-1")` |
+| Sn 4 Dirs | 258 symbols | `analyze(operation:"communities", id:"community-24")` |
 
 <!-- gortex:communities:end -->
