@@ -152,7 +152,7 @@ func TestWebDeletedBrowser(t *testing.T) {
 				t.Errorf("note list visible = %v", got)
 			}
 			d.click(".deleted-row button")
-			d.waitPath(notePath(ns[0]))
+			d.waitPath(notePath(ns[0]) + "?undeleted=1")
 			d.wantText(".note-notice", `Undeleted "A deleted note`)
 			d.checkPage("undeleted note")
 		})
