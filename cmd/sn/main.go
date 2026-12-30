@@ -72,8 +72,11 @@ Usage:
                                show what changed between two versions
   sn restore [-y] <title> <rev>
                                make an old version the current text
-  sn deleted                   list deleted notes
-  sn undelete <title>          bring back a deleted note
+  sn deleted                   list deleted notes, with their IDs
+  sn undelete <title> | --id <id>
+                               bring back a deleted note, by title or by its ID
+                               in sn deleted; if its title is taken, it gets
+                               "(revived)" after it
   sn completion [bash]         output shell completion script
   sn man                       output this program's man page (man source)
   sn version                   print the client's and the server's versions
@@ -89,7 +92,7 @@ Examples:
   sn diff "Work log"           what the last change did
   sn diff "Work log" 3 5       what changed from r3 to r5
   sn restore "Work log" r3     make r3 the current text again
-  sn deleted                   then: sn undelete "Work log"
+  sn deleted                   then: sn undelete "Work log", or --id 12
 
 Environment:
   SCRIBBLE_URL    server address (default https://notes.sudde.net)

@@ -395,9 +395,9 @@ func (c *Client) Deleted(ctx context.Context) ([]notes.DeletedNote, error) {
 	return out, c.do(ctx, "GET", "/notes/deleted", nil, nil, &out)
 }
 
-// Undelete brings deleted note id back with its last text. IsTitleTaken(err)
-// is true when a live note has its title, IsNotFound(err) when id is not a
-// deleted note.
+// Undelete brings deleted note id back with its last text. When a live note
+// has its title, it comes back with " (revived)" after it. IsNotFound(err)
+// is true when id is not a deleted note.
 func (c *Client) Undelete(ctx context.Context, id int64) (*notes.Note, error) {
 	var n notes.Note
 	if err := c.do(ctx, "POST", notePath(id, "/undelete"), nil, nil, &n); err != nil {

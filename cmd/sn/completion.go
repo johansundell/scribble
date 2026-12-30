@@ -50,9 +50,9 @@ _sn() {
             fi
             ;;
         undelete)
-            if [[ $cword -eq 2 ]]; then
-                # Drop the date and time each line of deleted starts with.
-                _sn_complete_titles "$cur" "$(sn deleted 2>/dev/null | sed 's/^[^ ]* [^ ]*  //' | sort -u)"
+            if [[ "$prev" != -id && "$prev" != --id ]] && _sn_at_first_arg; then
+                # Drop the date, time and ID each line of deleted starts with.
+                _sn_complete_titles "$cur" "$(sn deleted 2>/dev/null | sed 's/^[^ ]* [^ ]*  [0-9]*  //' | sort -u)"
             fi
             ;;
         projects)
@@ -80,9 +80,9 @@ _sn() {
 }
 
 # _sn_at_first_arg succeeds when the word being completed is the first
-# argument of show, cat or restore, the commands that take flags. Flags before it
-# are skipped, with the value of -r; after --, a word that starts with - is an
-# argument too.
+# argument of show, cat, restore or undelete, the commands that take flags.
+# Flags before it are skipped, with the value of -r; after --, a word that
+# starts with - is an argument too.
 _sn_at_first_arg() {
     local i args=0 dashdash=0
     for (( i=2; i<cword; i++ )); do

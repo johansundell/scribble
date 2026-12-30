@@ -278,7 +278,7 @@ available".
 | GET | `/notes/:id/versions/:rev` | one version with its `body`. **404** if that revision wasn't kept |
 | POST | `/notes/:id/versions/:rev/restore` | optional `{"base_revision": 3}` (**412** as for `PUT`); sets the note's text to that version as a new revision and returns the note. **409** if the old title now belongs to another note, or if the note is deleted (undelete it first) |
 | GET | `/notes/deleted` | deleted notes, most recently deleted first: `id, title, deleted_at` |
-| POST | `/notes/:id/undelete` | brings a deleted note back with its last text and returns it. **409** if a live note has its title, **404** if the id isn't a deleted note |
+| POST | `/notes/:id/undelete` | brings a deleted note back with its last text and returns it. If a live note has its title `X`, it comes back as `X (revived)`, or `X (revived 2)` and so on. **404** if the id isn't a deleted note |
 | GET | `/export` | every live note as a ZIP archive (`application/zip`, `scribble-notes-YYYY-MM-DD.zip`); see [Export and import](#export-and-import) |
 | POST | `/import` | `multipart/form-data` with the archive as `file` and optional `overwrite=true`; returns `{"imported": 2, "skipped": 1}`. **400** if it isn't a ZIP archive, a note in it is over 4 MB or an image in it is refused (see [Images](#images)), **413** over 512 MB |
 | POST | `/images` | stores an [image](#images) for a note: `multipart/form-data` with the image as `file`; returns `{"url": "/images/<sha256>.<ext>"}`. **415** if it isn't PNG, JPEG, GIF or WebP, **413** over 10 MB, **400** without a file, each with `{"error": "…"}`, as the editors' uploads below, instead of plain text (#279, API level 10). The web app serves the image |

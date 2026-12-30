@@ -40,8 +40,8 @@ go build -o sn ./cmd/sn
 
 ## Configuration
 
-Apart from `show -r`, `restore -y` and `import --overwrite`, the commands
-have no flags of their own. Log in once with a code from the authenticator
+Apart from `show -r`, `restore -y`, `undelete --id` and `import --overwrite`,
+the commands have no flags of their own. Log in once with a code from the authenticator
 app you set up for the web app
 ([ADR 14](../../docs/adr/0014-oauth2-api-authentication.md)):
 
@@ -175,7 +175,7 @@ stderr as `sn: <message>`.
 | `diff <title> [<rev> [<rev2>]]` | show what changed between two versions of a note |
 | `restore [-y] <title> <rev>` | make an old version of a note its current text |
 | `deleted` | list deleted notes, most recently deleted first |
-| `undelete <title>` | bring back a deleted note |
+| `undelete <title>` or `--id <id>` | bring back a deleted note |
 | `completion [bash]` | output shell completion script |
 | `man` | output the man page (man source) |
 | `version` | print the client's and the server's versions and API levels, and the server's schema version |
@@ -232,7 +232,7 @@ sn show -r r3 Ideas > ideas-r3.md
 If the note has no such revision, the error is
 `no revision r3 of "Ideas" (see: sn history Ideas)`.
 
-Because `show`, `cat` and `restore` take flags, a title that starts with `-` goes
+Because `show`, `cat`, `restore` and `undelete` take flags, a title that starts with `-` goes
 after `--`: `sn show -- -todo`.
 
 ### edit
@@ -479,26 +479,36 @@ It fails with:
 ### deleted
 
 Lists deleted notes, most recently deleted first, with the local time each
-was deleted.
+was deleted and its ID, for `undelete --id`.
 
 ```sh
 $ sn deleted
-2026-10-20 13:55  Shopping list
-2026-10-12 08:03  Old ideas
+2026-12-30 13:55  30  Shopping list
+2026-12-28 08:03  12  Shopping list
 ```
 
 ### undelete
 
 Brings back the most recently deleted note with that title (ignoring case),
-with the text it had when it was deleted.
+with the text it had when it was deleted. To choose another one, give its ID
+from `sn deleted` with `--id` instead of a title.
 
 ```sh
 sn undelete "Shopping list"
+sn undelete --id 12
 ```
 
-It fails with `no deleted note titled "..."` when there is none, and with
-`a note titled "..." already exists` when a live note has taken the title.
-Rename or delete that note first.
+When a live note has taken the title, the deleted one comes back with
+`(revived)` after its title, or `(revived 2)` and so on when that is taken
+too. The live note, and links to it, stay as they are.
+
+```sh
+$ sn undelete --id 12
+undeleted "Shopping list" (now titled "Shopping list (revived)")
+```
+
+It fails with `no deleted note titled "..."` or `no deleted note with ID ...`
+when there is none.
 
 ### completion
 

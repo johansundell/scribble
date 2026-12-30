@@ -213,8 +213,8 @@ func TestClientHistory(t *testing.T) {
 	}
 	c.Delete(ctx, n.ID)
 	c.Create(ctx, "# thoughts\nnew")
-	if _, err := c.Undelete(ctx, n.ID); !client.IsTitleTaken(err) {
-		t.Errorf("Undelete onto a taken title: want title-taken, got %v", err)
+	if back, err := c.Undelete(ctx, n.ID); err != nil || back.Title != "Thoughts (revived)" {
+		t.Errorf("Undelete onto a taken title: %v %+v", err, back)
 	}
 }
 
