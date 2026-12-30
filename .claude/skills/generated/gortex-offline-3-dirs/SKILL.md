@@ -1,20 +1,22 @@
 ---
 name: gortex-offline-3-dirs
-description: "Work in the offline +3 dirs area — 573 symbols across 7 files (84% cohesion)"
+description: "Work in the offline +3 dirs area — 633 symbols across 9 files (86% cohesion)"
 ---
 
 # offline +3 dirs
 
-573 symbols | 7 files | 84% cohesion
+633 symbols | 9 files | 86% cohesion
 
 ## When to Use
 
 Use this skill when working on files in:
 - ``
 - `gui/export_test.go`
-- `handlers/health_test.go`
+- `gui/pin.go`
+- `notes/note.go`
 - `offline/lock.go`
-- `offline/lock_other.go`
+- `offline/restore_test.go`
+- `offline/share_test.go`
 - `offline/store.go`
 - `offline/store_test.go`
 
@@ -22,42 +24,47 @@ Use this skill when working on files in:
 
 | File | Symbols |
 |------|---------|
-| `` | cmp, Geteuid, IndexFunc, Insert, EqualFold, ... |
-| `gui/export_test.go` | ui, id, PendingForTest |
-| `handlers/health_test.go` | noSchemaStore, Store |
-| `offline/lock.go` | LockedError, Close, PID, Unwrap, Path, ... |
-| `offline/lock_other.go` | f, unlockFile |
-| `offline/store.go` | b, Sync, BaseRevision, version, out, ... |
-| `offline/store_test.go` | ok, t, t, err, s, ... |
+| `` | FormatInt, Clone, Insert |
+| `gui/export_test.go` | id, ui, PendingForTest |
+| `gui/pin.go` | text, index, text, text, n, ... |
+| `notes/note.go` | Edit, ViewExpiresAt, ID, EditExpiresAt, ShareMarks, ... |
+| `offline/lock.go` | Error, e |
+| `offline/restore_test.go` | n, fresh, err, TestSyncAfterARestoreDropsTheNotesItRemoved, archive, ... |
+| `offline/share_test.go` | g, s, t, i, t, ... |
+| `offline/store.go` | shared, edits, err, m, replaced, ... |
+| `offline/store_test.go` | err, ctx, g, r, got, ... |
 
 ## Connected Communities
 
-- **fmsodata +7 dirs** (27 cross-edges)
-- **sn +6 dirs** (17 cross-edges)
-- **gui +10 dirs** (15 cross-edges)
-- **client +8 dirs** (14 cross-edges)
-- **replica +6 dirs** (13 cross-edges)
-- **gui +9 dirs** (11 cross-edges)
-- **handlers +8 dirs · noteError** (9 cross-edges)
-- **client +3 dirs · github.com/johansundell/scribbl…** (6 cross-edges)
-- **. +8 dirs · loadSettings** (3 cross-edges)
-- **router +6 dirs** (3 cross-edges)
-- **handlers +8 dirs · github.com/gin-gonic/gin** (3 cross-edges)
-- **notes +7 dirs** (2 cross-edges)
-- **offline +2 dirs** (2 cross-edges)
-- **. +2 dirs · TestStop_DrainsRequestLogs** (1 cross-edges)
-- **gui +16 dirs** (1 cross-edges)
-- **auth +5 dirs** (1 cross-edges)
-- **store +2 dirs · CreateNote** (1 cross-edges)
-- **gui +7 dirs** (1 cross-edges)
-- **sn +4 dirs** (1 cross-edges)
-- **. +3 dirs · readAll** (1 cross-edges)
-- **offline** (1 cross-edges)
+- **router +6 dirs** (29 cross-edges)
+- **sn +8 dirs** (22 cross-edges)
+- **client +7 dirs** (17 cross-edges)
+- **gui +15 dirs** (14 cross-edges)
+- **gui +4 dirs · fyne.io/fyne/v2/test** (11 cross-edges)
+- **replica +4 dirs** (8 cross-edges)
+- **. +12 dirs** (7 cross-edges)
+- **gui +10 dirs** (6 cross-edges)
+- **sn +4 dirs** (5 cross-edges)
+- **gui +6 dirs · UI** (5 cross-edges)
+- **. +1 dirs · put** (2 cross-edges)
+- **notes · TitleOf** (2 cross-edges)
+- **router +15 dirs** (2 cross-edges)
+- **notes +3 dirs** (2 cross-edges)
+- **sn +13 dirs** (2 cross-edges)
+- **gui +18 dirs** (1 cross-edges)
+- **notes · Links** (1 cross-edges)
+- **notes +1 dirs · HasProject** (1 cross-edges)
+- **store +8 dirs** (1 cross-edges)
+- **handlers +9 dirs** (1 cross-edges)
+- **. +1 dirs · restoreShown** (1 cross-edges)
+- **client +2 dirs** (1 cross-edges)
+- **offline +1 dirs** (1 cross-edges)
+- **gui +6 dirs · fyne.io/fyne/v2** (1 cross-edges)
 
 ## How to Explore
 
 ```
-analyze(operation:"communities", id:"community-121")
+analyze(operation:"communities", id:"community-127")
 explore(operation:"context", task:"understand offline +3 dirs", format:"gcx")
 ```
 
