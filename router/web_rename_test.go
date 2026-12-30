@@ -48,7 +48,7 @@ func TestWebRename_Buttons(t *testing.T) {
 	wantBody(t, w, http.StatusOK,
 		fmt.Sprintf(`href="/note/%d/rename?project=work"`, n.ID), ">Rename<",
 		fmt.Sprintf(`href="/note/%d/delete?project=work"`, n.ID), ">Delete<",
-		`data-confirm="Delete &#34;Alpha&#34;? This cannot be undone."`, "/assets/js/note.js",
+		`data-confirm="Delete &#34;Alpha&#34;? You can bring it back from Deleted notes."`, "/assets/js/note.js",
 	)
 
 	// The editor offers Rename while nothing is unsaved, and not after a
@@ -116,7 +116,7 @@ func TestWebRename_Delete(t *testing.T) {
 
 	w := e.do(get(deletePath(n)+"?project=work", c))
 	wantBody(t, w, http.StatusOK,
-		"Delete &#34;Doomed &lt;b&gt;&#34;? This cannot be undone.",
+		"Delete &#34;Doomed &lt;b&gt;&#34;? You can bring it back from Deleted notes.",
 		fmt.Sprintf(`action="/note/%d/delete?project=work"`, n.ID), `method="post"`, ">Delete</button>",
 		fmt.Sprintf(`href="/note/%d?project=work"`, n.ID), ">Cancel<",
 	)

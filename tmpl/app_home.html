@@ -9,6 +9,7 @@ a note, the list otherwise. */}}
 		<div class="list-actions">
 			<a class="button" href="/new{{$filter}}" data-filtered="new" data-shortcut="new">New</a>
 			<a class="button" href="/shared{{$filter}}" data-filtered="shared">Shared links</a>
+			<a class="button" href="/deleted{{$filter}}" data-filtered="deleted">Deleted notes</a>
 		</div>
 		{{/* Without JavaScript the form is sent with Enter or Filter; list.js
 		filters while typing and swaps in the list, so the open note stays. */}}
@@ -91,7 +92,7 @@ a note, the list otherwise. */}}
 				</details>
 			</div>
 			{{- end}}
-			{{- if or (and .Note (not .Message)) .History .SharedLinks}}
+			{{- if or (and .Note (not .Message)) .History .SharedLinks .Deleted}}
 			<script src="/assets/js/note.js" defer></script>
 			{{- end}}
 			{{- if and .Note (not .Message)}}
@@ -226,6 +227,33 @@ a note, the list otherwise. */}}
 			<script src="/assets/js/share.js" defer></script>
 			{{- else}}
 			<p class="muted">No notes are shared. To share one, open it and choose Share.</p>
+			{{- end}}
+		</div>
+		{{- else if .Deleted}}
+		{{/* The Deleted notes page (#344), most recently deleted first. The
+		note's ID is posted, so two with the same title can be told apart. */}}
+		<div class="deleted-notes">
+			<h1>Deleted notes</h1>
+			{{- with .Notice}}
+			<p class="{{if .Error}}editor-error{{else}}note-notice{{end}}" role="{{if .Error}}alert{{else}}status{{end}}">{{.Text}}</p>
+			{{- end}}
+			{{- if .Deleted.Rows}}
+			<ul>
+				{{- range .Deleted.Rows}}
+				<li class="deleted-row">
+					<div class="deleted-about">
+						<span class="deleted-title">{{.Title}}</span>
+						<span class="muted">Deleted {{timeTag .DeletedAt}}</span>
+					</div>
+					<form method="post" action="{{$.Deleted.Action}}" class="editor-buttons" data-filtered="undelete-{{.ID}}">
+						<input type="hidden" name="id" value="{{.ID}}" />
+						<button type="submit" class="button">Undelete</button>
+					</form>
+				</li>
+				{{- end}}
+			</ul>
+			{{- else}}
+			<p class="muted">No deleted notes.</p>
 			{{- end}}
 		</div>
 		{{- else if .History}}{{with .History}}

@@ -95,6 +95,9 @@ func GetRoutes(handler *handlers.Handler) Routes {
 		// Every working view and edit link, each with a way to stop it (#324).
 		Route{Name: "AppSharedLinks", Method: "GET", Pattern: handlers.SharedLinksPath, HandlerFunc: handler.AppSharedLinks, Web: true, UseSession: true},
 		Route{Name: "AppStopSharing", Method: "POST", Pattern: handlers.SharedLinksPath, HandlerFunc: handler.AppStopSharing, Web: true, UseSession: true},
+		// The deleted notes, each with a way to bring it back (#344).
+		Route{Name: "AppDeleted", Method: "GET", Pattern: handlers.DeletedPath, HandlerFunc: handler.AppDeleted, Web: true, UseSession: true},
+		Route{Name: "AppUndelete", Method: "POST", Pattern: handlers.DeletedPath, HandlerFunc: handler.AppUndelete, Web: true, UseSession: true},
 		Route{Name: "AppPin", Method: "POST", Pattern: handlers.NotePrefix + ":id/pin", HandlerFunc: handler.AppPin, Web: true, UseSession: true},
 		Route{Name: "AppAutoLink", Method: "POST", Pattern: handlers.NotePrefix + ":id/autolink", HandlerFunc: handler.AppAutoLink, Web: true, UseSession: true},
 		Route{Name: "AppTick", Method: "POST", Pattern: handlers.NotePrefix + ":id/task", HandlerFunc: handler.AppTick, Web: true, UseSession: true},
