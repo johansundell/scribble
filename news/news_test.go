@@ -1,6 +1,7 @@
 package news
 
 import (
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -100,6 +101,33 @@ func TestBrokenFile(t *testing.T) {
 				t.Errorf("after Post: %+v", it)
 			}
 		})
+	}
+}
+
+// News is gone MaxAge after it was posted, and posting it again brings it back.
+func TestNewsExpires(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "news")
+	b := NewBoard(path, "")
+	for _, tc := range []struct {
+		age   time.Duration
+		shown bool
+	}{{MaxAge - time.Minute, true}, {MaxAge, false}, {10 * MaxAge, false}} {
+		raw, err := json.Marshal(Item{Text: "Pizza", Time: time.Now().Add(-tc.age)})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, raw, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		if it := mustGet(t, b); (it != nil) != tc.shown {
+			t.Errorf("news that is %v old: %+v, want shown = %v", tc.age, it, tc.shown)
+		}
+	}
+	if _, err := b.Post("Pizza"); err != nil {
+		t.Fatal(err)
+	}
+	if it := mustGet(t, b); it == nil {
+		t.Error("no news after it was posted again")
 	}
 }
 

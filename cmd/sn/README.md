@@ -528,7 +528,8 @@ $ sn news --clear
 removed the news
 ```
 
-The text is one line of at most 200 characters. Text that starts with `-`
+The text is one line of at most 200 characters. The news is gone 5 days after
+it was posted; post it again to show it longer. Text that starts with `-`
 goes after `--`. If the server has the news turned off, or is a
 public demo, the error is `news is not set up on this server`.
 

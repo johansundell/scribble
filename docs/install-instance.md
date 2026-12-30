@@ -66,7 +66,7 @@ The next morning, `journalctl -t scribble-isabel-backup` shows the first schedul
 
 ### News
 
-The instances on the VPS share one line of news, shown under the logo in the web app. Whoever has an instance can set it with `sn news "Pizza on Friday"`. It is in `/var/lib/scribble/news`, and the server creates that folder.
+The instances on the VPS share one line of news, shown under the logo in the web app. Whoever has an instance can set it with `sn news "Pizza on Friday"`. It shows for 5 days, or until someone replaces or removes it. It is in `/var/lib/scribble/news`, and the server creates that folder.
 
 To show who posted the news, add `NEWS_NAME` to the instance's `.env`, for example `/opt/scribble-isabel/.env`:
 
