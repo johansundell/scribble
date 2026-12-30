@@ -26,7 +26,9 @@ page cannot be installed, the script says so and installs only `sn`.
 
 On Windows, download
 `scribble_<version>_windows_amd64.tar.gz` from
-https://github.com/johansundell/scribble/releases/latest.
+https://github.com/johansundell/scribble/releases/latest and put `sn.exe` on
+your PATH. [Install sn on Windows](../../docs/install-sn-windows.md) shows
+each step, with screenshots.
 
 ## Build
 

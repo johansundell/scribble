@@ -83,6 +83,7 @@ SETUP_TOKEN=change-me PORT=:8080 SQLITE_PATH=./scribble.db go run .
 # CLI: install the latest sn on Linux or macOS (needs no Go; sudo if
 # /usr/local/bin isn't writable), or build it here with make build-cli
 curl -fsSL https://raw.githubusercontent.com/johansundell/scribble/master/scripts/install-sn.sh | sh
+# (on Windows: see docs/install-sn-windows.md)
 sn login http://localhost:8080   # asks for a code from your authenticator app
 sn new "Ideas" "first thought"
 git log --oneline -5 | sn append "Work log"
