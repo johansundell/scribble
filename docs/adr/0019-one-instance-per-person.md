@@ -12,6 +12,7 @@ Two things differ with a second person. Their notes must be kept apart from the 
 ## Decision
 
 - **Each person gets their own instance**: a separate server on the same VPS, with its own address, secrets, notes and backups. [`install-instance.md`](../install-instance.md) installs one.
+- **The news is the one thing instances share** (#347): one line of text under the logo, in a file outside every instance's folder (`NEWS_FILE`). Anyone with their own instance can set it with `sn news`. Notes, logins and backups stay separate. The public demo has no news, because anyone can log in to it.
 - **Not multi-user in one server, for now.** #94 plans a database per user, but its login and routing are not designed. Separate instances need no change to the server, and one person's notes, logins and lockout can't affect another's. That is enough for a few people. #94 stays open.
 - **Still no backward compatibility.** Every server is almost always on the newest release, so there are no shims, fallbacks or version checks for older clients, beyond the minimum client level. A breaking API change removes the old path.
 - **A breaking API change must raise the minimum client level** ([ADR 8](0008-api-level-and-minimum-client-level.md)), in the same change. Until now, the only user could just update their own clients. Another person's outdated client must get the "too old, download the latest release" message (426) rather than fail in unclear ways.

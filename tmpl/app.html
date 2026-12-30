@@ -23,6 +23,7 @@
 	{{- if .LoggedIn}}
 	<script src="/assets/js/copy.js" defer></script>
 	<script src="/assets/js/bling.js" defer></script>
+	<script src="/assets/js/news.js" defer></script>
 	<script type="module" src="/assets/js/app.js"></script>
 	<script type="module" src="/assets/js/shortcuts.js"></script>
 	{{- end}}
@@ -43,6 +44,10 @@
 			{{- end}}
 		</div>
 	</header>
+	{{- /* The news (#347). Not in brand.html, which the public pages use too. */}}
+	{{- with .News}}
+	<p class="app-news">{{.Text}} <span class="app-news-by">· {{with .Name}}{{.}}, {{end}}{{newsDate .Time}}</span></p>
+	{{- end}}
 	{{- with .Alert}}
 	<p class="login-alert" role="alert">{{.Count}} wrong login codes since {{.First.Local.Format "2006-01-02 15:04"}}. If that wasn't you, someone is guessing codes.</p>
 	{{- end}}

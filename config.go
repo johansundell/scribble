@@ -126,6 +126,9 @@ func loadSettings(filenames ...string) {
 			settings.TrustedProxies = append(settings.TrustedProxies, p)
 		}
 	}
+
+	settings.NewsFile = strings.TrimSpace(os.Getenv("NEWS_FILE"))
+	settings.NewsName = strings.TrimSpace(os.Getenv("NEWS_NAME"))
 }
 
 // hintEnv returns the environment variable key without surrounding spaces,

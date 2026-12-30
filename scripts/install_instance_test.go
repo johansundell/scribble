@@ -175,6 +175,7 @@ func TestInstallInstance(t *testing.T) {
 		"SETUP_TOKEN":     `^[0-9a-f]{32}$`,
 		"SESSION_SECRET":  `^[0-9a-f]{64}$`,
 		"WEB_TOTP_SECRET": `^[A-Z2-7]{32}$`,
+		"NEWS_FILE":       `^/var/lib/scribble/news$`,
 	} {
 		if !regexp.MustCompile(want).MatchString(env[key]) {
 			t.Errorf("%s is %q, want a match of %s", key, env[key], want)
@@ -235,7 +236,8 @@ func TestInstallInstanceNginxSiteMatchesDocs(t *testing.T) {
 	}
 }
 
-func TestInstallInstanceSharesNothing(t *testing.T) {
+// Instances share the news and nothing else (ADR 19).
+func TestInstallInstanceSharesOnlyTheNews(t *testing.T) {
 	t.Parallel()
 	v := newInstanceVPS(t)
 	v.mustRun("anna", "anna.example.com")
@@ -246,6 +248,9 @@ func TestInstallInstanceSharesNothing(t *testing.T) {
 		if a[key] == b[key] {
 			t.Errorf("both instances have %s=%s", key, a[key])
 		}
+	}
+	if a["NEWS_FILE"] != b["NEWS_FILE"] {
+		t.Errorf("the instances have different news: %q and %q", a["NEWS_FILE"], b["NEWS_FILE"])
 	}
 	site := v.read(filepath.Join(v.etc, "nginx/sites-enabled/scribble-anna-work"))
 	if !strings.Contains(site, "upstream scribble_anna_work {") {

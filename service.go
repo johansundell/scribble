@@ -15,6 +15,7 @@ import (
 	"github.com/johansundell/scribble/handlers"
 	"github.com/johansundell/scribble/logging"
 	"github.com/johansundell/scribble/logqueue"
+	"github.com/johansundell/scribble/news"
 	"github.com/johansundell/scribble/oauth"
 	"github.com/johansundell/scribble/replica"
 	"github.com/johansundell/scribble/router"
@@ -138,7 +139,7 @@ func (p *program) run(startup chan<- error) error {
 	// Stopped before the store is closed (defers run in reverse).
 	syncer, stopReplica := startReplica(st)
 	defer stopReplica()
-	handlerOpts := webHandlerOptions(settings.Web, webAuth)
+	handlerOpts := append(webHandlerOptions(settings.Web, webAuth), handlers.WithNews(newNews(settings), appLogger()))
 	if syncer != nil {
 		handlerOpts = append(handlerOpts, handlers.WithReplica(syncer))
 	}
@@ -292,6 +293,20 @@ func webHandlerOptions(w types.WebSettings, a *auth.Authenticator) []handlers.Op
 		handlers.WithSetupHint(w.SetupHint),
 		handlers.WithPublicDemo(w.PublicDemo),
 	}
+}
+
+// newNews is the news that the server's instances share (#347), or nil when
+// NEWS_FILE is unset. A public demo has none: anyone can log in to it, and
+// would post to the other instances.
+func newNews(s types.AppSettings) *news.Board {
+	if s.NewsFile == "" {
+		return nil
+	}
+	if s.Web.PublicDemo {
+		logWarning("NEWS_FILE is ignored: a public demo (PUBLIC_DEMO) has no news")
+		return nil
+	}
+	return news.NewBoard(s.NewsFile, s.NewsName)
 }
 
 // newAPIOAuth sets up OAuth2 login for API clients (#184, ADR 14), with

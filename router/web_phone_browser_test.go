@@ -18,6 +18,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/johansundell/scribble/auth"
+	"github.com/johansundell/scribble/handlers"
 	"github.com/johansundell/scribble/notes"
 	"github.com/johansundell/scribble/store"
 )
@@ -191,6 +192,12 @@ func newPhoneServer(t *testing.T) (string, *notes.Note) {
 // for each of bodies. It returns the URL the browser uses.
 func newBrowserServer(t *testing.T, bodies ...string) (string, []*notes.Note) {
 	t.Helper()
+	return newBrowserServerWith(t, nil, bodies...)
+}
+
+// newBrowserServerWith is newBrowserServer with opts for the Handler.
+func newBrowserServerWith(t *testing.T, opts []handlers.Option, bodies ...string) (string, []*notes.Note) {
+	t.Helper()
 	gin.SetMode(gin.TestMode)
 	a, err := auth.New(auth.Config{
 		TOTPKey:    webKey,
@@ -217,7 +224,7 @@ func newBrowserServer(t *testing.T, bodies ...string) (string, []*notes.Note) {
 		}
 		ns = append(ns, n)
 	}
-	return serveToBrowser(t, newWebRouter(t, s, a, &testLogger{}, nil)), ns
+	return serveToBrowser(t, newWebRouter(t, s, a, &testLogger{}, nil, opts...)), ns
 }
 
 // serveToBrowser serves h and returns its URL as the browser reaches it:

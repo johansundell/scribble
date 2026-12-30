@@ -241,6 +241,20 @@ a.button {
 	outline-offset: 2px;
 }
 
+/* The news (#347), under the logo. */
+.app-news {
+	margin: 0;
+	padding: 0.5rem 1rem;
+	border-bottom: 1px solid var(--border);
+	background: var(--surface);
+	overflow-wrap: anywhere;
+}
+
+.app-news-by {
+	color: var(--muted);
+	font-size: 0.875rem;
+}
+
 .login-alert {
 	margin: 0;
 	padding: 0.75rem 1rem;

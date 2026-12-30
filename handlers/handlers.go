@@ -8,6 +8,8 @@ import (
 	"text/template"
 
 	"github.com/johansundell/scribble/auth"
+	"github.com/johansundell/scribble/logging"
+	"github.com/johansundell/scribble/news"
 	"github.com/johansundell/scribble/replica"
 	"github.com/johansundell/scribble/store"
 	"github.com/johansundell/scribble/utils"
@@ -23,6 +25,8 @@ type Handler struct {
 	loginHint        string              // WEB_LOGIN_HINT, shown on the login screen
 	setupHint        string              // WEB_SETUP_HINT, shown on the setup page
 	publicDemo       bool                // PUBLIC_DEMO: the login screen shows the TOTP secret
+	news             *news.Board         // NEWS_FILE; nil: no news
+	newsLog          logging.Logger      // set with news
 }
 
 // ReplicaReporter reports the FileMaker replica's state (#66);

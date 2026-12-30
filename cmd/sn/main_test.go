@@ -33,7 +33,7 @@ func newClient(t *testing.T) *client.Client {
 
 // newServerURL starts a real scribble server on a temp SQLite file, with
 // token as the one access token it takes, and returns its address.
-func newServerURL(t *testing.T, token string) string {
+func newServerURL(t *testing.T, token string, opts ...handlers.Option) string {
 	t.Helper()
 	gin.SetMode(gin.TestMode)
 	s, err := store.NewSQLite(filepath.Join(t.TempDir(), "cli.db"))
@@ -41,7 +41,7 @@ func newServerURL(t *testing.T, token string) string {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { s.Close() })
-	h, err := handlers.NewHandler(s, false, fstest.MapFS{}, "test", "dev")
+	h, err := handlers.NewHandler(s, false, fstest.MapFS{}, "test", "dev", opts...)
 	if err != nil {
 		t.Fatal(err)
 	}

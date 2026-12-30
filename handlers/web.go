@@ -15,6 +15,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/johansundell/scribble/auth"
 	"github.com/johansundell/scribble/httperror"
+	"github.com/johansundell/scribble/news"
 	"github.com/johansundell/scribble/notes"
 	"github.com/johansundell/scribble/store"
 	"github.com/johansundell/scribble/styles"
@@ -74,6 +75,8 @@ type webPage struct {
 	Version  string
 	LoggedIn bool
 	Alert    *auth.LoginAlert
+	// News is the row under the logo (#347); renderWeb sets it.
+	News *news.Item
 	// Login and setup pages only. Hint is WEB_LOGIN_HINT (#168) or
 	// WEB_SETUP_HINT (#220).
 	Error string
@@ -396,6 +399,7 @@ var webFuncs = template.FuncMap{
 	"stopQuestion":      stopQuestion,
 	"restoreQuestion":   restoreQuestion,
 	"timeTag":           timeTag,
+	"newsDate":          newsDate,
 	"authenticatorApps": func() []authenticatorApp { return authenticatorApps },
 	"webStyles":         func() []styles.Style { return styles.All },
 	"styleIDs":          styles.IDs,
@@ -422,13 +426,22 @@ var authenticatorApps = []authenticatorApp{
 // timeTag shows t in UTC, in a <time> that note.js shows in the reader's
 // own time zone and language.
 func timeTag(t time.Time) template.HTML {
+	return timeElement(t, "2006-01-02 15:04 UTC")
+}
+
+// timeElement is a <time> that shows t in UTC in layout.
+func timeElement(t time.Time, layout string) template.HTML {
 	t = t.UTC()
-	return template.HTML(`<time datetime="` + t.Format(time.RFC3339) + `">` + t.Format("2006-01-02 15:04 UTC") + `</time>`)
+	return template.HTML(`<time datetime="` + t.Format(time.RFC3339) + `">` + t.Format(layout) + `</time>`)
 }
 
 // renderWeb renders tmplFile inside the app layout. Web pages use
-// html/template, so note text and form values are escaped.
+// html/template, so note text and form values are escaped. Only pages behind
+// the login get the news.
 func (h *Handler) renderWeb(c *gin.Context, status int, tmplFile string, data webPage) error {
+	if data.LoggedIn {
+		data.News = h.pageNews()
+	}
 	tmpl, err := template.New(tmplFile).Funcs(webFuncs).ParseFS(h.templates, "tmpl/"+tmplFile, "tmpl/app.html", "tmpl/look.html", "tmpl/brand.html", "tmpl/authenticator_apps.html", "tmpl/editor.html", "tmpl/md_help.html")
 	if err != nil {
 		return httperror.ReturnWithHTTPStatus(err, http.StatusInternalServerError)

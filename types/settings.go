@@ -79,6 +79,8 @@ type AppSettings struct {
 	Replica             ReplicaSettings   `json:"replica"`
 	Web                 WebSettings       `json:"web"`
 	TrustedProxies      []string          `json:"trustedProxies"` // TRUSTED_PROXIES; empty trusts no proxy
+	NewsFile            string            `json:"newsFile"`       // NEWS_FILE, shared by the instances (#347); empty is no news
+	NewsName            string            `json:"newsName"`       // NEWS_NAME: who posts news through this instance
 }
 
 // Validate verifies required settings and returns an error when configuration is invalid.

@@ -16,7 +16,7 @@ var commands = []string{
 	"new", "show", "cat", "edit", "append", "appendcode", "ls", "search", "links", "backlinks",
 	"projects", "pin", "unpin", "rename", "autolink", "export", "import",
 	"rm", "history", "diff", "restore", "deleted", "undelete",
-	"completion", "man", "version", "login", "logout",
+	"news", "completion", "man", "version", "login", "logout",
 }
 
 // wordsIn are the words, split at spaces and commas, in the first group of

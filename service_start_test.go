@@ -1,8 +1,11 @@
 package main
 
 import (
+	"bytes"
 	"errors"
 	"fmt"
+	"log"
+	"strings"
 	"testing"
 	"time"
 
@@ -70,6 +73,29 @@ func TestNewWebAuth_PublicDemoNeverLocks(t *testing.T) {
 		if a.Locked() == demo {
 			t.Errorf("PUBLIC_DEMO=%v: Locked() = %v after %d wrong codes", demo, a.Locked(), auth.DefaultAlertFailures)
 		}
+	}
+}
+
+// A public demo has no news, and the log says so (#347).
+func TestNewNews(t *testing.T) {
+	var logged bytes.Buffer
+	w := log.Writer()
+	log.SetOutput(&logged)
+	defer log.SetOutput(w)
+
+	on := types.AppSettings{NewsFile: "/var/lib/scribble/news"}
+	if newNews(types.AppSettings{}) != nil || newNews(on) == nil {
+		t.Error("want news only with NEWS_FILE")
+	}
+	if logged.Len() != 0 {
+		t.Errorf("logged %q", logged.String())
+	}
+	on.Web.PublicDemo = true
+	if newNews(on) != nil {
+		t.Error("a public demo has news")
+	}
+	if !strings.Contains(logged.String(), "NEWS_FILE is ignored") {
+		t.Errorf("logged %q", logged.String())
 	}
 }
 
