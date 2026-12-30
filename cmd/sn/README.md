@@ -232,7 +232,7 @@ sn show -r r3 Ideas > ideas-r3.md
 If the note has no such revision, the error is
 `no revision r3 of "Ideas" (see: sn history Ideas)`.
 
-Because `show`, `cat` and `restore` take flags, a title that starts with `-` goes
+Because `show`, `cat`, `restore` and `undelete` take flags, a title that starts with `-` goes
 after `--`: `sn show -- -todo`.
 
 ### edit

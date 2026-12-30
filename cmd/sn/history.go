@@ -230,10 +230,13 @@ func cmdUndelete(ctx context.Context, c *client.Client, w io.Writer, args []stri
 	if byID && len(args) != 0 || !byID && len(args) != 1 {
 		return errors.New(undeleteUsage)
 	}
+	var match func(notes.DeletedNote) bool
 	var missing error
 	if byID {
+		match = func(d notes.DeletedNote) bool { return d.ID == *id }
 		missing = fmt.Errorf("no deleted note with ID %d", *id)
 	} else {
+		match = func(d notes.DeletedNote) bool { return strings.EqualFold(d.Title, args[0]) }
 		missing = fmt.Errorf("no deleted note titled %q", args[0])
 	}
 	list, err := c.Deleted(ctx)
@@ -241,7 +244,7 @@ func cmdUndelete(ctx context.Context, c *client.Client, w io.Writer, args []stri
 		return err
 	}
 	for _, d := range list {
-		if byID && d.ID != *id || !byID && !strings.EqualFold(d.Title, args[0]) {
+		if !match(d) {
 			continue
 		}
 		n, err := c.Undelete(ctx, d.ID)
