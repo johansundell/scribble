@@ -17,7 +17,26 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"fyne.io/fyne/v2"
 )
+
+// The Windows build has its version only in Fyne's metadata (#370).
+func TestReleaseVersion(t *testing.T) {
+	for _, c := range []struct {
+		name, built string
+		meta        fyne.AppMetadata
+		want        string
+	}{
+		{"macOS release", "v1.2.3", fyne.AppMetadata{Version: "1.2.3", Release: true}, "v1.2.3"},
+		{"Windows release", "dev", fyne.AppMetadata{Version: "1.2.3", Release: true}, "v1.2.3"},
+		{"dev build", "dev", fyne.AppMetadata{Version: "0.0.1"}, "dev"},
+	} {
+		if got := releaseVersion(c.built, c.meta); got != c.want {
+			t.Errorf("%s: %q, want %q", c.name, got, c.want)
+		}
+	}
+}
 
 func TestUpdaterOnlyForReleasedApps(t *testing.T) {
 	mac := "/Applications/scribble-gui.app/Contents/MacOS/scribble-gui"

@@ -6,6 +6,7 @@ import (
 	"os/exec"
 	"time"
 
+	"fyne.io/fyne/v2"
 	"github.com/johansundell/scribble/client"
 	"github.com/johansundell/scribble/selfupdate"
 )
@@ -30,6 +31,17 @@ type updater struct {
 	// release gives up what the new version needs before it starts, and
 	// retake takes it back if it did not start. Set by startUI.
 	release, retake func()
+}
+
+// releaseVersion is the release this app is, given the version built into it
+// and what Fyne's packager noted. The Windows build has only the latter, as
+// fyne-cross loses our -ldflags. In a dev build, which is not packaged,
+// meta.Release is false and meta.Version is a made-up 0.0.1.
+func releaseVersion(built string, meta fyne.AppMetadata) string {
+	if !client.IsRelease(built) && meta.Release {
+		return "v" + meta.Version
+	}
+	return built
 }
 
 // newUpdater is the updater of the program exe, which is release version and

@@ -73,7 +73,7 @@ func main() {
 	gui.Version = ver
 	var up *updater
 	if exe, err := os.Executable(); err == nil {
-		up = newUpdater(exe, runtime.GOOS, runtime.GOARCH, Version, env)
+		up = newUpdater(exe, runtime.GOOS, runtime.GOARCH, releaseVersion(Version, a.Metadata()), env)
 	}
 	if up != nil {
 		// The next start tries again if it can't, or if this is too short.
