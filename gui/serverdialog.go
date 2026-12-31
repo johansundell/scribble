@@ -14,6 +14,11 @@ type serverDialog struct {
 	d      dialog.Dialog
 }
 
+// newServerDialog is a serverDialog opened now. The caller makes d.
+func newServerDialog(ui *UI) serverDialog {
+	return serverDialog{ui: ui, resets: ui.resets}
+}
+
 // closeIfReset closes the dialog if the server's database was replaced since
 // it opened, and says so with outcome (see refuseAfterReset). It reports whether
 // it did.
@@ -37,7 +42,7 @@ type problemDialog struct {
 func newProblemDialog(ui *UI) problemDialog {
 	problem := widget.NewLabel("")
 	problem.Wrapping = fyne.TextWrapWord
-	return problemDialog{serverDialog: serverDialog{ui: ui, resets: ui.resets}, problem: problem}
+	return problemDialog{serverDialog: newServerDialog(ui), problem: problem}
 }
 
 // say puts msg at the bottom of the dialog.

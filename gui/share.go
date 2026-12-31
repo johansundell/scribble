@@ -149,7 +149,7 @@ func (ui *UI) showShare() {
 		return
 	}
 	_, api := ui.c.ServerVersion()
-	s := &shareDialog{serverDialog: serverDialog{ui: ui, resets: ui.resets}, id: id, level8: api == 0 || api >= shareEditAPILevel, tabs: container.NewAppTabs()}
+	s := &shareDialog{serverDialog: newServerDialog(ui), id: id, level8: api == 0 || api >= shareEditAPILevel, tabs: container.NewAppTabs()}
 	links := []*shareLink{&viewLink}
 	if s.level8 {
 		links = append(links, &editLink)
