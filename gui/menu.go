@@ -185,19 +185,24 @@ func (ui *UI) typedKey(e *fyne.KeyEvent) bool {
 // showAbout opens the About Scribble dialog, with the app icon beside the
 // details.
 func (ui *UI) showAbout() {
-	var content fyne.CanvasObject = ui.aboutContent()
+	var d dialog.Dialog
+	var content fyne.CanvasObject = ui.aboutContent(func() {
+		d.Hide()
+		ui.update()
+	})
 	if icon := fyne.CurrentApp().Icon(); icon != nil {
 		img := canvas.NewImageFromResource(icon)
 		img.FillMode = canvas.ImageFillContain
 		img.SetMinSize(fyne.NewSquareSize(64))
 		content = container.NewBorder(nil, nil, container.NewVBox(img), nil, content)
 	}
-	dialog.NewCustom("About Scribble", "Close", content, ui.w).Show()
+	d = dialog.NewCustom("About Scribble", "Close", content, ui.w)
+	d.Show()
 }
 
-// aboutContent is the About dialog's details, with a link to a newer
-// release when the server runs one.
-func (ui *UI) aboutContent() *fyne.Container {
+// aboutContent is the About dialog's details, with a newer release when the
+// server runs one: see offerRelease for update.
+func (ui *UI) aboutContent(update func()) *fyne.Container {
 	u, _ := url.Parse(repoURL)
 	content := container.NewVBox(
 		widget.NewLabelWithStyle("Scribble "+appVersion(), fyne.TextAlignLeading, fyne.TextStyle{Bold: true}),
@@ -207,8 +212,9 @@ func (ui *UI) aboutContent() *fyne.Container {
 		widget.NewLabel(ui.c.BaseURL),
 	)
 	if ui.newRelease != "" {
-		release, _ := url.Parse(releaseURL + ui.newRelease)
-		content.Add(widget.NewHyperlink(releaseText(ui.newRelease), release))
+		release := widget.NewHyperlink("", nil)
+		ui.offerRelease(release, update)
+		content.Add(release)
 	}
 	return content
 }

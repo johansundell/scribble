@@ -14,7 +14,7 @@ When working on a ticket or issue, always create a dedicated branch before makin
 
 ## No backward compatibility (one instance per person)
 
-Each person has their own Scribble instance ([ADR 19](docs/adr/0019-one-instance-per-person.md)). A release updates every server and its web app automatically. The `sn` CLI and the desktop app are updated by hand, so another person's can be older than their server.
+Each person has their own Scribble instance ([ADR 19](docs/adr/0019-one-instance-per-person.md)). A release updates every server and its web app automatically. The `sn` CLI is updated by hand and the desktop app when its user clicks **Update and restart** (#370), so another person's can be older than their server.
 
 - Don't add fallbacks, version checks, feature detection or compatibility shims for older servers, clients or API shapes. The minimum client level below is the only version check.
 - When behaviour moves (for example, from the client to a server endpoint), change both sides in the same issue and delete the old path.
