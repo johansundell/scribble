@@ -1,13 +1,16 @@
 package handlers
 
 import (
+	"context"
 	"crypto/ecdh"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
 	"errors"
+	"html/template"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"time"
 
@@ -39,15 +42,34 @@ const deviceCookieAge = 400 * 24 * time.Hour
 const (
 	actionRemindAdd    = "add"
 	actionRemindRemove = "remove"
+	actionRemindDone   = "done"
 	actionPushOn       = "on"
 	actionPushOff      = "off"
 )
 
 const (
-	msgPastTime = "That time has passed. Pick a later one."
-	msgNoTime   = "Pick a date and time."
-	msgNoDevice = "Turn on notifications first."
+	msgPastTime  = "That time has passed. Pick a later one."
+	msgNoTime    = "Pick a date and time."
+	msgNoDevice  = "Turn on notifications first."
+	msgBadRepeat = "Pick how often to repeat it from the list."
+	msgBadZone   = "Scribble doesn't know this device's time zone, so it can't repeat a reminder."
 )
+
+// repeatChoice is a choice in the reminders pane of how often a reminder
+// comes back (#363).
+type repeatChoice struct {
+	Repeat store.Repeat
+	Label  string
+}
+
+var repeatChoices = []repeatChoice{
+	{store.Never, "Never"},
+	{store.EveryDay, "Every day"},
+	{store.EveryWeek, "Every week"},
+	{store.Every2Weeks, "Every 2 weeks"},
+	{store.EveryMonth, "Every month"},
+	{store.EveryYear, "Every year"},
+}
 
 var (
 	errRemindersOff    = errors.New("reminders are off")
@@ -73,9 +95,75 @@ type remindForm struct {
 	Action string
 	Cancel string
 	Error  string
-	Rows   []store.Reminder
+	// Repeat is the choice to show, one of Repeats.
+	Repeat  store.Repeat
+	Repeats []repeatChoice
+	Rows    []reminderRow
 	// AnyDevice reports whether some device has notifications on.
 	AnyDevice bool
+}
+
+// reminderRow is a reminder in the pane, or a repeating one at the top of
+// its note's page.
+type reminderRow struct {
+	store.Reminder
+	// For a repeating reminder: how often it comes, when it next does, and
+	// whether its Done box is ticked.
+	Label   string
+	NextDue time.Time
+	Ticked  bool
+	// Action is where the Done box is posted, and OnNote whether it is on
+	// the note's page.
+	Action string
+	OnNote bool
+}
+
+// reminderRows returns the rows of note id's reminders rs, as they are now.
+// filter is the list's filter, for the links.
+func reminderRows(id int64, rs []store.Reminder, filter string) []reminderRow {
+	now := time.Now()
+	rows := make([]reminderRow, 0, len(rs))
+	for _, r := range rs {
+		row := reminderRow{Reminder: r, Action: RemindPath(id) + filter}
+		if r.Repeats() {
+			row.NextDue, row.Ticked = r.Next(now), r.Done(now)
+			for _, choice := range repeatChoices {
+				if choice.Repeat == r.Repeat {
+					row.Label = choice.Label
+				}
+			}
+		}
+		rows = append(rows, row)
+	}
+	return rows
+}
+
+// noteRepeating returns the repeating reminders of note id for its page, or
+// none while reminders are off.
+func (h *Handler) noteRepeating(ctx context.Context, id int64, filter string) ([]reminderRow, error) {
+	if h.pushKey == "" {
+		return nil, nil
+	}
+	rs, err := h.store.NoteReminders(ctx, id)
+	if err != nil {
+		return nil, noteError(err)
+	}
+	rs = slices.DeleteFunc(rs, func(r store.Reminder) bool { return !r.Repeats() })
+	rows := reminderRows(id, rs, filter)
+	for i := range rows {
+		rows[i].OnNote = true
+	}
+	return rows, nil
+}
+
+// nextTag and doneTag show when a repeating reminder next comes and when it
+// was last done. note.js shows them in the reader's time zone, as short.
+func nextTag(t time.Time) template.HTML {
+	return timeElement(t, "Mon 2 Jan, 15:04 UTC", ` data-short="next"`)
+}
+
+func doneTag(t time.Time) template.HTML {
+	return timeElement(t, "2 Jan, 15:04 UTC", ` data-short="done"`)
 }
 
 // deviceID is the ID of the device with a push endpoint. An endpoint can't
@@ -147,9 +235,10 @@ func (h *Handler) AppRemindForm(c *gin.Context) error {
 	return h.renderRemind(c, http.StatusOK, p, n, "")
 }
 
-// AppRemind adds or removes a reminder, and goes back to the pane. The time
-// to add one at is an RFC 3339 time, which reminders.js makes from the
-// browser's local one.
+// AppRemind adds or removes a reminder, or ticks a repeating one as done, and
+// goes back to the pane or the note. The time to add one at is an RFC 3339
+// time, which reminders.js makes from the browser's local one, and a
+// repeating one follows the browser's time zone.
 func (h *Handler) AppRemind(c *gin.Context) error {
 	if h.pushKey == "" {
 		return httperror.ReturnWithHTTPStatus(errRemindersOff, http.StatusNotFound)
@@ -159,6 +248,7 @@ func (h *Handler) AppRemind(c *gin.Context) error {
 		return err
 	}
 	ctx := c.Request.Context()
+	back := RemindPath(n.ID)
 	switch c.PostForm("action") {
 	case actionRemindAdd:
 		due, err := time.Parse(time.RFC3339, c.PostForm("at"))
@@ -168,6 +258,13 @@ func (h *Handler) AppRemind(c *gin.Context) error {
 		if !due.After(time.Now()) {
 			return h.renderRemind(c, http.StatusBadRequest, p, n, msgPastTime)
 		}
+		sched, err := store.NewSchedule(store.Repeat(c.PostForm("repeat")), c.PostForm("zone"), due)
+		if errors.Is(err, store.ErrBadZone) {
+			return h.renderRemind(c, http.StatusBadRequest, p, n, msgBadZone)
+		}
+		if err != nil {
+			return h.renderRemind(c, http.StatusBadRequest, p, n, msgBadRepeat)
+		}
 		devices, err := h.store.Devices(ctx)
 		if err != nil {
 			return noteError(err)
@@ -175,7 +272,7 @@ func (h *Handler) AppRemind(c *gin.Context) error {
 		if len(devices) == 0 {
 			return h.renderRemind(c, http.StatusConflict, p, n, msgNoDevice)
 		}
-		if err := h.store.AddReminder(ctx, n.ID, due); err != nil {
+		if err := h.store.AddScheduled(ctx, n.ID, sched); err != nil {
 			return noteError(err)
 		}
 	case actionRemindRemove:
@@ -186,10 +283,22 @@ func (h *Handler) AppRemind(c *gin.Context) error {
 		if err := h.store.RemoveReminder(ctx, n.ID, id); err != nil {
 			return noteError(err)
 		}
+	case actionRemindDone:
+		id, err := strconv.ParseInt(c.PostForm("id"), 10, 64)
+		if err != nil {
+			return httperror.ReturnWithHTTPStatus(err, http.StatusBadRequest)
+		}
+		// A browser leaves out a box that isn't ticked.
+		if err := h.store.SetReminderDone(ctx, n.ID, id, c.PostForm("done") != "", time.Now()); err != nil {
+			return noteError(err)
+		}
+		if c.PostForm("from") == "note" {
+			back = NotePath(n.ID)
+		}
 	default:
 		return httperror.ReturnWithHTTPStatus(errUnknownAction, http.StatusBadRequest)
 	}
-	c.Redirect(http.StatusSeeOther, RemindPath(n.ID)+p.Filter())
+	c.Redirect(http.StatusSeeOther, back+p.Filter())
 	return nil
 }
 
@@ -197,7 +306,7 @@ func (h *Handler) AppRemind(c *gin.Context) error {
 // refused.
 func (h *Handler) renderRemind(c *gin.Context, status int, p webPage, n *notes.Note, msg string) error {
 	ctx := c.Request.Context()
-	rows, err := h.store.NoteReminders(ctx, n.ID)
+	rs, err := h.store.NoteReminders(ctx, n.ID)
 	if err != nil {
 		return noteError(err)
 	}
@@ -208,7 +317,8 @@ func (h *Handler) renderRemind(c *gin.Context, status int, p webPage, n *notes.N
 	p.Title = "Remind me of " + n.Title
 	p.Remind = &remindForm{
 		ID: n.ID, Action: RemindPath(n.ID) + p.Filter(), Cancel: NotePath(n.ID) + p.Filter(),
-		Error: msg, Rows: rows, AnyDevice: len(devices) > 0,
+		Error: msg, Rows: reminderRows(n.ID, rs, p.Filter()), AnyDevice: len(devices) > 0,
+		Repeat: store.Repeat(c.PostForm("repeat")), Repeats: repeatChoices,
 	}
 	return h.renderNotes(c, status, p)
 }

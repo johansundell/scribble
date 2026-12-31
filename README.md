@@ -556,6 +556,15 @@ limit stays. Never set it on a server with notes of your own.
   text. Not on a public demo. (#361,
   [ADR 20](docs/adr/0020-reminders-with-web-push.md))
 
+  **Repeat** makes a reminder come back every day, week, 2 weeks, month or
+  year until you remove it. The first time sets the weekday, the day of the
+  month and the time of day, on the clock where you set it, also when summer
+  time starts or ends. In a month without that day it comes on the last one.
+  If several were missed, only the latest is sent. A repeating reminder has a
+  **Done** box at the top of the note and in the pane: ticking it saves when
+  you did it ("Last done 28 Dec, 09:14"), and it clears when the reminder
+  next comes. Unticking it takes back a mistaken tap. (#363)
+
   To set up an Android phone, with Chrome:
   1. Open Scribble over HTTPS and log in. Add it to the home screen (below)
      if you want reminders to open there; a normal Chrome tab works too.
@@ -858,6 +867,7 @@ librsvg imagemagick`). Older distributions ship ImageMagick 6, which has
       other notes' titles into `[[links]]` (`notes.AutoLink`)
 - [x] Web: an Auto-link button on the open note (#239)
 - [x] Web: note reminders sent to the phone with Web Push (#361)
+- [x] Web: repeating reminders, with a Done checkbox (#363)
 - [x] GUI: an Auto-link button and menu item (#241)
 - [x] GUI: a note's history, with restore (#277)
 - [x] GUI: revision and last updated above a note (#283)

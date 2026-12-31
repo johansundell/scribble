@@ -41,7 +41,7 @@ func (h *Handler) pageNews() *news.Item {
 // newsDate shows t's day in UTC, in a <time> that news.js shows in the
 // reader's own time zone and language.
 func newsDate(t time.Time) template.HTML {
-	return timeElement(t, "2 Jan")
+	return timeElement(t, "2 Jan", "")
 }
 
 // newsOff answers 501 and reports true while there is no NEWS_FILE.

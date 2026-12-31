@@ -135,6 +135,26 @@
 		}
 	}
 
+	// A repeating reminder's Done box (#363) is saved at once. nav.js swaps in
+	// other notes without loading this again.
+	document.addEventListener("change", function (e) {
+		var done = e.target.closest(".remind-done");
+		if (done) done.submit();
+	});
+
+	// The box clears when the reminder comes round, also on a page left open,
+	// where the next tap would otherwise only untick it.
+	function clearDone() {
+		document.querySelectorAll(".repeating").forEach(function (el) {
+			if (new Date(el.querySelector('[data-short="next"]').dateTime) <= new Date()) {
+				el.querySelector("input[type=checkbox]").checked = false;
+			}
+		});
+	}
+	clearDone();
+	document.addEventListener("visibilitychange", clearDone);
+	setInterval(clearDone, 15 * 1000);
+
 	var form = document.querySelector(".remind-form");
 	if (!form) return;
 	var picker = form.querySelector("#remind-at");
@@ -168,6 +188,8 @@
 
 	function send(time) {
 		form.elements.at.value = time.toISOString();
+		// A repeating reminder follows the clock here.
+		form.elements.zone.value = Intl.DateTimeFormat().resolvedOptions().timeZone;
 		form.querySelectorAll("button").forEach(function (b) {
 			b.disabled = true;
 		});

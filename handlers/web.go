@@ -95,7 +95,9 @@ type webPage struct {
 	// the list's badges (#208).
 	Shared map[int64]notes.ShareMarks
 	// Reminded is which listed notes have an unsent reminder (#361).
-	Reminded  map[int64]bool
+	Reminded map[int64]bool
+	// Repeating is the open note's repeating reminders (#363).
+	Repeating []reminderRow
 	Note      *notes.Note
 	NoteHTML  template.HTML
 	Backlinks []notes.Note
@@ -270,6 +272,9 @@ func (h *Handler) renderNote(c *gin.Context, status int, p webPage, ns store.Not
 	if err != nil {
 		return noteError(err)
 	}
+	if p.Repeating, err = h.noteRepeating(ctx, n.ID, p.Filter()); err != nil {
+		return err
+	}
 	p.Title, p.Note, p.Meta = n.Title, n, noteMetaOf(n, versions)
 	return h.renderNotes(c, status, p)
 }
@@ -415,6 +420,8 @@ var webFuncs = template.FuncMap{
 	"stopQuestion":      stopQuestion,
 	"restoreQuestion":   restoreQuestion,
 	"timeTag":           timeTag,
+	"nextTag":           nextTag,
+	"doneTag":           doneTag,
 	"newsDate":          newsDate,
 	"authenticatorApps": func() []authenticatorApp { return authenticatorApps },
 	"webStyles":         func() []styles.Style { return styles.All },
@@ -442,13 +449,14 @@ var authenticatorApps = []authenticatorApp{
 // timeTag shows t in UTC, in a <time> that note.js shows in the reader's
 // own time zone and language.
 func timeTag(t time.Time) template.HTML {
-	return timeElement(t, "2006-01-02 15:04 UTC")
+	return timeElement(t, "2006-01-02 15:04 UTC", "")
 }
 
-// timeElement is a <time> that shows t in UTC in layout.
-func timeElement(t time.Time, layout string) template.HTML {
+// timeElement is a <time> that shows t in UTC in layout. attrs is HTML for
+// more attributes, with a space before each.
+func timeElement(t time.Time, layout, attrs string) template.HTML {
 	t = t.UTC()
-	return template.HTML(`<time datetime="` + t.Format(time.RFC3339) + `">` + t.Format(layout) + `</time>`)
+	return template.HTML(`<time datetime="` + t.Format(time.RFC3339) + `"` + attrs + `>` + t.Format(layout) + `</time>`)
 }
 
 // renderWeb renders tmplFile inside the app layout. Web pages use

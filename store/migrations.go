@@ -219,6 +219,22 @@ CREATE TABLE push_keys (
 );
 `,
 	},
+	{
+		// Repeating reminders (#363). repeat is '' for a one-time reminder;
+		// a repeating one is never sent_at, as its due_at moves on instead.
+		// zone and first_at give its later times. done_at is when it was
+		// last ticked as done, and prev_done_at the time before that, for
+		// taking a tick back.
+		name: "reminder_repeat",
+		sql: `
+ALTER TABLE reminders ADD COLUMN repeat TEXT NOT NULL DEFAULT '';
+ALTER TABLE reminders ADD COLUMN zone TEXT NOT NULL DEFAULT '';
+ALTER TABLE reminders ADD COLUMN first_at TEXT NOT NULL DEFAULT '';
+UPDATE reminders SET first_at = due_at;
+ALTER TABLE reminders ADD COLUMN done_at TEXT;
+ALTER TABLE reminders ADD COLUMN prev_done_at TEXT;
+`,
+	},
 }
 
 // fillTitleKeys gives every note its title_key and adds the unique index on

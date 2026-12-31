@@ -79,7 +79,7 @@ func TestReminders(t *testing.T) {
 	if r := wantDue(t, s, now.Add(3*time.Hour), sooner); r.Title != "Beta" || r.NoteID != id {
 		t.Errorf("due = %+v", r)
 	}
-	if err := s.ReminderSent(ctx, sooner, now); err != nil {
+	if err := s.ReminderSent(ctx, rs[0], now); err != nil {
 		t.Fatal(err)
 	}
 	wantDue(t, s, now.Add(3*time.Hour), later)
@@ -176,11 +176,215 @@ func TestReminders_Retry(t *testing.T) {
 	if n, _, _ := s.FailedReminders(ctx); n != 0 {
 		t.Errorf("%d failed after a device was turned on", n)
 	}
-	if err := s.ReminderSent(ctx, r, now); err != nil {
+	if err := s.ReminderSent(ctx, *got, now); err != nil {
 		t.Fatal(err)
 	}
 	if n, _, _ := s.FailedReminders(ctx); n != 0 {
 		t.Errorf("%d failed after it was sent", n)
+	}
+}
+
+// repeating sets a reminder for note id that repeats from first, a local time
+// in Stockholm.
+func repeating(t *testing.T, s *SQLStore, id int64, rep Repeat, first string) {
+	t.Helper()
+	if err := s.AddScheduled(context.Background(), id, schedule(t, rep, first)); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// only returns note id's one reminder.
+func only(t *testing.T, s *SQLStore, id int64) Reminder {
+	t.Helper()
+	rs, err := s.NoteReminders(context.Background(), id)
+	if err != nil || len(rs) != 1 {
+		t.Fatalf("reminders = %+v, %v, want one", rs, err)
+	}
+	return rs[0]
+}
+
+func TestReminders_Repeating(t *testing.T) {
+	ctx := context.Background()
+	s := newNoteStore(t)
+	id := newNote(t, s, "# Alpha")
+	repeating(t, s, id, EveryMonth, "2027-01-31 08:00")
+	r := only(t, s, id)
+	if !r.Repeats() || r.Repeat != EveryMonth {
+		t.Fatalf("reminder = %+v", r)
+	}
+
+	// Read back from the database each time, it comes back to the 31st.
+	for _, day := range []string{"2027-01-31", "2027-02-28", "2027-03-31", "2027-04-30"} {
+		due := at(t, day+" 08:00")
+		wantDue(t, s, due.Add(-time.Second), 0)
+		if err := s.RetryReminder(ctx, r.ID, due, "no device"); err != nil {
+			t.Fatal(err)
+		}
+		got := wantDue(t, s, due, r.ID)
+		if !got.Due.Equal(due) {
+			t.Errorf("due = %v, want %v", got.Due, due)
+		}
+		if err := s.ReminderSent(ctx, *got, due); err != nil {
+			t.Fatal(err)
+		}
+		if got := only(t, s, id); got.Attempts != 0 || got.LastError != "" {
+			t.Errorf("failures kept for the next time: %+v", got)
+		}
+	}
+
+	// Of several missed times only the latest is due.
+	late := at(t, "2027-08-15 12:00")
+	got := wantDue(t, s, late, r.ID)
+	if want := at(t, "2027-07-31 08:00"); !got.Due.Equal(want) {
+		t.Errorf("after missed times, due = %v, want %v", got.Due, want)
+	}
+	if err := s.ReminderSent(ctx, *got, late); err != nil {
+		t.Fatal(err)
+	}
+	wantDue(t, s, late, 0)
+	if got, want := only(t, s, id).Due, at(t, "2027-08-31 08:00"); !got.Equal(want) {
+		t.Errorf("next due = %v, want %v", got, want)
+	}
+	if m, _ := s.RemindedNotes(ctx); !m[id] {
+		t.Error("a note with a repeating reminder is not marked")
+	}
+	if err := s.RemoveReminder(ctx, id, r.ID); err != nil {
+		t.Fatal(err)
+	}
+	wantDue(t, s, late.AddDate(1, 0, 0), 0)
+	if m, _ := s.RemindedNotes(ctx); m[id] {
+		t.Error("still marked after its reminder was removed")
+	}
+}
+
+func TestReminders_RepeatingOnADeletedNote(t *testing.T) {
+	ctx := context.Background()
+	s := newNoteStore(t)
+	id := newNote(t, s, "# Alpha")
+	repeating(t, s, id, EveryDay, "2020-01-01 08:00")
+	repeating(t, s, id, EveryWeek, "2099-01-01 08:00")
+	rs, _ := s.NoteReminders(ctx, id)
+	if err := s.RetryReminder(ctx, rs[0].ID, time.Now(), "no device"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.DeleteNote(ctx, id); err != nil {
+		t.Fatal(err)
+	}
+	wantDue(t, s, time.Now(), 0)
+	before := time.Now()
+	if _, err := s.UndeleteNote(ctx, id); err != nil {
+		t.Fatal(err)
+	}
+	wantDue(t, s, before, 0)
+	after, _ := s.NoteReminders(ctx, id)
+	if len(after) != 2 || !after[0].Due.Equal(rs[0].Next(before)) || after[0].Attempts != 0 || !after[1].Due.Equal(rs[1].Due) {
+		t.Errorf("after undelete: %+v", after)
+	}
+}
+
+func TestReminders_Done(t *testing.T) {
+	ctx := context.Background()
+	s := newNoteStore(t)
+	id := newNote(t, s, "# Alpha")
+	note, _ := s.GetNote(ctx, id)
+	repeating(t, s, id, EveryWeek, "2027-01-04 08:00") // a Monday
+	r := only(t, s, id)
+
+	tick := func(done bool, when string) {
+		t.Helper()
+		if err := s.SetReminderDone(ctx, id, r.ID, done, at(t, when)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// want checks the box at when and the last done time, "" for none.
+	want := func(when string, done bool, last string) {
+		t.Helper()
+		got := only(t, s, id)
+		if got.Done(at(t, when)) != done {
+			t.Errorf("done at %s = %v, want %v", when, !done, done)
+		}
+		if last == "" {
+			if !got.DoneAt.IsZero() {
+				t.Errorf("last done = %v, want never", got.DoneAt)
+			}
+		} else if !got.DoneAt.Equal(at(t, last)) {
+			t.Errorf("last done = %v, want %s", got.DoneAt, last)
+		}
+	}
+
+	want("2027-01-02 09:00", false, "")
+	tick(true, "2027-01-02 09:00") // before the first time
+	want("2027-01-04 07:59", true, "2027-01-02 09:00")
+	want("2027-01-04 08:00", false, "2027-01-02 09:00")
+
+	tick(true, "2027-01-05 10:00")
+	tick(true, "2027-01-06 10:00") // already ticked, on another page
+	want("2027-01-06 10:00", true, "2027-01-05 10:00")
+	tick(false, "2027-01-06 11:00")
+	want("2027-01-06 11:00", false, "2027-01-02 09:00")
+
+	tick(true, "2027-01-07 10:00")
+	tick(false, "2027-01-12 10:00") // it came round, so there is no tick to take back
+	want("2027-01-12 10:00", false, "2027-01-07 10:00")
+
+	// The schedule stays, and the note is not edited.
+	if got := only(t, s, id); !got.Due.Equal(r.Due) {
+		t.Errorf("due = %v, want %v", got.Due, r.Due)
+	}
+	if n, _ := s.GetNote(ctx, id); n.Revision != note.Revision || n.Seq != note.Seq || !n.UpdatedAt.Equal(note.UpdatedAt) {
+		t.Errorf("Done changed the note: %+v", n)
+	}
+	if vs, _ := s.NoteVersions(ctx, id); len(vs) != 1 {
+		t.Errorf("%d versions, want 1", len(vs))
+	}
+
+	// Not through another note, and not on a one-time reminder.
+	other := newNote(t, s, "# Other")
+	if err := s.SetReminderDone(ctx, other, r.ID, true, at(t, "2027-01-12 10:00")); err != nil {
+		t.Fatal(err)
+	}
+	want("2027-01-12 10:00", false, "2027-01-07 10:00")
+	once := remind(t, s, other, time.Now().Add(time.Hour))
+	if err := s.SetReminderDone(ctx, other, once, true, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if got := only(t, s, other); !got.DoneAt.IsZero() {
+		t.Errorf("a one-time reminder was ticked: %+v", got)
+	}
+}
+
+// One-time reminders from before repeats still work.
+func TestReminderRepeatMigration(t *testing.T) {
+	ctx := context.Background()
+	file := filepath.Join(t.TempDir(), "notes.db")
+	before := 0
+	for migrations[before].name != "reminder_repeat" {
+		before++
+	}
+	old, err := openSQLite(file, migrations[:before])
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := newNote(t, &SQLStore{db: old}, "# Alpha")
+	due := at(t, "2027-01-04 08:00")
+	if _, err := old.Exec(`INSERT INTO reminders (note_id, due_at) VALUES (?, ?)`, id, timeArg(due)); err != nil {
+		t.Fatal(err)
+	}
+	old.Close()
+	s, err := NewSQLite(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	r := only(t, s, id)
+	if r.Repeats() || !r.Due.Equal(due) {
+		t.Errorf("reminder = %+v", r)
+	}
+	if err := s.ReminderSent(ctx, r, due); err != nil {
+		t.Fatal(err)
+	}
+	if rs, _ := s.NoteReminders(ctx, id); len(rs) != 0 {
+		t.Errorf("left after it was sent: %+v", rs)
 	}
 }
 

@@ -166,6 +166,18 @@ func (e *env) remind(id int64, due time.Time) {
 	}
 }
 
+// repeat sets a reminder that repeats from first, which is e.now.
+func (e *env) repeat(id int64, rep store.Repeat) {
+	e.t.Helper()
+	sched, err := store.NewSchedule(rep, "Europe/Stockholm", e.now)
+	if err != nil {
+		e.t.Fatal(err)
+	}
+	if err := e.store.AddScheduled(context.Background(), id, sched); err != nil {
+		e.t.Fatal(err)
+	}
+}
+
 func (e *env) turnOn(phones ...*phone) {
 	e.t.Helper()
 	for _, p := range phones {
@@ -394,6 +406,89 @@ func TestSend_StoppingStillReachesEveryDevice(t *testing.T) {
 		t.Error("the last device got nothing")
 	}
 	e.wantUnsent(id, 0, "")
+}
+
+const day = 24 * time.Hour
+
+// newRepeatEnv has the clock at noon UTC on 1 June, far from the summer time
+// changes, so that a day is 24 hours.
+func newRepeatEnv(t *testing.T) (*env, *phone) {
+	t.Helper()
+	e := newEnv(t)
+	e.now = time.Date(2027, 6, 1, 12, 0, 0, 0, time.UTC)
+	p := newPhone(t, "a")
+	e.turnOn(p)
+	return e, p
+}
+
+// wantDues checks when the messages p got were due.
+func wantDues(t *testing.T, p *phone, dues ...time.Time) {
+	t.Helper()
+	got := p.messages()
+	if len(got) != len(dues) {
+		t.Fatalf("got %+v, want %d messages", got, len(dues))
+	}
+	for i, m := range got {
+		if !m.Due.Equal(dues[i]) {
+			t.Errorf("message %d was due %v, want %v", i, m.Due, dues[i])
+		}
+	}
+}
+
+func TestSend_RepeatingComesBack(t *testing.T) {
+	e, p := newRepeatEnv(t)
+	id := e.note("# Bins\nsecret text")
+	first := e.now
+	e.repeat(id, store.EveryWeek)
+	e.round(0)
+	e.round(time.Minute) // once each time
+	wantDues(t, p, first)
+	if topic := p.header.Get("Topic"); topic == "" {
+		t.Error("no topic, so a phone that is off would get every time it missed")
+	}
+	e.restart()
+	e.round(7*day - 2*time.Minute)
+	wantDues(t, p, first)
+	e.round(time.Minute)
+	wantDues(t, p, first, first.Add(7*day))
+	e.wantUnsent(id, 1, "")
+}
+
+func TestSend_RepeatingMissedTimesAreSentAsOne(t *testing.T) {
+	e, p := newRepeatEnv(t)
+	id := e.note("# Alpha")
+	first := e.now
+	e.repeat(id, store.EveryDay)
+	e.round(5*day + time.Hour)
+	e.round(time.Minute)
+	wantDues(t, p, first.Add(5*day))
+	e.round(day)
+	wantDues(t, p, first.Add(5*day), first.Add(6*day))
+}
+
+func TestSend_RepeatingWhileNoDeviceCanGetIt(t *testing.T) {
+	e, p := newRepeatEnv(t)
+	id := e.note("# Alpha")
+	first := e.now
+	e.repeat(id, store.EveryDay)
+	p.answer(http.StatusServiceUnavailable)
+	e.round(0)
+	// It fails for almost two days, the last time half an hour before the
+	// next one comes, with an hour to the retry.
+	for range 6 * 24 {
+		e.round(10 * time.Minute)
+	}
+	e.round(day - 30*time.Minute)
+	e.wantUnsent(id, 1, "503")
+	// The next time is tried when it comes, not when the retry is due.
+	p.answer(http.StatusCreated)
+	e.round(30 * time.Minute)
+	wantDues(t, p, first.Add(2*day))
+	if n, _, _ := e.store.FailedReminders(context.Background()); n != 0 {
+		t.Errorf("%d failed after it was sent", n)
+	}
+	e.round(day)
+	wantDues(t, p, first.Add(2*day), first.Add(3*day))
 }
 
 func TestRun_StopsWithItsContext(t *testing.T) {
