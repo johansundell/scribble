@@ -27,6 +27,7 @@ type Handler struct {
 	publicDemo       bool                // PUBLIC_DEMO: the login screen shows the TOTP secret
 	news             *news.Board         // NEWS_FILE; nil: no news
 	newsLog          logging.Logger      // set with news
+	pushKey          string              // reminders' public push key; "": no reminders
 }
 
 // ReplicaReporter reports the FileMaker replica's state (#66);
@@ -58,6 +59,12 @@ func WithSetupHint(hint string) Option {
 // login screen, so visitors of a public demo need no SETUP_TOKEN (#175).
 func WithPublicDemo(on bool) Option {
 	return func(h *Handler) { h.publicDemo = on }
+}
+
+// WithReminders turns on note reminders (#361) in the web app, with the
+// public key that browsers subscribe to them with.
+func WithReminders(publicKey string) Option {
+	return func(h *Handler) { h.pushKey = publicKey }
 }
 
 // WithReplica adds the FileMaker replica's state to /healthz.

@@ -96,6 +96,10 @@ func GetRoutes(handler *handlers.Handler) Routes {
 		Route{Name: "AppDelete", Method: "POST", Pattern: handlers.NotePrefix + ":id/delete", HandlerFunc: handler.AppDelete, Web: true, UseSession: true},
 		Route{Name: "AppShareForm", Method: "GET", Pattern: handlers.NotePrefix + ":id/share", HandlerFunc: handler.AppShareForm, Web: true, UseSession: true},
 		Route{Name: "AppShare", Method: "POST", Pattern: handlers.NotePrefix + ":id/share", HandlerFunc: handler.AppShare, Web: true, UseSession: true},
+		// Note reminders, and this browser's notifications (#361, ADR 20).
+		Route{Name: "AppRemindForm", Method: "GET", Pattern: handlers.NotePrefix + ":id/remind", HandlerFunc: handler.AppRemindForm, Web: true, UseSession: true},
+		Route{Name: "AppRemind", Method: "POST", Pattern: handlers.NotePrefix + ":id/remind", HandlerFunc: handler.AppRemind, Web: true, UseSession: true},
+		Route{Name: "AppPush", Method: "POST", Pattern: handlers.PushPath, HandlerFunc: handler.AppPush, Web: true, UseSession: true},
 		// Every working view and edit link, each with a way to stop it (#324).
 		Route{Name: "AppSharedLinks", Method: "GET", Pattern: handlers.SharedLinksPath, HandlerFunc: handler.AppSharedLinks, Web: true, UseSession: true},
 		Route{Name: "AppStopSharing", Method: "POST", Pattern: handlers.SharedLinksPath, HandlerFunc: handler.AppStopSharing, Web: true, UseSession: true},

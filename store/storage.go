@@ -37,8 +37,8 @@ func IsPermanent(err error) bool {
 	return errors.As(err, &p)
 }
 
-// SQLStore keeps request logs, notes, images and OAuth tokens in a SQLite
-// database. The caller must Close it.
+// SQLStore keeps request logs, notes, images, reminders and OAuth tokens in
+// a SQLite database. The caller must Close it.
 type SQLStore struct {
 	db *sql.DB
 	// schema is the schema version once migrated.

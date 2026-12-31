@@ -12,8 +12,8 @@ import (
 const ManifestPath = "/manifest.webmanifest"
 
 // webManifest opens the web app without browser bars. The colours are the light
-// theme's; the theme-color meta tags in app.html add the dark one. There is
-// no service worker: the app is online only (ADR 6).
+// theme's; the theme-color meta tags in app.html add the dark one. The
+// service worker (sw.js) only shows reminders: the app is online only (ADR 6).
 const webManifest = `{
 	"name": "Scribble",
 	"short_name": "Scribble",

@@ -17,6 +17,7 @@ import (
 	"github.com/johansundell/scribble/logqueue"
 	"github.com/johansundell/scribble/news"
 	"github.com/johansundell/scribble/oauth"
+	"github.com/johansundell/scribble/reminders"
 	"github.com/johansundell/scribble/replica"
 	"github.com/johansundell/scribble/router"
 	"github.com/johansundell/scribble/store"
@@ -139,7 +140,15 @@ func (p *program) run(startup chan<- error) error {
 	// Stopped before the store is closed (defers run in reverse).
 	syncer, stopReplica := startReplica(st)
 	defer stopReplica()
-	handlerOpts := append(webHandlerOptions(settings.Web, webAuth), handlers.WithNews(newNews(settings), appLogger()))
+	pushKey, stopReminders, err := startReminders(st, settings.Web)
+	if err != nil {
+		logError("failed to set up reminders: %v", err)
+		startup <- err
+		return err
+	}
+	defer stopReminders()
+	handlerOpts := append(webHandlerOptions(settings.Web, webAuth),
+		handlers.WithNews(newNews(settings), appLogger()), handlers.WithReminders(pushKey))
 	if syncer != nil {
 		handlerOpts = append(handlerOpts, handlers.WithReplica(syncer))
 	}
@@ -247,6 +256,31 @@ func startReplica(db replica.Store) (*replica.Syncer, func()) {
 		cancel()
 		<-done
 	}
+}
+
+// startReminders starts sending the notes' reminders (#361, ADR 20), and
+// returns the key that browsers subscribe with and a func that stops it.
+// With the web app off, or on a public demo, nothing is sent and the key is
+// "", which turns reminders off in the web app too.
+func startReminders(db reminders.Store, w types.WebSettings) (string, func(), error) {
+	if !w.Enabled() || w.PublicDemo {
+		return "", func() {}, nil
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	sender, err := reminders.New(ctx, db, reminders.Config{Logger: appLogger()})
+	if err != nil {
+		cancel()
+		return "", nil, err
+	}
+	done := make(chan struct{})
+	go func() {
+		sender.Run(ctx)
+		close(done)
+	}()
+	return sender.PublicKey(), func() {
+		cancel()
+		<-done
+	}, nil
 }
 
 // Stop waits for graceful shutdown to finish: once it returns,

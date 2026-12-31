@@ -546,6 +546,25 @@ limit stays. Never set it on a server with notes of your own.
   it was updated ("Revision 7 · Updated Dec 24, 14:30"), and says so when
   changes are waiting to be sent. That comes from the offline copy, so it
   works offline too, and leaves out the number of edits. (#283)
+- **Reminders:** **Remind me** on a note's page (on a phone, under **More**)
+  sends a notification to your phone at the time you pick: in 1 hour, this
+  evening, tomorrow morning, or any date and time. Tapping it opens the note.
+  A note can have several, and has a ⏰ in the list while it has one. They go
+  to every device with notifications on, also while Scribble is closed. If no
+  device can get one, Scribble keeps it, says so at the top of every page, and
+  sends it once a device can. The notification has the note's title, never its
+  text. Not on a public demo. (#361,
+  [ADR 20](docs/adr/0020-reminders-with-web-push.md))
+
+  To set up an Android phone, with Chrome:
+  1. Open Scribble over HTTPS and log in. Add it to the home screen (below)
+     if you want reminders to open there; a normal Chrome tab works too.
+  2. Open a note, tap **More** → **Remind me** → **Turn on notifications**,
+     and allow them. The same switch is in **Settings**, for each device.
+  3. On a Samsung phone, if reminders come late, add Chrome to **Never
+     sleeping apps** in the phone's battery settings.
+
+  Logging out turns notifications off on that device.
 - **Add to Home Screen:** in Safari on iPhone, Share → *Add to Home Screen*;
   in Chrome on Android, ⋮ → *Add to Home screen* (or *Install app*). The
   Scribble icon then opens the web app without the browser bars. The app is
@@ -780,6 +799,7 @@ router/, handlers/, store/       routes, handlers, storage (notes: handlers/note
 auth/                            the web app's TOTP login, session cookie and guessing limits
 oauth/                           OAuth2 token endpoint for API clients (code login, token refresh)
 envfile/                         edits .env files in place (the GUI's settings, sn login)
+reminders/                       sends the notes' reminders with Web Push
 replica/                         the FileMaker replica's sync (push, pull, conflicts)
 docs/filemaker/                  the FileMaker tables for the replica, and the layouts and scripts for editing in FileMaker
 tmpl/, assets/                   page templates (web app: app.html), CSS and scripts
@@ -837,6 +857,7 @@ librsvg imagemagick`). Older distributions ship ImageMagick 6, which has
 - [x] Opt-in auto-linking: `sn autolink <title>` turns mentions of
       other notes' titles into `[[links]]` (`notes.AutoLink`)
 - [x] Web: an Auto-link button on the open note (#239)
+- [x] Web: note reminders sent to the phone with Web Push (#361)
 - [x] GUI: an Auto-link button and menu item (#241)
 - [x] GUI: a note's history, with restore (#277)
 - [x] GUI: revision and last updated above a note (#283)

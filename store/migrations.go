@@ -188,6 +188,37 @@ ALTER TABLE notes ADD COLUMN share_style TEXT;
 ALTER TABLE notes ADD COLUMN share_edit_style TEXT;
 `,
 	},
+	{
+		// Note reminders (#361, ADR 20), the browsers they are pushed to and
+		// the keys that sign the messages. sent_at is NULL until a push
+		// service took the reminder; retry_at is when to try a failed one
+		// again.
+		name: "reminders",
+		sql: `
+CREATE TABLE reminders (
+	id INTEGER PRIMARY KEY AUTOINCREMENT,
+	note_id INTEGER NOT NULL REFERENCES notes(id),
+	due_at TEXT NOT NULL,
+	sent_at TEXT,
+	attempts INTEGER NOT NULL DEFAULT 0,
+	retry_at TEXT,
+	last_error TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX reminders_unsent ON reminders(due_at) WHERE sent_at IS NULL;
+CREATE TABLE push_devices (
+	id TEXT NOT NULL PRIMARY KEY,
+	endpoint TEXT NOT NULL,
+	p256dh TEXT NOT NULL,
+	auth TEXT NOT NULL,
+	created_at TEXT NOT NULL
+);
+CREATE TABLE push_keys (
+	id INTEGER PRIMARY KEY CHECK (id = 1),
+	public TEXT NOT NULL,
+	private TEXT NOT NULL
+);
+`,
+	},
 }
 
 // fillTitleKeys gives every note its title_key and adds the unique index on

@@ -215,7 +215,7 @@ func (a *Authenticator) LoginAlert() (LoginAlert, bool) {
 // StartSession sets a session cookie on w that lasts the session TTL.
 func (a *Authenticator) StartSession(w http.ResponseWriter) {
 	expires := a.now().Add(a.ttl)
-	c := a.cookie(a.sign(expires), int(a.ttl/time.Second))
+	c := a.Cookie(CookieName, a.sign(expires), int(a.ttl/time.Second))
 	c.Expires = expires
 	http.SetCookie(w, c)
 }
@@ -223,14 +223,15 @@ func (a *Authenticator) StartSession(w http.ResponseWriter) {
 // EndSession tells the browser on w to delete the session cookie. A copy of
 // the cookie kept elsewhere stays valid until it expires.
 func (a *Authenticator) EndSession(w http.ResponseWriter) {
-	http.SetCookie(w, a.cookie("", -1))
+	http.SetCookie(w, a.Cookie(CookieName, "", -1))
 }
 
-// cookie builds the session cookie. Start and end share it because a browser
-// only deletes a cookie whose name, path and domain match the one it holds.
-func (a *Authenticator) cookie(value string, maxAge int) *http.Cookie {
+// Cookie builds the session cookie, or another of the web app's. Setting and
+// deleting one share it because a browser only deletes a cookie whose name,
+// path and domain match the one it holds.
+func (a *Authenticator) Cookie(name, value string, maxAge int) *http.Cookie {
 	return &http.Cookie{
-		Name:     CookieName,
+		Name:     name,
 		Value:    value,
 		Path:     cookiePath,
 		MaxAge:   maxAge,

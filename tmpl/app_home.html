@@ -4,7 +4,7 @@ a note, the list otherwise. */}}
 <main class="app-main{{if .NotePane}} has-note{{end}}">
 	<nav class="note-list" aria-label="Notes">
 		{{- $open := 0}}{{with .Note}}{{$open = .ID}}{{end}}{{with .Edit}}{{$open = .ID}}{{end}}
-		{{- with .Rename}}{{$open = .ID}}{{end}}{{with .Delete}}{{$open = .ID}}{{end}}{{with .Share}}{{$open = .ID}}{{end}}{{with .History}}{{$open = .ID}}{{end}}
+		{{- with .Rename}}{{$open = .ID}}{{end}}{{with .Delete}}{{$open = .ID}}{{end}}{{with .Share}}{{$open = .ID}}{{end}}{{with .Remind}}{{$open = .ID}}{{end}}{{with .History}}{{$open = .ID}}{{end}}
 		{{- $filter := .Filter}}
 		<div class="list-actions">
 			<a class="button" href="/new{{$filter}}" data-filtered="new" data-shortcut="new">New</a>
@@ -31,6 +31,7 @@ a note, the list otherwise. */}}
 					{{- $shared := index $.Shared .ID}}
 					{{- if $shared.View}}<span class="share-badge" role="img" aria-label="Shared (view link)" title="Shared (view link)">🔗</span>{{end}}
 					{{- if $shared.Edit}}<span class="share-badge" role="img" aria-label="Shared (edit link)" title="Shared (edit link)">✏️</span>{{end}}
+					{{- if index $.Reminded .ID}}<span class="remind-badge" role="img" aria-label="Has a reminder" title="Has a reminder">⏰</span>{{end}}
 					{{- if .Pinned}}<span class="pin-badge" role="img" aria-label="Pinned" title="Pinned">📌</span>{{end}}</a></li>
 				{{- end}}
 			</ul>
@@ -53,7 +54,7 @@ a note, the list otherwise. */}}
 			<span class="note-bar-title">{{.Title}}</span>
 			{{- if and .Note (not .Message)}}
 			{{/* Without JavaScript, Delete opens a page that asks first; note.js
-			asks with confirm() and posts. Pin, Share, Rename and Delete are under
+			asks with confirm() and posts. Pin, Share, Remind me, Rename and Delete are under
 			⋯ on phones, a <details> so it opens without JavaScript. New is for
 			phones only, where the list and its New are hidden (#125). Pin note
 			and Auto-link (#239) are forms, since they change the note (#140);
@@ -71,6 +72,9 @@ a note, the list otherwise. */}}
 					<button type="submit" class="button">Auto-link</button>
 				</form>
 				<a class="button wide-only" href="{{sharePath .Note.ID}}{{.Filter}}" data-filtered="share">Share</a>
+				{{- if .Push}}
+				<a class="button wide-only" href="{{remindPath .Note.ID}}{{.Filter}}" data-filtered="remind">Remind me</a>
+				{{- end}}
 				<a class="button wide-only" href="{{renamePath .Note.ID}}{{.Filter}}" data-filtered="rename" data-shortcut="rename">Rename</a>
 				<a class="button danger wide-only" href="{{deletePath .Note.ID}}{{.Filter}}" data-filtered="delete" data-confirm="{{deleteQuestion .Note.Title}}">Delete</a>
 				<details class="more-menu">
@@ -86,13 +90,16 @@ a note, the list otherwise. */}}
 							<button type="submit" class="button">Auto-link</button>
 						</form>
 						<a class="button" href="{{sharePath .Note.ID}}{{.Filter}}" data-filtered="share-more">Share</a>
+						{{- if .Push}}
+						<a class="button" href="{{remindPath .Note.ID}}{{.Filter}}" data-filtered="remind-more">Remind me</a>
+						{{- end}}
 						<a class="button" href="{{renamePath .Note.ID}}{{.Filter}}" data-filtered="rename-more">Rename</a>
 						<a class="button danger" href="{{deletePath .Note.ID}}{{.Filter}}" data-filtered="delete-more" data-confirm="{{deleteQuestion .Note.Title}}">Delete</a>
 					</div>
 				</details>
 			</div>
 			{{- end}}
-			{{- if or (and .Note (not .Message)) .History .SharedLinks .Deleted}}
+			{{- if or (and .Note (not .Message)) .History .SharedLinks .Deleted .Remind}}
 			<script src="/assets/js/note.js" defer></script>
 			{{- end}}
 			{{- if and .Note (not .Message)}}
@@ -196,6 +203,71 @@ a note, the list otherwise. */}}
 			{{- if or .View.URL .Edit.URL}}
 			<script src="/assets/js/share.js" defer></script>
 			{{- end}}
+		</div>
+		{{- end}}
+		{{- else if .Remind}}{{with .Remind}}
+		{{/* The reminders pane (#361). The times are the browser's local ones, so
+		reminders.js shows the quick choices, sends each time in UTC, and turns
+		on notifications. note.js shows the times in the reader's time zone. */}}
+		<div class="note-form remind">
+			<h1>Remind me</h1>
+			<p class="muted">You get a notification at the time you pick. Tapping it opens the note.</p>
+			<noscript><p class="editor-error">Reminders need JavaScript.</p></noscript>
+			<p class="editor-error" role="alert"{{if not .Error}} hidden{{end}}>{{.Error}}</p>
+			{{- if not $.Push.Endpoint}}
+			<section aria-labelledby="notify-heading">
+				<h2 id="notify-heading">Notifications are off on this device</h2>
+				{{- if .AnyDevice}}
+				<p class="muted">Reminders go to your other devices. Turn on notifications to get them here too.</p>
+				{{- else}}
+				<p class="muted">Turn them on here, or on another device, to set a reminder.</p>
+				{{- end}}
+				<div class="editor-buttons">
+					<button type="button" class="button{{if not .AnyDevice}} primary{{end}}" data-notify-on>Turn on notifications</button>
+				</div>
+				<p class="muted" data-notify-status role="status"></p>
+			</section>
+			{{- end}}
+			{{- if .AnyDevice}}
+			<form method="post" action="{{.Action}}" class="remind-form" data-filtered="remind-form">
+				<input type="hidden" name="action" value="add" />
+				<input type="hidden" name="at" />
+				<div class="remind-quick">
+					<button type="button" class="button" data-remind="hour">In 1 hour</button>
+					<button type="button" class="button" data-remind="evening">This evening (18:00)</button>
+					<button type="button" class="button" data-remind="morning">Tomorrow morning (08:00)</button>
+				</div>
+				<label for="remind-at">Or pick a date and time</label>
+				<input type="datetime-local" id="remind-at" class="text-field" required />
+				<div class="editor-buttons">
+					<button type="submit" class="button primary">Set reminder</button>
+				</div>
+			</form>
+			{{- end}}
+			{{- if .Rows}}
+			<section aria-labelledby="upcoming-heading">
+				<h2 id="upcoming-heading">Upcoming</h2>
+				<ul>
+					{{- range .Rows}}
+					<li class="remind-row">
+						<div class="remind-about">
+							{{timeTag .Due}}
+							{{- if .LastError}}
+							<span class="remind-error">Not sent yet. {{.LastError}} Scribble keeps trying.</span>
+							{{- end}}
+						</div>
+						<form method="post" action="{{$.Remind.Action}}" data-filtered="remind-remove-{{.ID}}">
+							<input type="hidden" name="action" value="remove" />
+							<button type="submit" class="button" name="id" value="{{.ID}}">Remove</button>
+						</form>
+					</li>
+					{{- end}}
+				</ul>
+			</section>
+			{{- end}}
+			<div class="editor-buttons">
+				<a class="button" href="{{.Cancel}}" data-filtered="cancel">Done</a>
+			</div>
 		</div>
 		{{- end}}
 		{{- else if .SharedLinks}}

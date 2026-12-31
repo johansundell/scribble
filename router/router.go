@@ -293,10 +293,14 @@ func AuthMiddleware(tokens TokenValidator, l Logger) func(HandlerFuncWithError) 
 // week, so a page doesn't show the device's font first each time and the
 // editor, half a megabyte, opens at once. A new version of either needs a new
 // name. The other assets change with releases and are fetched every time, and
-// so is a file that isn't there.
+// so is a file that isn't there. The service worker (#361) gets the header
+// that lets it work for the whole site rather than only its own folder.
 func cacheAssets(assets http.FileSystem) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		p := c.Request.URL.Path
+		if p == "/assets/js/sw.js" {
+			c.Header("Service-Worker-Allowed", "/")
+		}
 		if !strings.HasSuffix(p, ".woff2") && !strings.HasPrefix(p, "/assets/js/vendor/codemirror/codemirror-") {
 			return
 		}
