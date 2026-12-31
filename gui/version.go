@@ -58,15 +58,15 @@ func (ui *UI) setOutdated() {
 	ui.updateButtons()
 }
 
-// noticeNewRelease shows "Scribble vX.Y.Z is available" (NewRelease) when the
-// server runs a newer release than this app. It is shown once per session
-// and left alone after that.
+// noticeNewRelease shows "Scribble vX.Y.Z is available" (NewRelease) while the
+// server runs a newer release than this app, and hides it otherwise. It is
+// called after each sync, to keep the link in step with what a click installs
+// (#373).
 func (ui *UI) noticeNewRelease() {
-	if ui.newRelease != "" {
-		return
-	}
 	server, _ := ui.c.ServerVersion()
 	if !client.NewerRelease(appVersion(), server) {
+		ui.newRelease = ""
+		ui.NewRelease.Hide()
 		return
 	}
 	ui.newRelease = server

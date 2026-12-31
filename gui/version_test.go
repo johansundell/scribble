@@ -136,26 +136,58 @@ func TestTooOldAppGoesReadOnlyAndKeepsQueuedEdits(t *testing.T) {
 	assertTitles(t, ui, "Groceries")
 }
 
-func TestNewerServerShowsTheReleaseOnce(t *testing.T) {
+// reportedVersion makes the server's answers say it runs that version.
+type reportedVersion struct{ version string }
+
+func (s *reportedVersion) RoundTrip(r *http.Request) (*http.Response, error) {
+	resp, err := http.DefaultTransport.RoundTrip(r)
+	if err == nil {
+		resp.Header.Set("X-Version", s.version)
+	}
+	return resp, err
+}
+
+func TestReleaseLinkFollowsTheServer(t *testing.T) {
 	setGUIVersion(t, "v0.1.0")
 	c := newServerAt(t, "v0.2.0")
+	server := &reportedVersion{version: "v0.2.0"}
+	c.HTTP.Transport = server
 	ui, _ := open(t, c)
 
-	if !ui.NewRelease.Visible() || ui.NewRelease.Text != "Scribble v0.2.0 is available" {
-		t.Fatalf("release link visible=%v %q", ui.NewRelease.Visible(), ui.NewRelease.Text)
+	assertRelease := func(version string) {
+		t.Helper()
+		want := "Scribble " + version + " is available"
+		if !ui.NewRelease.Visible() || ui.NewRelease.Text != want {
+			t.Errorf("release link visible=%v %q, want %q", ui.NewRelease.Visible(), ui.NewRelease.Text, want)
+		}
+		if want := "https://github.com/johansundell/scribble/releases/tag/" + version; ui.NewRelease.URL.String() != want {
+			t.Errorf("link opens %s, want %s", ui.NewRelease.URL, want)
+		}
+		if about := gui.AboutTextForTest(ui); !strings.Contains(about, want) {
+			t.Errorf("About lacks %q: %q", want, about)
+		}
 	}
-	if want := "https://github.com/johansundell/scribble/releases/tag/v0.2.0"; ui.NewRelease.URL.String() != want {
-		t.Errorf("link opens %s, want %s", ui.NewRelease.URL, want)
-	}
-	// Later syncs leave it alone.
-	ui.NewRelease.SetText("seen")
+	assertRelease("v0.2.0")
+
+	server.version = "v0.3.0"
 	ui.Sync()
-	if ui.NewRelease.Text != "seen" || !ui.NewRelease.Visible() {
-		t.Errorf("the notice changed on a later sync: %q", ui.NewRelease.Text)
+	assertRelease("v0.3.0")
+
+	// Rolled back to the app's own version, then to an older one.
+	for _, version := range []string{"v0.1.0", "v0.0.9"} {
+		server.version = version
+		ui.Sync()
+		if ui.NewRelease.Visible() {
+			t.Errorf("release link shown for a server at %s: %q", version, ui.NewRelease.Text)
+		}
+		if about := gui.AboutTextForTest(ui); strings.Contains(about, "is available") {
+			t.Errorf("About shows a release for a server at %s: %q", version, about)
+		}
 	}
-	if !strings.Contains(gui.AboutTextForTest(ui), "Scribble v0.2.0 is available") {
-		t.Errorf("About lacks the release: %q", gui.AboutTextForTest(ui))
-	}
+
+	server.version = "v0.3.0"
+	ui.Sync()
+	assertRelease("v0.3.0")
 }
 
 func TestNoReleaseNoticeForDevOrSameVersion(t *testing.T) {
