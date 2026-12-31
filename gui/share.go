@@ -120,14 +120,12 @@ func (l *shareLink) live(sh notes.Share, now time.Time) string {
 
 // shareDialog is the open Share dialog of note id.
 type shareDialog struct {
-	ui       *UI
+	serverDialog
 	id       int64
-	resets   int  // ui.resets when the dialog opened
 	level8   bool // the server is at shareEditAPILevel: it takes an expiry and makes edit links
 	sh       notes.Share
 	tabs     *container.AppTabs
 	linkTabs []*shareTab
-	d        dialog.Dialog
 }
 
 // shareTab is the dialog's tab of one link.
@@ -151,7 +149,7 @@ func (ui *UI) showShare() {
 		return
 	}
 	_, api := ui.c.ServerVersion()
-	s := &shareDialog{ui: ui, id: id, resets: ui.resets, level8: api == 0 || api >= shareEditAPILevel, tabs: container.NewAppTabs()}
+	s := &shareDialog{serverDialog: serverDialog{ui: ui, resets: ui.resets}, id: id, level8: api == 0 || api >= shareEditAPILevel, tabs: container.NewAppTabs()}
 	links := []*shareLink{&viewLink}
 	if s.level8 {
 		links = append(links, &editLink)
@@ -221,17 +219,6 @@ func (s *shareDialog) show(sh notes.Share, failed *shareTab, problem string) {
 	}
 	s.tabs.Refresh()
 	s.d.Resize(fyne.NewSize(max(440, s.d.MinSize().Width), s.d.MinSize().Height))
-}
-
-// closeIfReset closes the dialog if the server's database was replaced since
-// it opened, and says so with outcome (see refuseAfterReset). It reports whether
-// it did.
-func (s *shareDialog) closeIfReset(outcome string) bool {
-	if !s.ui.refuseAfterReset(s.resets, outcome) {
-		return false
-	}
-	s.d.Hide()
-	return true
 }
 
 // create makes tab's link with the chosen expiry, in the app's style (#323);

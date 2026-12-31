@@ -20,9 +20,8 @@ import (
 
 // historyDialog is the open history dialog of note id.
 type historyDialog struct {
-	ui     *UI
-	id     int64
-	resets int // ui.resets when the dialog opened
+	problemDialog
+	id int64
 
 	versions []notes.Version // newest first, as on show; never empty
 	shown    notes.Version   // the selected one, with its body
@@ -31,9 +30,6 @@ type historyDialog struct {
 	viewer  *Viewer
 	scroll  *container.Scroll // scrolls viewer
 	restore *widget.Button    // hidden on the current version
-	problem *widget.Label     // what went wrong last, if anything
-	content *fyne.Container
-	d       dialog.Dialog
 }
 
 // showHistory opens the history dialog of the open note, on the version
@@ -42,7 +38,7 @@ func (ui *UI) showHistory() {
 	if !ui.canAutoLink() {
 		return
 	}
-	h := &historyDialog{ui: ui, id: ui.current.ID, resets: ui.resets, viewer: newViewer(ui)}
+	h := &historyDialog{problemDialog: newProblemDialog(ui), id: ui.current.ID, viewer: newViewer(ui)}
 	h.list = widget.NewList(
 		func() int { return len(h.versions) },
 		// A row is as wide as this text.
@@ -51,8 +47,6 @@ func (ui *UI) showHistory() {
 	h.list.OnSelected = h.choose
 	h.scroll = container.NewVScroll(h.viewer)
 	h.restore = widget.NewButton("Restore this version", h.askRestore)
-	h.problem = widget.NewLabel("")
-	h.problem.Wrapping = fyne.TextWrapWord
 	split := container.NewHSplit(h.list, h.scroll)
 	split.Offset = 0 // the list as narrow as its rows allow
 	h.content = container.NewBorder(nil,
@@ -172,12 +166,6 @@ func (h *historyDialog) selectShown() {
 	h.list.Select(slices.IndexFunc(h.versions, func(v notes.Version) bool { return v.Revision == h.shown.Revision }))
 }
 
-// say puts msg at the bottom of the dialog.
-func (h *historyDialog) say(msg string) {
-	h.problem.SetText(msg)
-	h.content.Refresh() // makes room for it
-}
-
 // trouble says why a request failed, for the dialog, after noting what err
 // says about the server (see serverTrouble).
 func (h *historyDialog) trouble(err error) string {
@@ -245,12 +233,13 @@ func (h *historyDialog) restoreShown() {
 // another database. It reports whether it did.
 func (h *historyDialog) closeIfLost() bool {
 	const outcome = "Nothing was restored."
-	if !h.ui.refuseAfterReset(h.resets, outcome) {
-		if h.ui.current != nil && h.ui.current.ID == h.id {
-			return false
-		}
-		h.ui.Status.SetText("The note was deleted elsewhere. " + outcome)
+	if h.closeIfReset(outcome) {
+		return true
 	}
+	if h.ui.current != nil && h.ui.current.ID == h.id {
+		return false
+	}
+	h.ui.Status.SetText("The note was deleted elsewhere. " + outcome)
 	h.d.Hide()
 	return true
 }

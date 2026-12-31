@@ -18,16 +18,12 @@ import (
 
 // deletedDialog is the open Deleted notes dialog.
 type deletedDialog struct {
-	ui     *UI
-	resets int // ui.resets when the dialog opened
+	problemDialog
 
 	deleted []notes.DeletedNote // most recently deleted first
 
-	list    *widget.List
-	none    *widget.Label // shown instead of list when it is empty
-	problem *widget.Label // what went wrong last, if anything
-	content *fyne.Container
-	d       dialog.Dialog
+	list *widget.List
+	none *widget.Label // shown instead of list when it is empty
 }
 
 // canUndelete reports whether deleted notes can be listed and undeleted
@@ -42,12 +38,10 @@ func (ui *UI) showDeleted() {
 	if !ui.canUndelete() {
 		return
 	}
-	d := &deletedDialog{ui: ui, resets: ui.resets}
+	d := &deletedDialog{problemDialog: newProblemDialog(ui)}
 	d.list = widget.NewList(func() int { return len(d.deleted) }, newDeletedRow, d.updateRow)
 	d.list.OnSelected = func(i widget.ListItemID) { d.list.Unselect(i) } // only the buttons act
 	d.none = widget.NewLabel("No deleted notes.")
-	d.problem = widget.NewLabel("")
-	d.problem.Wrapping = fyne.TextWrapWord
 	d.problem.Hide()
 	d.content = container.NewBorder(nil, d.problem, nil, nil, d.list, d.none)
 	if ui.reportOnline(d.load()) {
@@ -100,7 +94,7 @@ func (d *deletedDialog) load() error {
 // queued edit of the open note, which the undeleted one replaces on screen.
 func (d *deletedDialog) undelete(n notes.DeletedNote) {
 	err := d.ui.syncNow()
-	if d.closeIfReset() {
+	if d.closeIfReset("Nothing was undeleted.") {
 		return
 	}
 	if err != nil {
@@ -138,25 +132,8 @@ func (d *deletedDialog) undelete(n notes.DeletedNote) {
 	}
 }
 
-// say puts msg at the bottom of the dialog.
-func (d *deletedDialog) say(msg string) {
-	d.problem.SetText(msg)
-	d.problem.Show()
-	d.content.Refresh() // makes room for it
-}
-
 // trouble says why a request failed, for the dialog, after noting what err
 // says about the server (see serverTrouble).
 func (d *deletedDialog) trouble(err error) string {
 	return d.ui.serverTrouble(err, "The server is unreachable. Undeleting a note needs it; try again when it is back.")
-}
-
-// closeIfReset closes the dialog if the server's database was replaced since
-// it opened, and says so (see refuseAfterReset). It reports whether it did.
-func (d *deletedDialog) closeIfReset() bool {
-	if !d.ui.refuseAfterReset(d.resets, "Nothing was undeleted.") {
-		return false
-	}
-	d.d.Hide()
-	return true
 }
