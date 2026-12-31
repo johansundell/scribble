@@ -4,6 +4,7 @@ go 1.27.2
 
 require (
 	fyne.io/fyne/v2 v2.8.2
+	github.com/SherClockHolmes/webpush-go v1.4.0
 	github.com/alecthomas/chroma/v2 v2.27.0
 	github.com/gin-gonic/gin v1.12.0
 	github.com/go-oauth2/oauth2/v4 v4.5.4

@@ -12,7 +12,8 @@
 	{{template "look"}}
 	<link rel="icon" type="image/svg+xml" href="/assets/img/icon.svg" />
 	<link rel="icon" type="image/png" sizes="64x64" href="/assets/img/favicon.png" />
-	{{/* Add to home screen (#65). Online only, so no service worker. */}}
+	{{/* Add to home screen (#65). Online only: the service
+	worker, sw.js, only shows reminders. */}}
 	<link rel="manifest" href="/manifest.webmanifest" />
 	<link rel="apple-touch-icon" href="/assets/img/apple-touch-icon.png" />
 	<meta name="apple-mobile-web-app-capable" content="yes" />
@@ -24,6 +25,9 @@
 	<script src="/assets/js/copy.js" defer></script>
 	<script src="/assets/js/bling.js" defer></script>
 	<script src="/assets/js/news.js" defer></script>
+	{{- if .Push}}
+	<script src="/assets/js/reminders.js" defer></script>
+	{{- end}}
 	<script type="module" src="/assets/js/app.js"></script>
 	<script type="module" src="/assets/js/shortcuts.js"></script>
 	{{- end}}
@@ -51,6 +55,10 @@
 	{{- with .Alert}}
 	<p class="login-alert" role="alert">{{.Count}} wrong login codes since {{.First.Local.Format "2006-01-02 15:04"}}. If that wasn't you, someone is guessing codes.</p>
 	{{- end}}
+	{{- with .Push}}{{if .Failed}}
+	{{/* Reminders that no device got (#361). The link's pane says why. */}}
+	<p class="reminder-alert" role="alert">{{.Failed}} reminder{{if ne .Failed 1}}s{{end}} could not be sent. <a href="{{.FailedPath}}">Turn on notifications.</a></p>
+	{{- end}}{{end}}
 	{{template "content" .}}
 	<footer class="app-footer">
 		<span class="footer-item"><a class="footer-link" href="{{repoURL}}" target="_blank" rel="noopener">Scribble</a> {{.Version}} · © Johan &amp; Isabel Sundell</span>
@@ -95,6 +103,16 @@
 				<button type="button" class="choice" data-bling-choice="on" aria-pressed="false">On</button>
 			</div>
 			<p id="bling-about" class="choice-note">A small burst when you tick a task. <span class="bling-note">Your system asks for reduced motion, so there is no burst even when this is on.</span></p>
+			{{- with .Push}}
+			{{/* This device's notifications (#361). reminders.js turns them on
+			and off, and says why when it can't. */}}
+			<h3 id="notify-choice-heading">Notifications on this device</h3>
+			<div class="notify-choices" role="group" aria-labelledby="notify-choice-heading" aria-describedby="notify-about" data-push-key="{{.Key}}" data-push-endpoint="{{.Endpoint}}">
+				<button type="button" class="choice" data-notify-choice="off" aria-pressed="{{if .Endpoint}}false{{else}}true{{end}}">Off</button>
+				<button type="button" class="choice" data-notify-choice="on" aria-pressed="{{if .Endpoint}}true{{else}}false{{end}}">On</button>
+			</div>
+			<p id="notify-about" class="choice-note">For reminders of your notes. Logging out turns them off. <span data-notify-status role="status"></span></p>
+			{{- end}}
 			{{- end}}
 			<form method="dialog">
 				<button type="submit" class="button">Close</button>

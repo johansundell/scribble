@@ -15,3 +15,4 @@ The web app has **no offline copy and no queued edits**. Every page is read from
 
 - The web app stays server-rendered and small ([ADR 4](0004-web-app-is-server-rendered.md)), with no second sync client to keep correct.
 - On a phone with no connection, notes can't be read. "Add to Home Screen" (#65) gives an app icon, not offline use.
+- The web app got a service worker with reminders ([ADR 20](0020-reminders-with-web-push.md)). It only shows notifications and caches nothing, so this decision stands.

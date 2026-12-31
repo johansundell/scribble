@@ -194,6 +194,9 @@ func TestMigratedDatabaseBacksUpAndRestores(t *testing.T) {
 ALTER TABLE notes DROP COLUMN title_key;
 ALTER TABLE notes DROP COLUMN share_style;
 ALTER TABLE notes DROP COLUMN share_edit_style;
+DROP TABLE reminders;
+DROP TABLE push_devices;
+DROP TABLE push_keys;
 CREATE UNIQUE INDEX notes_title ON notes(lower(title)) WHERE deleted = 0;
 INSERT INTO notes (title, body, seq, created_at, updated_at) VALUES ('öl', '# öl', 3, 'x', 'x');
 PRAGMA user_version = 10;`)
@@ -220,6 +223,46 @@ PRAGMA user_version = 10;`)
 		if n, err := restored.GetNoteByTitle(ctx, title); err != nil || n.ID != id {
 			t.Errorf("restored %q = %+v, %v, want note %d", title, n, err, id)
 		}
+	}
+}
+
+// A restored backup still reaches the same devices (#361): it has them, the
+// keys they subscribed with and the reminders.
+func TestRestoreKeepsReminders(t *testing.T) {
+	ctx := t.Context()
+	s, dbPath := newLiveStore(t)
+	n, err := s.CreateNote(ctx, "# Alpha")
+	if err != nil {
+		t.Fatal(err)
+	}
+	keys := store.PushKeys{Public: "public", Private: "private"}
+	if _, err := s.KeepPushKeys(ctx, keys); err != nil {
+		t.Fatal(err)
+	}
+	dev := store.Device{ID: "a", Endpoint: "https://push.test/a", P256dh: "p", Auth: "s"}
+	if err := s.SaveDevice(ctx, dev); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.AddReminder(ctx, n.ID, time.Now().Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	archive, err := backup.Run(ctx, backup.Options{DBPath: dbPath, Dir: t.TempDir(), Now: fixedNow})
+	if err != nil {
+		t.Fatal(err)
+	}
+	restored, err := store.NewSQLite(unpack(t, archive))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer restored.Close()
+	if got, err := restored.KeepPushKeys(ctx, store.PushKeys{Public: "new", Private: "new"}); err != nil || got != keys {
+		t.Errorf("keys = %+v, %v", got, err)
+	}
+	if ds, err := restored.Devices(ctx); err != nil || len(ds) != 1 || ds[0] != dev {
+		t.Errorf("devices = %+v, %v", ds, err)
+	}
+	if rs, err := restored.NoteReminders(ctx, n.ID); err != nil || len(rs) != 1 {
+		t.Errorf("reminders = %+v, %v", rs, err)
 	}
 }
 

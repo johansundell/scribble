@@ -255,12 +255,28 @@ a.button {
 	font-size: 0.875rem;
 }
 
-.login-alert {
+.login-alert,
+.reminder-alert {
 	margin: 0;
 	padding: 0.75rem 1rem;
 	background: var(--alert-bg);
 	color: var(--alert-text);
 	font-weight: 600;
+}
+
+.reminder-alert {
+	padding-block: 0.25rem;
+}
+
+.reminder-alert a {
+	display: inline-flex;
+	align-items: center;
+	min-height: 44px;
+	color: inherit;
+}
+
+.reminder-alert a:focus-visible {
+	outline: 3px solid var(--alert-text);
 }
 
 .app-footer {
@@ -390,7 +406,8 @@ a.button {
 }
 
 .editor-choices,
-.bling-choices {
+.bling-choices,
+.notify-choices {
 	display: grid;
 	grid-template-columns: repeat(2, minmax(0, 1fr));
 	gap: 0.5rem;
@@ -1308,6 +1325,52 @@ body.web:has(.app-main) {
 	margin: 0.25rem 0 0.75rem;
 }
 
+/* The reminders pane (#361). */
+.remind h2 {
+	margin: 0;
+	font-size: 1.125rem;
+}
+
+.remind p,
+.remind form,
+.remind ul {
+	margin: 0;
+}
+
+.remind section,
+.remind-form,
+.remind-quick {
+	display: flex;
+	flex-direction: column;
+	gap: 0.75rem;
+}
+
+.remind ul {
+	padding: 0;
+	list-style: none;
+}
+
+.remind-row {
+	display: flex;
+	align-items: center;
+	gap: 1rem;
+	padding: 0.75rem 0;
+	border-top: 1px solid var(--border);
+}
+
+.remind-about {
+	flex: 1;
+	min-width: 0;
+	font-weight: 600;
+}
+
+.remind-error {
+	display: block;
+	color: var(--error);
+	font-size: 0.875rem;
+	font-weight: 400;
+}
+
 /* The editor's Markdown help (#197), closed until asked for. Its table
    scrolls inside itself on a narrow screen. */
 .md-help {
@@ -2014,9 +2077,11 @@ body.web:has(.app-main) {
 	display: contents;
 }
 
-/* A pinned note in the list (#140), and one with a view or edit link
-   (#208): the badges sit together at the right edge, pin last. */
+/* A pinned note in the list (#140), one with a view or edit link (#208) and
+   one with a reminder (#361): the badges sit together at the right edge, pin
+   last. */
 .pin-badge,
+.remind-badge,
 .share-badge {
 	flex: none;
 	margin-left: auto;
@@ -2025,7 +2090,9 @@ body.web:has(.app-main) {
 }
 
 .share-badge + .share-badge,
-.share-badge + .pin-badge {
+.share-badge + .remind-badge,
+.share-badge + .pin-badge,
+.remind-badge + .pin-badge {
 	margin-left: 0;
 	padding-left: 0.25rem;
 }

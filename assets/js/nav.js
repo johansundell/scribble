@@ -101,6 +101,11 @@
 		var news = doc.querySelector(".app-news");
 		if (old) old.remove();
 		if (news) document.querySelector(".app-header").after(document.importNode(news, true));
+		// So may the reminders that could not be sent (#361).
+		old = document.querySelector(".reminder-alert");
+		var failed = doc.querySelector(".reminder-alert");
+		if (old) old.remove();
+		if (failed) document.querySelector(".app-main").before(document.importNode(failed, true));
 		// On phones the page scrolls, not the note pane.
 		window.scrollTo(0, 0);
 		// For the scripts already loaded, such as note.js.

@@ -77,6 +77,9 @@ type webPage struct {
 	Alert    *auth.LoginAlert
 	// News is the row under the logo (#347); renderWeb sets it.
 	News *news.Item
+	// Push is the page's reminder data (#361), nil when reminders are off;
+	// renderWeb sets it.
+	Push *pushPage
 	// Login and setup pages only. Hint is WEB_LOGIN_HINT (#168) or
 	// WEB_SETUP_HINT (#220).
 	Error string
@@ -90,7 +93,9 @@ type webPage struct {
 	Notes []notes.Note
 	// Shared is which listed notes have a working view or edit link, for
 	// the list's badges (#208).
-	Shared    map[int64]notes.ShareMarks
+	Shared map[int64]notes.ShareMarks
+	// Reminded is which listed notes have an upcoming reminder (#361).
+	Reminded  map[int64]bool
 	Note      *notes.Note
 	NoteHTML  template.HTML
 	Backlinks []notes.Note
@@ -100,12 +105,13 @@ type webPage struct {
 	Notice *notice
 	// TaskError is why a tick on the open note wasn't saved (#329).
 	TaskError string
-	// Edit is the editor, Rename and Delete their forms and Share the
-	// share pane, shown in place of the note.
+	// Edit is the editor, Rename and Delete their forms, Share the share
+	// pane and Remind the reminders pane, shown in place of the note.
 	Edit   *noteEditor
 	Rename *noteForm
 	Delete *noteForm
 	Share  *shareForm
+	Remind *remindForm
 	// SharedLinks is the Shared links page (#324).
 	SharedLinks *sharedLinks
 	// Deleted is the Deleted notes page (#344).
@@ -149,7 +155,7 @@ func (p webPage) filterValues() url.Values {
 // none) or lists the shared links or the deleted notes, so that phones show
 // it in place of the list (#65).
 func (p webPage) NotePane() bool {
-	return p.Note != nil || p.Edit != nil || p.Rename != nil || p.Delete != nil || p.Share != nil || p.SharedLinks != nil || p.Deleted != nil || p.History != nil || p.Message != ""
+	return p.Note != nil || p.Edit != nil || p.Rename != nil || p.Delete != nil || p.Share != nil || p.Remind != nil || p.SharedLinks != nil || p.Deleted != nil || p.History != nil || p.Message != ""
 }
 
 // Filtered reports whether the list is filtered.
@@ -203,13 +209,17 @@ func postedCode(c *gin.Context) string {
 	return strings.Join(strings.Fields(c.PostForm("code")), "")
 }
 
-// Logout ends the session on this device. It needs no session: logging out
-// twice, or after expiry, does no harm.
+// Logout ends the session on this device, and turns off its notifications
+// (#361). It needs no session: logging out twice, or after expiry, does no
+// harm.
 func (h *Handler) Logout(c *gin.Context) error {
 	if h.auth == nil {
 		return httperror.ReturnWithHTTPStatus(errWebNotConfigured, http.StatusInternalServerError)
 	}
 	h.auth.EndSession(c.Writer)
+	if err := h.forgetDevice(c); err != nil {
+		return err
+	}
 	c.Redirect(http.StatusSeeOther, LoginPath)
 	return nil
 }
@@ -328,6 +338,11 @@ func (h *Handler) notesPage(c *gin.Context) (webPage, store.NoteStore, error) {
 	if p.Shared, err = ns.SharedNotes(ctx); err != nil {
 		return webPage{}, nil, noteError(err)
 	}
+	if h.pushKey != "" {
+		if p.Reminded, err = h.store.RemindedNotes(ctx); err != nil {
+			return webPage{}, nil, noteError(err)
+		}
+	}
 	if p.Projects, err = ns.Projects(ctx); err != nil {
 		return webPage{}, nil, noteError(err)
 	}
@@ -391,6 +406,7 @@ var webFuncs = template.FuncMap{
 	"renamePath":        RenamePath,
 	"deletePath":        DeletePath,
 	"sharePath":         SharePath,
+	"remindPath":        RemindPath,
 	"pinPath":           PinPath,
 	"autolinkPath":      AutoLinkPath,
 	"tickPath":          TickPath,
@@ -437,10 +453,14 @@ func timeElement(t time.Time, layout string) template.HTML {
 
 // renderWeb renders tmplFile inside the app layout. Web pages use
 // html/template, so note text and form values are escaped. Only pages behind
-// the login get the news.
+// the login get the news and the reminder data.
 func (h *Handler) renderWeb(c *gin.Context, status int, tmplFile string, data webPage) error {
 	if data.LoggedIn {
 		data.News = h.pageNews()
+		var err error
+		if data.Push, err = h.pushData(c); err != nil {
+			return err
+		}
 	}
 	tmpl, err := template.New(tmplFile).Funcs(webFuncs).ParseFS(h.templates, "tmpl/"+tmplFile, "tmpl/app.html", "tmpl/look.html", "tmpl/brand.html", "tmpl/authenticator_apps.html", "tmpl/editor.html", "tmpl/md_help.html")
 	if err != nil {
