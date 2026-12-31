@@ -189,6 +189,21 @@ server and the `sn` CLI; on Linux, build the GUI from source with
   (or run `xattr -dr com.apple.quarantine scribble-gui.app`). A `.env` for
   it goes in `scribble-gui.app/Contents/MacOS/`, next to the binary.
 
+These apps update themselves (#370). When the server runs a newer release,
+"Scribble vX.Y.Z is available · Update and restart" is in the status bar and
+in Help → About. One click downloads that release from GitHub, checks its
+SHA-512, replaces the app and starts it again. The login and edits not yet
+sent are kept. Nothing is updated without a click.
+
+- The first version with this must be installed by hand, as above. So must
+  every update of an app built from source, which only links to the release.
+- The app's folder must be writable. If it isn't, the app says so.
+- The macOS app is ready some minutes after a release is published. Until
+  then, updating says to try again.
+- The version before stays beside the app as `scribble-gui.exe.old` or
+  `scribble-gui.app.old` until the new one has run for some seconds. If it
+  can't be removed then, the next start tries again.
+
 You can also cross-compile for Windows directly from Linux with MinGW:
 
 ```sh
@@ -251,12 +266,13 @@ with the client string and IP, at most once per client string per hour.
 `/healthz`, the web app and `/assets` are never refused.
 
 The CLI then exits with an upgrade message. The desktop app shows the
-message with a download button, sets its indicator to "Update needed",
+message with **Update and restart**, sets its indicator to "Update needed",
 stops syncing and goes read-only; edits still queued on this computer
 stay there for a newer version to send. When the server runs a newer
-release than the app, the app shows "Scribble vX.Y.Z is available" in the
-status bar and in Help → About; `sn version` says "update
-available".
+release than the app, the app shows "Scribble vX.Y.Z is available", also
+with **Update and restart**, in the status bar and in Help → About;
+`sn version` says "update available". A desktop app that can't update
+itself, such as one built from source, links to the release page instead.
 
 | Method | Path | Notes |
 | --- | --- | --- |
@@ -819,6 +835,7 @@ styles/                          names and IDs of the styles, for the web app an
 notes/                           Note type, [[link]] and #project helpers (no server deps)
 client/                          Go API client
 offline/                         the GUI's local copy of the notes and its sync
+selfupdate/                      replaces the installed GUI with another release
 cmd/sn/                          CLI
 gui/                             Fyne GUI: windows and widgets (gui/fonts/: the styles' fonts and their licences)
 cmd/scribble-gui/                GUI entry point (reads SCRIBBLE_URL / SCRIBBLE_TOKEN / SCRIBBLE_REFRESH_TOKEN / SCRIBBLE_HOTKEY / SCRIBBLE_SHOW_HOTKEY / SCRIBBLE_STYLE / FYNE_THEME)

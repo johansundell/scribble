@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -27,8 +28,12 @@ import (
 // what a new level adds (ADR 8).
 const APILevel = 13
 
-// ReleasesURL is where the latest release can be downloaded.
-const ReleasesURL = "https://github.com/johansundell/scribble/releases/latest"
+// Releases is the address of the releases, and ReleasesURL is where the
+// latest one can be downloaded.
+const (
+	Releases    = "https://github.com/johansundell/scribble/releases"
+	ReleasesURL = Releases + "/latest"
+)
 
 // DefaultURL is the server the clients use when SCRIBBLE_URL is unset.
 const DefaultURL = "https://notes.sudde.net"
@@ -660,6 +665,12 @@ func NewerRelease(own, server string) bool {
 	}
 	return false
 }
+
+var releaseTag = regexp.MustCompile(`^v[0-9]+\.[0-9]+\.[0-9]+$`)
+
+// IsRelease reports whether version is that of a release, such as "v1.2.3",
+// and so also its tag: not "dev", "" or a build between two releases.
+func IsRelease(version string) bool { return releaseTag.MatchString(version) }
 
 func parseVersion(v string) ([3]int, bool) {
 	var out [3]int

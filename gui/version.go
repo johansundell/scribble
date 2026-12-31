@@ -10,11 +10,16 @@ import (
 	"github.com/johansundell/scribble/client"
 )
 
-// tooOld is the update message shown once the server refuses this version.
-const tooOld = "This version is too old for the server. Download the latest release."
+// tooOldText is the update message shown once the server refuses this version.
+func (ui *UI) tooOldText() string {
+	if ui.Updater != nil {
+		return "This version is too old for the server. Update it to go on."
+	}
+	return "This version is too old for the server. Download the latest release."
+}
 
 // releaseURL is the page of release version.
-const releaseURL = "https://github.com/johansundell/scribble/releases/tag/"
+const releaseURL = client.Releases + "/tag/"
 
 // openURL opens a link in the browser. Swappable for testing.
 var openURL = func(u *url.URL) error { return fyne.CurrentApp().OpenURL(u) }
@@ -22,8 +27,12 @@ var openURL = func(u *url.URL) error { return fyne.CurrentApp().OpenURL(u) }
 // newVersionWidgets builds the update message (Upgrade) and the "a newer
 // version is out" link (NewRelease), both hidden until needed.
 func (ui *UI) newVersionWidgets() {
-	ui.UpgradeLabel = widget.NewLabel(tooOld)
+	ui.UpgradeLabel = widget.NewLabel("")
 	ui.UpgradeButton = widget.NewButton("Download", func() {
+		if ui.Updater != nil {
+			ui.update()
+			return
+		}
 		u, _ := url.Parse(client.ReleasesURL)
 		ui.report(openURL(u))
 	})
@@ -41,11 +50,15 @@ func (ui *UI) newVersionWidgets() {
 func (ui *UI) setOutdated() {
 	ui.outdated.Store(true)
 	ui.ConnStatus.show(theme.ColorNameWarning, "Update needed")
+	ui.UpgradeLabel.SetText(ui.tooOldText())
+	if ui.Updater != nil {
+		ui.UpgradeButton.SetText(updateText)
+	}
 	ui.Upgrade.Show()
 	ui.updateButtons()
 }
 
-// noticeNewRelease shows the "Scribble vX.Y.Z is available" link when the
+// noticeNewRelease shows "Scribble vX.Y.Z is available" (NewRelease) when the
 // server runs a newer release than this app. It is shown once per session
 // and left alone after that.
 func (ui *UI) noticeNewRelease() {
@@ -57,9 +70,18 @@ func (ui *UI) noticeNewRelease() {
 		return
 	}
 	ui.newRelease = server
-	ui.NewRelease.SetText(releaseText(server))
-	_ = ui.NewRelease.SetURLFromString(releaseURL + server)
+	ui.offerRelease(ui.NewRelease, ui.update)
 	ui.NewRelease.Show()
 }
 
-func releaseText(version string) string { return "Scribble " + version + " is available" }
+// offerRelease makes l say that newRelease is available and, when clicked,
+// call update or, without an Updater, open the release's page.
+func (ui *UI) offerRelease(l *widget.Hyperlink, update func()) {
+	text := "Scribble " + ui.newRelease + " is available"
+	if ui.Updater != nil {
+		text += " · " + updateText
+		l.OnTapped = update
+	}
+	_ = l.SetURLFromString(releaseURL + ui.newRelease)
+	l.SetText(text)
+}

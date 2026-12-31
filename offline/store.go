@@ -64,14 +64,15 @@ type Store struct {
 	path string // "" keeps the copy in memory only
 	lock *lockHandle
 
-	syncing sync.Mutex // one Sync at a time
-	mu      sync.Mutex
-	seq     int64  // the server's latest_seq as of the last sync
-	dbID    string // the server's database ID as of the last sync
-	notes   map[int64]notes.Note
-	edits   []Edit          // in the order they were queued
-	localID int64           // the last local ID handed out
-	sent    map[int64]int64 // local ID -> server ID of notes created offline
+	syncing   sync.Mutex // one Sync at a time
+	mu        sync.Mutex
+	suspended bool   // see Suspend
+	seq       int64  // the server's latest_seq as of the last sync
+	dbID      string // the server's database ID as of the last sync
+	notes     map[int64]notes.Note
+	edits     []Edit          // in the order they were queued
+	localID   int64           // the last local ID handed out
+	sent      map[int64]int64 // local ID -> server ID of notes created offline
 	// acked maps a note's server ID and the revision one of our edits
 	// started from to the revision the server gave that edit, so an
 	// editor still on the old revision is not stale against itself. A
@@ -160,6 +161,45 @@ func (s *Store) Close() error {
 	return nil
 }
 
+// errSuspended is what changing a suspended copy gives.
+var errSuspended = errors.New("the notes saved on this computer are handed over to another Scribble")
+
+// Suspend hands the file over to another process (#370): it waits for a sync
+// under way to end and releases the lock. Until Resume, Sync does nothing and
+// nothing is written, so the other process's changes are not lost.
+func (s *Store) Suspend() {
+	s.syncing.Lock()
+	defer s.syncing.Unlock()
+	s.mu.Lock()
+	s.suspended = true
+	s.mu.Unlock()
+	_ = s.Close() // the file is closed whatever it says, and the lock with it
+}
+
+// Resume takes the file back after Suspend, when no other process has used it.
+func (s *Store) Resume() error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if !s.suspended {
+		return nil
+	}
+	if s.path != "" {
+		lock, err := acquireLock(s.path + ".lock")
+		if err != nil {
+			return err
+		}
+		s.lock = lock
+	}
+	s.suspended = false
+	return nil
+}
+
+func (s *Store) isSuspended() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.suspended
+}
+
 // DefaultPath is where the GUI keeps its copy of the server at baseURL.
 // It holds unsynced edits, so it lives with the user's config rather than
 // in a cache the system may clear.
@@ -188,6 +228,9 @@ func DefaultPath(baseURL string) (string, error) {
 
 // save writes the copy to disk. Callers hold s.mu.
 func (s *Store) save() error {
+	if s.suspended {
+		return errSuspended
+	}
 	if s.path == "" {
 		return nil
 	}
@@ -560,11 +603,14 @@ func (s *Store) Backlinks(id int64) []notes.Note {
 // refuses is kept with its Err set and listed in the Report; an unreachable
 // server stops the sync with an error and leaves the queue as it was. When
 // the server's database was replaced, the copy is replaced too and unsent
-// edits become new notes (see Report.Reset).
+// edits become new notes (see Report.Reset). A suspended copy is not synced.
 func (s *Store) Sync(ctx context.Context, c *client.Client) (Report, error) {
 	s.syncing.Lock()
 	defer s.syncing.Unlock()
 	var r Report
+	if s.isSuspended() {
+		return r, nil
+	}
 	// An edit sent to a replaced database would land on whichever note now
 	// has its ID, and the reset would lose track of a note just created,
 	// so look first when there is one to send. Only edits queued before

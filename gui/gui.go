@@ -68,11 +68,13 @@ type UI struct {
 	ConnLabel  *widget.Label  // "Connecting...", "Connected", "Offline", "Update needed"
 
 	// Upgrade is the update message, shown once the server refuses this
-	// version: UpgradeLabel and UpgradeButton, which opens the releases page.
+	// version: UpgradeLabel and UpgradeButton, which updates the app or,
+	// without an Updater, opens the releases page.
 	Upgrade       *fyne.Container
 	UpgradeLabel  *widget.Label
 	UpgradeButton *widget.Button
-	// NewRelease links to a newer release the server runs, hidden if none.
+	// NewRelease names a newer release the server runs, hidden if none. It
+	// updates to it or, without an Updater, links to its page.
 	NewRelease *widget.Hyperlink
 
 	// SaveSettings logs in with the settings entered in File > Settings…
@@ -91,6 +93,9 @@ type UI struct {
 	// Media is where a paste finds files and pictures (#279), usually
 	// SystemClipboard. Nil pastes only text.
 	Media MediaClipboard
+	// Updater replaces the app with another release (#370). Nil, where it
+	// can't, leaves links to the release page.
+	Updater Updater
 
 	backlinkButtons *fyne.Container   // inside Backlinks
 	viewScroll      *container.Scroll // scrolls page
@@ -120,6 +125,7 @@ type UI struct {
 	// (426): syncing stops for good. The sync goroutine reads it too.
 	outdated   atomic.Bool
 	newRelease string // the newer release NewRelease shows, "" if none
+	updating   bool   // an update is being downloaded or installed
 	notes      []notes.Note
 	projects   []string // the #projects in use, as of the last reload
 	// current is the open note, nil when none; ID 0 for a new, unsaved
@@ -264,10 +270,13 @@ func (ui *UI) quit() {
 	if ui.hasUnsavedChanges() {
 		ui.showWindow()
 	}
-	ui.unlessUnsaved(func() {
-		ui.w.Close()
-		fyne.CurrentApp().Quit()
-	})
+	ui.unlessUnsaved(ui.exit)
+}
+
+// exit ends the app, whether or not there is a tray.
+func (ui *UI) exit() {
+	ui.w.Close()
+	fyne.CurrentApp().Quit()
 }
 
 // Close closes the window, or hides it to the system tray when a tray is
@@ -1140,7 +1149,7 @@ func (ui *UI) explain(err error) string {
 		}
 		return "The server no longer accepts this login. Log in again in File > Settings…"
 	case client.IsUpgradeRequired(err):
-		return tooOld
+		return ui.tooOldText()
 	}
 	return err.Error()
 }

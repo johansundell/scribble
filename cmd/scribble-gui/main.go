@@ -30,6 +30,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"time"
@@ -62,13 +63,22 @@ func pngIcon() fyne.Resource {
 }
 
 func main() {
-	overridden := envOverrides() // before the .env file sets the rest
+	// Both before the .env file sets the rest.
+	env, overridden := os.Environ(), envOverrides()
 	a, appearance, envErr := newApp(loadEnvNextToExecutable, app.New)
 	ver := Version
 	if (ver == "" || ver == "dev") && a.Metadata().Version != "" {
 		ver = "v" + a.Metadata().Version
 	}
 	gui.Version = ver
+	var up *updater
+	if exe, err := os.Executable(); err == nil {
+		up = newUpdater(exe, runtime.GOOS, runtime.GOARCH, Version, env)
+	}
+	if up != nil {
+		// The next start tries again if it can't, or if this is too short.
+		time.AfterFunc(removeOldAfter, func() { _ = up.app.RemoveOld() })
+	}
 	w := newWindow(a, "Scribble "+ver)
 	w.Resize(fyne.NewSize(1000, 700))
 
@@ -97,7 +107,7 @@ func main() {
 			w.SetContent(setupScreen(w, msg, current, overridden, save, retry))
 			return
 		}
-		cleanup = append(cleanup, startUI(a, w, ver, current.URL, tok, appearance, overridden)...)
+		cleanup = append(cleanup, startUI(a, w, ver, current.URL, tok, appearance, overridden, up)...)
 	}
 	start(envErr)
 	// After start-up, so it overrides the title bar Fyne sets from the
@@ -110,8 +120,9 @@ func main() {
 // startUI opens the local copy of the notes on the server at url and shows
 // them, syncing in the background with the login tok. appearance is the one the
 // app has. File > Settings… and View > Appearance… note what the environment
-// overrides. It returns what to undo when the app quits.
-func startUI(a fyne.App, w fyne.Window, ver, url string, tok client.Tokens, appearance gui.Appearance, overridden gui.Overridden) []func() {
+// overrides. up, if not nil, is what Update and restart uses. It returns what
+// to undo when the app quits.
+func startUI(a fyne.App, w fyne.Window, ver, url string, tok client.Tokens, appearance gui.Appearance, overridden gui.Overridden, up *updater) []func() {
 	cache, err := openCache(url)
 	if err != nil {
 		var locked *offline.LockedError
@@ -129,7 +140,6 @@ func startUI(a fyne.App, w fyne.Window, ver, url string, tok client.Tokens, appe
 		}
 		return nil
 	}
-	cleanup := []func(){func() { cache.Close() }}
 	c, saveSettings := newClient(url, ver, tok, envPathNextToExecutable)
 	ui := gui.New(w, c, cache)
 	ui.SaveSettings = saveSettings
@@ -143,14 +153,27 @@ func startUI(a fyne.App, w fyne.Window, ver, url string, tok client.Tokens, appe
 		return saveAppearance(path, ap, overridden)
 	}
 	ui.Media = gui.SystemClipboard()
+	var hotkeys []func() error // unregister them
+	register := func() {
+		hotkeys = ui.RegisterHotkeys(os.Getenv("SCRIBBLE_HOTKEY"), os.Getenv("SCRIBBLE_SHOW_HOTKEY"))
+	}
+	unregister := func() {
+		for _, f := range hotkeys {
+			_ = f()
+		}
+		hotkeys = nil
+	}
+	if up != nil {
+		// Only one process can have a hotkey.
+		up.release, up.retake = unregister, register
+		ui.Updater = up
+	}
 	ui.StartSync(syncInterval)
 	if desk, ok := a.(desktop.App); ok {
 		ui.SetupTray(desk, trayIcon())
 	}
-	for _, unregister := range ui.RegisterHotkeys(os.Getenv("SCRIBBLE_HOTKEY"), os.Getenv("SCRIBBLE_SHOW_HOTKEY")) {
-		cleanup = append(cleanup, func() { unregister() })
-	}
-	return cleanup
+	register()
+	return []func(){func() { cache.Close() }, unregister}
 }
 
 // newClient is the client for the server at url with the login tok. Tokens

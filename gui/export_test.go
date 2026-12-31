@@ -55,7 +55,7 @@ func FormatKeysForTest() []desktop.CustomShortcut { return slices.Collect(maps.K
 // AboutTextForTest is the text of the labels and links in Help > About.
 func AboutTextForTest(ui *UI) string {
 	var out []string
-	for _, o := range ui.aboutContent().Objects {
+	for _, o := range ui.aboutContent(nil).Objects {
 		switch o := o.(type) {
 		case *widget.Label:
 			out = append(out, o.Text)

@@ -7,7 +7,7 @@
 
 Scribble was built for one person, and a server has no notion of users: whoever logs in sees every note. Now a second person is getting their own notes. The agent guidelines ruled out all backward compatibility because the server and every client belonged to one owner and were updated together, and asked for a new decision once that changed.
 
-Two things differ with a second person. Their notes must be kept apart from the first person's. And a release updates every server by itself ([ADR 9](0009-releases-deploy-themselves.md)), while `sn` and the desktop app on their computer are updated by hand, when they get to it.
+Two things differ with a second person. Their notes must be kept apart from the first person's. And a release updates every server by itself ([ADR 9](0009-releases-deploy-themselves.md)), while `sn` and the desktop app on their computer are updated when they get to it: `sn` by hand, the desktop app with a click since #370.
 
 ## Decision
 
