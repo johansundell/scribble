@@ -161,6 +161,84 @@ func TestWebReminders_SetAndRemove(t *testing.T) {
 	wantBody(t, e.do(get("/note/999/remind", c)), http.StatusNotFound, "Note not found")
 }
 
+// repeatAt is what reminders.js posts for a repeating reminder.
+func repeatAt(at time.Time, repeat string) url.Values {
+	form := remindAt(at)
+	form.Set("repeat", repeat)
+	form.Set("zone", "Europe/Stockholm")
+	return form
+}
+
+func TestWebReminders_Repeat(t *testing.T) {
+	e := newRemindersEnv(t)
+	c := e.login(t)
+	e.turnOn(t, "https://push.test/a", c)
+	n := e.note(t, "# Alpha")
+	pane := notePath(n) + "/remind"
+	due := time.Now().Add(time.Hour).UTC().Truncate(time.Second)
+	wantBody(t, e.do(get(pane, c)), http.StatusOK, `name="repeat"`, `<option value="" selected>Never</option>`,
+		`<option value="day">Every day</option>`, `<option value="week">Every week</option>`, `<option value="2weeks">Every 2 weeks</option>`,
+		`<option value="month">Every month</option>`, `<option value="year">Every year</option>`)
+
+	bad := repeatAt(due, "hour")
+	wantBody(t, e.do(postForm(pane, bad, c)), http.StatusBadRequest, "Pick how often to repeat it")
+	for _, zone := range []string{"", "Local", "Mars/Olympus"} {
+		bad = repeatAt(due, "week")
+		bad.Set("zone", zone)
+		// The choice stays, so that trying again doesn't set a one-time one.
+		wantBody(t, e.do(postForm(pane, bad, c)), http.StatusBadRequest, "time zone", `<option value="week" selected>`)
+	}
+	if rs := e.noteReminders(t, n); len(rs) != 0 {
+		t.Fatalf("refused reminders were kept: %+v", rs)
+	}
+
+	wantRedirect(t, e.do(postForm(pane, repeatAt(due, "week"), c)), pane)
+	wantRedirect(t, e.do(postForm(pane, repeatAt(due, ""), c)), pane) // one time
+	next := "Every week · next <time data-short=\"next\" datetime=\"" + due.Format(time.RFC3339) + `">`
+	wantBody(t, e.do(get(pane, c)), http.StatusOK, next, ">Remove</button>")
+	page := e.do(get(notePath(n), c))
+	wantBody(t, page, http.StatusOK, next, remindBadge)
+	if got := strings.Count(page.Body.String(), `name="done"`); got != 1 {
+		t.Errorf("%d Done boxes on the note, want 1, for the repeating reminder", got)
+	}
+	wantNot(t, page.Body.String(), "Last done")
+}
+
+func TestWebReminders_Done(t *testing.T) {
+	e := newRemindersEnv(t)
+	c := e.login(t)
+	e.turnOn(t, "https://push.test/a", c)
+	n := e.note(t, "# Alpha\n#work")
+	pane := notePath(n) + "/remind"
+	wantRedirect(t, e.do(postForm(pane, repeatAt(time.Now().Add(time.Hour), "day"), c)), pane)
+	id := fmt.Sprint(e.noteReminders(t, n)[0].ID)
+	const ticked = ` checked /> Done`
+
+	on := url.Values{"action": {"done"}, "id": {id}, "done": {"true"}}
+	wantRedirect(t, e.do(postForm(pane, on)), "/login")
+	if !e.noteReminders(t, n)[0].DoneAt.IsZero() {
+		t.Error("ticked without a session")
+	}
+	wantRedirect(t, e.do(postForm(pane, on, c)), pane)
+	for _, path := range []string{pane, notePath(n)} {
+		wantBody(t, e.do(get(path, c)), http.StatusOK, ticked, `Last done <time data-short="done"`)
+	}
+
+	// From the note's page, back to it.
+	off := url.Values{"action": {"done"}, "id": {id}, "from": {"note"}}
+	wantRedirect(t, e.do(postForm(pane+"?project=work", off, c)), notePath(n)+"?project=work")
+	body := e.do(get(notePath(n), c)).Body.String()
+	wantNot(t, body, ticked)
+	wantNot(t, body, "Last done")
+
+	if got := e.get(t, n.ID); got.Revision != n.Revision || got.Seq != n.Seq {
+		t.Error("Done changed the note")
+	}
+	if w := e.do(postForm(pane, url.Values{"action": {"done"}, "id": {"x"}}, c)); w.Code != http.StatusBadRequest {
+		t.Errorf("a bad id = %d, want 400", w.Code)
+	}
+}
+
 func TestWebReminders_Devices(t *testing.T) {
 	e := newRemindersEnv(t)
 	c := e.login(t)
@@ -251,6 +329,7 @@ func TestWebReminders_NotOnSharedPages(t *testing.T) {
 	if err := e.store.AddReminder(ctx, n.ID, time.Now().Add(time.Hour)); err != nil {
 		t.Fatal(err)
 	}
+	e.repeatDaily(t, n)
 	view, err := e.store.ShareNote(ctx, n.ID, nil, "")
 	if err != nil {
 		t.Fatal(err)
@@ -262,9 +341,26 @@ func TestWebReminders_NotOnSharedPages(t *testing.T) {
 	for _, path := range []string{"/s/" + view, "/e/" + edit, "/e/" + edit + "/edit", "/e/" + edit + "/history", "/help"} {
 		w := e.do(get(path))
 		wantBody(t, w, http.StatusOK)
-		for _, s := range []string{"emind", "push-key", "⏰", "otification"} {
+		for _, s := range []string{"emind", "push-key", "⏰", "otification", "Every day", `name="done"`} {
 			wantNot(t, w.Body.String(), s)
 		}
+	}
+}
+
+// repeatDaily gives n a reminder every day, ticked as done.
+func (e *webEnv) repeatDaily(t *testing.T, n *notes.Note) {
+	t.Helper()
+	ctx := context.Background()
+	sched, err := store.NewSchedule(store.EveryDay, "Europe/Stockholm", time.Now().Add(2*time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := e.store.AddScheduled(ctx, n.ID, sched); err != nil {
+		t.Fatal(err)
+	}
+	rs := e.noteReminders(t, n)
+	if err := e.store.SetReminderDone(ctx, n.ID, rs[len(rs)-1].ID, true, time.Now()); err != nil {
+		t.Fatal(err)
 	}
 }
 
@@ -276,9 +372,10 @@ func TestWebReminders_Off(t *testing.T) {
 	if err := e.store.AddReminder(context.Background(), n.ID, time.Now().Add(time.Hour)); err != nil {
 		t.Fatal(err)
 	}
+	e.repeatDaily(t, n)
 	for _, path := range []string{"/", notePath(n)} {
 		body := e.do(get(path, c)).Body.String()
-		for _, s := range []string{"Remind me", "reminders.js", "notify-choices", remindBadge} {
+		for _, s := range []string{"Every day", "Remind me", "reminders.js", "notify-choices", remindBadge} {
 			wantNot(t, body, s)
 		}
 	}

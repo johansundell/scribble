@@ -1053,8 +1053,10 @@ body.web:has(.app-main) {
 }
 
 /* A task's box, drawn small in a larger area to click. A rendered note's
-   can be clicked only where tasks.js enables it (#329). */
+   can be clicked only where tasks.js enables it (#329). A repeating
+   reminder's Done box (#363) looks the same. */
 .live-task,
+.remind-done input[type="checkbox"],
 .note-body input[type="checkbox"] {
 	display: inline-flex;
 	align-items: center;
@@ -1064,10 +1066,14 @@ body.web:has(.app-main) {
 	cursor: pointer;
 }
 
+.remind-done input[type="checkbox"],
 .note-body input[type="checkbox"] {
 	appearance: none;
 	margin: 0;
 	font-family: inherit;
+}
+
+.note-body input[type="checkbox"] {
 	cursor: default;
 }
 
@@ -1076,6 +1082,7 @@ body.web:has(.app-main) {
 }
 
 .live-task::before,
+.remind-done input[type="checkbox"]::before,
 .note-body input[type="checkbox"]::before {
 	content: "";
 	display: flex;
@@ -1092,6 +1099,7 @@ body.web:has(.app-main) {
 }
 
 .live-task[aria-checked="true"]::before,
+.remind-done input[type="checkbox"]:checked::before,
 .note-body input[type="checkbox"]:checked::before {
 	content: "✓" / "";
 	border-color: var(--accent);
@@ -1369,6 +1377,35 @@ body.web:has(.app-main) {
 	color: var(--error);
 	font-size: 0.875rem;
 	font-weight: 400;
+}
+
+/* A repeating reminder (#363), at the top of its note and in the pane. */
+.repeating {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0 1rem;
+}
+
+.repeating + .note-meta {
+	margin-top: 0.75rem;
+}
+
+.repeating .muted {
+	font-size: 0.875rem;
+	font-weight: 400;
+}
+
+.remind-done label {
+	display: flex;
+	align-items: center;
+	min-height: 44px;
+	font-weight: 600;
+	cursor: pointer;
+}
+
+.remind-done input[type="checkbox"]:focus-visible {
+	outline: 3px solid var(--accent);
 }
 
 /* The editor's Markdown help (#197), closed until asked for. Its table
@@ -1823,6 +1860,7 @@ body.web:has(.app-main) {
 	}
 
 	.live-task,
+	.remind-done input[type="checkbox"],
 	.note-body input[type="checkbox"] {
 		width: 44px;
 		height: 44px;

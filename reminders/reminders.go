@@ -44,7 +44,7 @@ const (
 type Store interface {
 	KeepPushKeys(ctx context.Context, k store.PushKeys) (store.PushKeys, error)
 	DueReminder(ctx context.Context, now time.Time) (*store.Reminder, error)
-	ReminderSent(ctx context.Context, id int64, at time.Time) error
+	ReminderSent(ctx context.Context, r store.Reminder, at time.Time) error
 	RetryReminder(ctx context.Context, id int64, at time.Time, reason string) error
 	Devices(ctx context.Context) ([]store.Device, error)
 	RemoveDevice(ctx context.Context, id string) error
@@ -134,9 +134,16 @@ func (s *Sender) Round(ctx context.Context) error {
 		}
 		if reason == "" {
 			// Recorded even while stopping, or it would be sent twice.
-			err = s.store.ReminderSent(context.WithoutCancel(ctx), r.ID, now)
+			err = s.store.ReminderSent(context.WithoutCancel(ctx), *r, now)
 		} else {
-			err = s.store.RetryReminder(ctx, r.ID, now.Add(retryAfter(r.Attempts)), reason)
+			retry := now.Add(retryAfter(r.Attempts))
+			if r.Repeats() {
+				// The next time doesn't wait for the retry of this one.
+				if next := r.Next(now); next.Before(retry) {
+					retry = next
+				}
+			}
+			err = s.store.RetryReminder(ctx, r.ID, retry, reason)
 		}
 		if err != nil {
 			return err
@@ -178,6 +185,10 @@ func (s *Sender) send(ctx context.Context, r store.Reminder) (reason string, err
 	if err != nil {
 		return "", err
 	}
+	topic := ""
+	if r.Repeats() {
+		topic = fmt.Sprintf("reminder-%d", r.ID)
+	}
 	sent := false
 	reason = reasonNoDevice
 	tried := map[string]bool{}
@@ -189,7 +200,7 @@ func (s *Sender) send(ctx context.Context, r store.Reminder) (reason string, err
 		if d == nil {
 			break
 		}
-		status, err := s.push(ctx, *d, msg)
+		status, err := s.push(ctx, *d, msg, topic)
 		switch {
 		case ctx.Err() != nil && !sent:
 			return "", ctx.Err() // stopping: not a failure
@@ -216,8 +227,10 @@ func (s *Sender) send(ctx context.Context, r store.Reminder) (reason string, err
 	return reason, nil
 }
 
-// push sends msg to d and returns the push service's status.
-func (s *Sender) push(ctx context.Context, d store.Device, msg []byte) (int, error) {
+// push sends msg to d and returns the push service's status. For a phone that
+// is off, the push service keeps only the last message with the same topic,
+// unless it is "".
+func (s *Sender) push(ctx context.Context, d store.Device, msg []byte, topic string) (int, error) {
 	res, err := webpush.SendNotificationWithContext(ctx, msg, &webpush.Subscription{
 		Endpoint: d.Endpoint,
 		Keys:     webpush.Keys{P256dh: d.P256dh, Auth: d.Auth},
@@ -225,6 +238,7 @@ func (s *Sender) push(ctx context.Context, d store.Device, msg []byte) (int, err
 		HTTPClient:      s.client,
 		Subscriber:      contact,
 		TTL:             ttl,
+		Topic:           topic,
 		Urgency:         webpush.UrgencyHigh,
 		VAPIDPublicKey:  s.keys.Public,
 		VAPIDPrivateKey: s.keys.Private,

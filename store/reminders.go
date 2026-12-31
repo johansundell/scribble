@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"time"
 )
 
@@ -11,16 +12,26 @@ import (
 // notifications on, and the server's Web Push keys. A reminder is not an
 // edit: revision, seq and history stay.
 
-// Reminder is a reminder that has not been sent yet.
+// Reminder is a reminder that has not been sent yet, or one that repeats.
 type Reminder struct {
+	Schedule
 	ID     int64
 	NoteID int64
 	Title  string // the note's title now
 	Due    time.Time
+	// DoneAt is when a repeating reminder was last ticked as done, zero for
+	// never.
+	DoneAt time.Time
 	// Attempts is how many times sending it has failed, and LastError why
 	// it did the last time, for the reminders pane.
 	Attempts  int
 	LastError string
+}
+
+// Done reports whether repeating reminder r is ticked as done at now. The
+// tick lasts until the reminder next comes round, sent or not.
+func (r Reminder) Done(now time.Time) bool {
+	return !r.DoneAt.IsZero() && r.Next(r.DoneAt).After(now)
 }
 
 // Device is a browser with notifications on: its push subscription, under
@@ -43,21 +54,44 @@ type PushKeys struct {
 const (
 	fromUnsent = ` FROM reminders r JOIN notes n ON n.id = r.note_id
 	WHERE r.sent_at IS NULL AND n.deleted = 0`
-	unsentReminders = `SELECT r.id, r.note_id, n.title, r.due_at, r.attempts, r.last_error` + fromUnsent
+	unsentReminders = `SELECT ` + reminderCols + fromUnsent
+	reminderCols    = `r.id, r.note_id, n.title, r.due_at, r.attempts, r.last_error, r.repeat, r.zone, r.first_at, r.done_at`
 )
 
 func scanReminder(r rowScanner) (Reminder, error) {
 	var rem Reminder
-	var due string
-	err := r.Scan(&rem.ID, &rem.NoteID, &rem.Title, &due, &rem.Attempts, &rem.LastError)
+	var rep Repeat
+	var due, zone string
+	var first, done sql.NullString
+	if err := r.Scan(&rem.ID, &rem.NoteID, &rem.Title, &due, &rem.Attempts, &rem.LastError, &rep, &zone, &first, &done); err != nil {
+		return rem, err
+	}
 	rem.Due, _ = time.Parse(sqliteTimeLayout, due)
-	return rem, err
+	rem.DoneAt, _ = time.Parse(sqliteTimeLayout, done.String)
+	firstAt := rem.Due
+	if first.Valid {
+		firstAt, _ = time.Parse(sqliteTimeLayout, first.String)
+	}
+	var err error
+	if rem.Schedule, err = NewSchedule(rep, zone, firstAt); err != nil {
+		return rem, fmt.Errorf("reminder %d: %w", rem.ID, err)
+	}
+	return rem, nil
 }
 
-// AddReminder adds a reminder of live note noteID at due.
+// AddReminder adds a one-time reminder of live note noteID at due.
 func (s *SQLStore) AddReminder(ctx context.Context, noteID int64, due time.Time) error {
-	res, err := s.db.ExecContext(ctx, `INSERT INTO reminders (note_id, due_at)
-		SELECT id, ? FROM notes WHERE id = ? AND deleted = 0`, timeArg(due), noteID)
+	return s.AddScheduled(ctx, noteID, Schedule{first: due})
+}
+
+// AddScheduled adds a reminder of live note noteID that follows sched.
+func (s *SQLStore) AddScheduled(ctx context.Context, noteID int64, sched Schedule) error {
+	first, zone := timeArg(sched.first), ""
+	if sched.Repeats() {
+		zone = sched.first.Location().String()
+	}
+	res, err := s.db.ExecContext(ctx, `INSERT INTO reminders (note_id, due_at, first_at, repeat, zone)
+		SELECT id, ?, ?, ?, ? FROM notes WHERE id = ? AND deleted = 0`, first, first, sched.Repeat, zone, noteID)
 	if err != nil {
 		return err
 	}
@@ -76,7 +110,13 @@ func (s *SQLStore) RemoveReminder(ctx context.Context, noteID, id int64) error {
 
 // NoteReminders returns live note noteID's unsent reminders, soonest first.
 func (s *SQLStore) NoteReminders(ctx context.Context, noteID int64) ([]Reminder, error) {
-	rows, err := s.db.QueryContext(ctx, unsentReminders+` AND r.note_id = ? ORDER BY r.due_at, r.id`, noteID)
+	return queryReminders(ctx, s.db, ` AND r.note_id = ? ORDER BY r.due_at, r.id`, noteID)
+}
+
+// queryReminders returns the unsent reminders that match where, which goes
+// after unsentReminders.
+func queryReminders(ctx context.Context, x dbx, where string, args ...any) ([]Reminder, error) {
+	rows, err := x.QueryContext(ctx, unsentReminders+where, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -111,7 +151,8 @@ func (s *SQLStore) RemindedNotes(ctx context.Context) (map[int64]bool, error) {
 }
 
 // DueReminder returns the first reminder to send at now, or nil when there
-// is none: due, not waiting for a retry, and on a live note.
+// is none: due, not waiting for a retry, and on a live note. Of a repeating
+// one that missed several times it is the latest.
 func (s *SQLStore) DueReminder(ctx context.Context, now time.Time) (*Reminder, error) {
 	at := timeArg(now)
 	r, err := scanReminder(s.db.QueryRowContext(ctx, unsentReminders+` AND r.due_at <= ?
@@ -122,13 +163,77 @@ func (s *SQLStore) DueReminder(ctx context.Context, now time.Time) (*Reminder, e
 	if err != nil {
 		return nil, err
 	}
+	if r.Repeats() {
+		r.Due = r.latest(now)
+	}
 	return &r, nil
 }
 
-// ReminderSent records that reminder id was sent at at.
-func (s *SQLStore) ReminderSent(ctx context.Context, id int64, at time.Time) error {
-	_, err := s.db.ExecContext(ctx, `UPDATE reminders SET sent_at = ? WHERE id = ?`, timeArg(at), id)
+// ReminderSent records that r was sent at at. A repeating one moves on to
+// its next time.
+func (s *SQLStore) ReminderSent(ctx context.Context, r Reminder, at time.Time) error {
+	if r.Repeats() {
+		return moveOn(ctx, s.db, r, at)
+	}
+	_, err := s.db.ExecContext(ctx, `UPDATE reminders SET sent_at = ? WHERE id = ?`, timeArg(at), r.ID)
 	return err
+}
+
+// moveOn makes repeating reminder r due at its first time after now.
+func moveOn(ctx context.Context, x dbx, r Reminder, now time.Time) error {
+	_, err := x.ExecContext(ctx, `UPDATE reminders SET due_at = ?, attempts = 0, retry_at = NULL, last_error = ''
+		WHERE id = ?`, timeArg(r.Next(now)), r.ID)
+	return err
+}
+
+// dropMissed passes over the reminders of live note noteID that came due by
+// now: one-time reminders are removed and repeating ones move on.
+func dropMissed(ctx context.Context, x dbx, noteID int64, now time.Time) error {
+	if _, err := x.ExecContext(ctx, `DELETE FROM reminders
+		WHERE note_id = ? AND sent_at IS NULL AND due_at <= ? AND repeat = ''`, noteID, timeArg(now)); err != nil {
+		return err
+	}
+	missed, err := queryReminders(ctx, x, ` AND r.note_id = ? AND r.due_at <= ?`, noteID, timeArg(now))
+	if err != nil {
+		return err
+	}
+	for _, r := range missed {
+		if err := moveOn(ctx, x, r, now); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// SetReminderDone ticks note noteID's repeating reminder id as done at now,
+// or takes the tick back, which brings back the done time before it. Nothing
+// changes when it already is as asked, as on a page from before it last came
+// round, or when the reminder is gone.
+func (s *SQLStore) SetReminderDone(ctx context.Context, noteID, id int64, done bool, now time.Time) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	r, err := scanReminder(tx.QueryRowContext(ctx, unsentReminders+` AND r.id = ? AND r.note_id = ? AND r.repeat <> ''`, id, noteID))
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if r.Done(now) == done {
+		return nil
+	}
+	if done {
+		_, err = tx.ExecContext(ctx, `UPDATE reminders SET prev_done_at = done_at, done_at = ? WHERE id = ?`, timeArg(now), id)
+	} else {
+		_, err = tx.ExecContext(ctx, `UPDATE reminders SET done_at = prev_done_at, prev_done_at = NULL WHERE id = ?`, id)
+	}
+	if err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 // RetryReminder records that sending reminder id failed for reason, and

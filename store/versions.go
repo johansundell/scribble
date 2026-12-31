@@ -180,7 +180,8 @@ func (s *SQLStore) DeletedNotes(ctx context.Context) ([]notes.DeletedNote, error
 // UndeleteNote brings deleted note id back with its last text. When a live
 // note has its title X, it comes back as "X (revived)", or "X (revived 2)"
 // and so on (#342). Its reminders that came due while it was deleted are
-// dropped (#361). It gives ErrNoteNotFound when id is not a deleted note.
+// dropped (#361), and repeating ones go on from their next time (#363). It
+// gives ErrNoteNotFound when id is not a deleted note.
 func (s *SQLStore) UndeleteNote(ctx context.Context, id int64) (*notes.Note, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -208,8 +209,7 @@ func (s *SQLStore) UndeleteNote(ctx context.Context, id int64) (*notes.Note, err
 	if err := addVersion(ctx, tx, now, id, reasonUndelete); err != nil {
 		return nil, err
 	}
-	if _, err := tx.ExecContext(ctx, `DELETE FROM reminders WHERE note_id = ? AND sent_at IS NULL AND due_at <= ?`,
-		id, timeArg(now)); err != nil {
+	if err := dropMissed(ctx, tx, id, now); err != nil {
 		return nil, err
 	}
 	n, err := getNote(ctx, tx, id)

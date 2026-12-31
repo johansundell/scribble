@@ -18,12 +18,22 @@
 	// Times are sent in UTC; show them in the reader's time zone and
 	// language, keeping UTC in the tooltip.
 	var format = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
+
+	// short is a repeating reminder's time (#363): its next one with the
+	// weekday, and the year only when it is about a year away or more.
+	function short(d, kind) {
+		var parts = { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" };
+		if (kind === "next") parts.weekday = "short";
+		if (Math.abs(d - Date.now()) > 300 * 24 * 60 * 60 * 1000) parts.year = "numeric";
+		return new Intl.DateTimeFormat(undefined, parts).format(d);
+	}
+
 	function localTimes() {
 		document.querySelectorAll(".note-view time[datetime]:not([title])").forEach(function (t) {
 			var d = new Date(t.getAttribute("datetime"));
 			if (isNaN(d)) return;
 			t.title = t.textContent;
-			t.textContent = format.format(d);
+			t.textContent = t.dataset.short ? short(d, t.dataset.short) : format.format(d);
 		});
 	}
 	localTimes();

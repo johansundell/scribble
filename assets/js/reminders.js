@@ -135,6 +135,13 @@
 		}
 	}
 
+	// A repeating reminder's Done box (#363) is saved at once. nav.js swaps in
+	// other notes without loading this again.
+	document.addEventListener("change", function (e) {
+		var done = e.target.closest(".remind-done");
+		if (done) done.submit();
+	});
+
 	var form = document.querySelector(".remind-form");
 	if (!form) return;
 	var picker = form.querySelector("#remind-at");
@@ -168,6 +175,8 @@
 
 	function send(time) {
 		form.elements.at.value = time.toISOString();
+		// A repeating reminder follows the clock here.
+		form.elements.zone.value = Intl.DateTimeFormat().resolvedOptions().timeZone;
 		form.querySelectorAll("button").forEach(function (b) {
 			b.disabled = true;
 		});

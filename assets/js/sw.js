@@ -16,8 +16,10 @@ self.addEventListener("push", function (e) {
 	var due = new Date(r.due);
 	var options = {
 		icon: "/assets/img/icon-192.png",
-		// The same reminder sent twice shows once.
+		// A reminder shows once, also when it is sent twice or comes round
+		// again (#363), but each time it alerts.
 		tag: "reminder-" + r.id,
+		renotify: true,
 		data: { path: r.path },
 	};
 	if (Date.now() - due > LATE) {

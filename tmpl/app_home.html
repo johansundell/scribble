@@ -232,6 +232,13 @@ a note, the list otherwise. */}}
 			<form method="post" action="{{.Action}}" class="remind-form" data-filtered="remind-form">
 				<input type="hidden" name="action" value="add" />
 				<input type="hidden" name="at" />
+				<input type="hidden" name="zone" />
+				<label for="remind-repeat">Repeat</label>
+				<select name="repeat" id="remind-repeat" class="text-field">
+					{{- range .Repeats}}
+					<option value="{{.Repeat}}"{{if eq .Repeat $.Remind.Repeat}} selected{{end}}>{{.Label}}</option>
+					{{- end}}
+				</select>
 				<div class="remind-quick">
 					<button type="button" class="button" data-remind="hour">In 1 hour</button>
 					<button type="button" class="button" data-remind="evening">This evening (18:00)</button>
@@ -251,7 +258,11 @@ a note, the list otherwise. */}}
 					{{- range .Rows}}
 					<li class="remind-row">
 						<div class="remind-about">
+							{{- if .Repeats}}
+							{{- template "repeating" .}}
+							{{- else}}
 							{{timeTag .Due}}
+							{{- end}}
 							{{- if .LastError}}
 							<span class="remind-error">Not sent yet. {{.LastError}} Scribble keeps trying.</span>
 							{{- end}}
@@ -369,6 +380,9 @@ a note, the list otherwise. */}}
 		<p class="note-notice" role="status">{{.Text}}</p>
 		{{- end}}
 		{{- end}}
+		{{- range .Repeating}}
+		{{- template "repeating" .}}
+		{{- end}}
 		{{- with .Meta}}
 		<p class="note-meta muted" data-saved>Revision {{.Revision}} ({{.Edits}} edit{{if ne .Edits 1}}s{{end}}) · Updated {{timeTag .Updated}}</p>
 		{{- end}}
@@ -403,6 +417,29 @@ a note, the list otherwise. */}}
 	</section>
 </main>
 {{end}}
+
+{{/* repeating is a repeating reminder (#363), a reminderRow, on the note's
+page and in the reminders pane. reminders.js posts the box when it is ticked.
+The form is an action-form, so nav.js still swaps notes in place. */}}
+{{define "repeating"}}
+		<div class="repeating">
+			<form method="post" action="{{.Action}}" class="action-form remind-done" data-filtered="remind-done-{{.ID}}">
+				<input type="hidden" name="action" value="done" />
+				<input type="hidden" name="id" value="{{.ID}}" />
+				{{- if .OnNote}}
+				<input type="hidden" name="from" value="note" />
+				{{- end}}
+				<label><input type="checkbox" name="done" value="true" autocomplete="off" aria-describedby="repeating-{{.ID}}"{{if .Done}} checked{{end}} /> Done</label>
+				<noscript><button type="submit" class="button">Save</button></noscript>
+			</form>
+			<div id="repeating-{{.ID}}">
+				<div>{{.Label}} · next {{nextTag .Next}}</div>
+				{{- if not .DoneAt.IsZero}}
+				<div class="muted">Last done {{doneTag .DoneAt}}</div>
+				{{- end}}
+			</div>
+		</div>
+{{- end}}
 
 {{/* share-ttl is a share link's expiry choice; its id is the argument. The
 edit link (edit-ttl) defaults to 1 day, the view link to never (#157). */}}

@@ -95,7 +95,9 @@ type webPage struct {
 	// the list's badges (#208).
 	Shared map[int64]notes.ShareMarks
 	// Reminded is which listed notes have an unsent reminder (#361).
-	Reminded  map[int64]bool
+	Reminded map[int64]bool
+	// Repeating is the open note's repeating reminders (#363).
+	Repeating []reminderRow
 	Note      *notes.Note
 	NoteHTML  template.HTML
 	Backlinks []notes.Note
@@ -270,6 +272,9 @@ func (h *Handler) renderNote(c *gin.Context, status int, p webPage, ns store.Not
 	if err != nil {
 		return noteError(err)
 	}
+	if p.Repeating, err = h.noteRepeating(ctx, n.ID, p.Filter()); err != nil {
+		return err
+	}
 	p.Title, p.Note, p.Meta = n.Title, n, noteMetaOf(n, versions)
 	return h.renderNotes(c, status, p)
 }
@@ -415,6 +420,8 @@ var webFuncs = template.FuncMap{
 	"stopQuestion":      stopQuestion,
 	"restoreQuestion":   restoreQuestion,
 	"timeTag":           timeTag,
+	"nextTag":           nextTag,
+	"doneTag":           doneTag,
 	"newsDate":          newsDate,
 	"authenticatorApps": func() []authenticatorApp { return authenticatorApps },
 	"webStyles":         func() []styles.Style { return styles.All },
