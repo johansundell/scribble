@@ -95,14 +95,20 @@ func (d *deletedDialog) load() error {
 	return nil
 }
 
-// undelete brings note n back and opens it.
+// undelete brings note n back and opens it. It syncs first: that tells
+// whether n's ID still names n, which the server can't check, and sends any
+// queued edit of the open note, which the undeleted one replaces on screen.
 func (d *deletedDialog) undelete(n notes.DeletedNote) {
+	err := d.ui.syncNow()
 	if d.closeIfReset() {
 		return
 	}
+	if err != nil {
+		d.say(d.trouble(err))
+		return
+	}
 	if d.ui.hasUnsavedChanges() {
-		// A sync has put a refused edit back in the editor since the
-		// dialog opened.
+		// A sync has put a refused edit back in the editor.
 		d.say("The open note has unsaved text. Close this and sort that out first.")
 		return
 	}
@@ -112,9 +118,6 @@ func (d *deletedDialog) undelete(n notes.DeletedNote) {
 	switch {
 	case err == nil:
 		d.d.Hide()
-		// With the note left open, the sync could put a refused edit of it
-		// in the editor, for the undeleted note to replace.
-		d.ui.closeNote()
 		d.ui.openFromServer(*back)
 		if d.ui.Status.Text != "" {
 			return // the sync's trouble matters more
@@ -125,11 +128,6 @@ func (d *deletedDialog) undelete(n notes.DeletedNote) {
 		}
 		d.ui.Status.SetText(msg + ".")
 	case client.IsNotFound(err):
-		// Or the database was replaced: a sync tells.
-		d.ui.Sync()
-		if d.closeIfReset() {
-			return
-		}
 		msg := "That note is no longer deleted."
 		if err := d.load(); err != nil {
 			msg += " " + d.trouble(err)

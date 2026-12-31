@@ -274,7 +274,7 @@ func TestUndeleteKeepsTheProblemOfTheSyncAfterIt(t *testing.T) {
 }
 
 // The server's database is replaced while the dialog is open: the ID now
-// names another deleted note, or, not being one there, gets a 404.
+// names another deleted note, whether or not a sync has noticed yet.
 func TestUndeleteRefusesAfterAReset(t *testing.T) {
 	for _, when := range []string{"synced", "not synced"} {
 		t.Run(when, func(t *testing.T) {
@@ -283,11 +283,9 @@ func TestUndeleteRefusesAfterAReset(t *testing.T) {
 			ui, w := openCached(t, c, "")
 			openDeleted(t, w)
 			fresh := replaceServer(t, c)
+			deleteNote(t, fresh, "# Other\nstuff") // the same ID
 			if when == "synced" {
-				deleteNote(t, fresh, "# Other\nstuff") // the same ID
 				ui.Sync()
-			} else {
-				create(t, fresh, "# Other\nstuff")
 			}
 
 			tapUndelete(t, w, 0)
@@ -300,17 +298,17 @@ func TestUndeleteRefusesAfterAReset(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if when == "synced" && len(deleted) != 1 {
+			if len(deleted) != 1 {
 				t.Error("the new database's note was undeleted")
 			}
 		})
 	}
 }
 
-// While the dialog is open, a background sync finds that the server refuses
-// the open note's queued edit and puts it back in the editor.
+// The server refuses the open note's queued edit, which a sync then puts
+// back in the editor: one while the dialog is open, or Undelete's own.
 func TestUndeleteKeepsAnEditRefusedMeanwhile(t *testing.T) {
-	for _, when := range []string{"before", "by the sync after it"} {
+	for _, when := range []string{"before", "by its own sync"} {
 		t.Run(when, func(t *testing.T) {
 			c := newServer(t)
 			create(t, c, "# Beta\none")
