@@ -136,7 +136,7 @@ make build
 ./scribble-server
 ```
 
-The cross-platform targets (`make compile`, `make dist`, `make release`) need `gox` and `github-release`. Install them once with `make deps`; they go into `$(go env GOPATH)/bin`, which must be on your `PATH`.
+The cross-platform targets (`make compile`, `make dist`, `make release`) need `gox` and `github-release`. Install them once with `make deps`; they go into `$(go env GOPATH)/bin`, which must be on your `PATH`. `make release` also needs the [GitHub CLI](https://cli.github.com) (`gh`): it publishes only after the `Go` workflow has passed for the commit.
 
 The service resolves paths relative to **its binary's folder**: the `assets` and `tmpl` folders when `USE_FILE_SYSTEM=true`, a `.env` file (after the current directory), and the default `SQLITE_PATH`. `go run .` builds the binary in a temporary Go folder, which has two effects:
 

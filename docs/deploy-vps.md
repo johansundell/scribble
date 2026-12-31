@@ -194,7 +194,7 @@ Go to **Actions → Deploy → Run workflow**, enter the running version (for ex
 
 From now on, `make release` also deploys:
 
-1. `make release` creates the GitHub release with your token. Publishing the release starts the `Deploy` workflow.
+1. `make release` waits until the `Go` workflow has passed for the commit, and then creates the GitHub release with your token. Publishing the release starts the `Deploy` workflow. If CI fails, nothing is published or deployed: fix the cause, or rerun the workflow, and run `make release` again.
 2. `deploy.sh` waits for the release files to finish uploading. It retries each file for up to 10 minutes, and gives up on a download attempt that stalls for 2 minutes.
 3. For each instance, the binary is replaced, the service restarts, and `/healthz` is checked.
 

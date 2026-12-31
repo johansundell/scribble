@@ -56,6 +56,9 @@ for tool in gox github-release; do
 		problem "$tool is not on PATH (run: make deps)"
 	fi
 done
+if grep -q wait-for-ci Makefile && ! command -v gh >/dev/null; then
+	problem "gh is not on PATH; make release waits for CI with it (see https://cli.github.com)"
+fi
 if grep -q github-release Makefile && [[ -z "${GITHUB_TOKEN:-}" ]]; then
 	problem "GITHUB_TOKEN is not set; github-release needs it"
 fi
