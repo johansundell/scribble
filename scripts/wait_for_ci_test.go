@@ -50,7 +50,7 @@ func (p *project) release() (string, error) {
 	if err != nil {
 		p.t.Skip("no make")
 	}
-	cmd := exec.Command(path, "-o", "dist", "release")
+	cmd := exec.Command(path, "-o", "dist", "release", "VERSION=v9.9.9")
 	cmd.Dir, cmd.Env = p.dir, p.env
 	out, err := cmd.CombinedOutput()
 	return string(out), err
@@ -129,5 +129,41 @@ func TestBumpReleaseNeedsGhToWaitForCI(t *testing.T) {
 	}
 	if p.git(p.dir, "rev-parse", "HEAD") != before || p.calls() != "" {
 		t.Errorf("went ahead anyway; calls %q", p.calls())
+	}
+}
+
+// What is published must be what CI checked: the archives are built from the
+// working tree, and GitHub leaves an existing tag where it is.
+func TestReleaseOnlyWhatCIChecked(t *testing.T) {
+	for name, tc := range map[string]struct {
+		setup func(p *project)
+		want  string
+	}{
+		"uncommitted change": {func(p *project) { p.write("x", "") }, "changed since the release started"},
+		"tag on another commit": {func(p *project) {
+			p.git(p.dir, "push", "-q", "origin", "HEAD~1:refs/tags/v9.9.9")
+		}, "v9.9.9 is already on another commit"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			p := newRelease(t, "completed "+runURL+" success")
+			tc.setup(p)
+			out, err := p.release()
+			if err == nil || !strings.Contains(out, tc.want) {
+				t.Errorf("err = %v, output %q, want %q", err, out, tc.want)
+			}
+			if strings.Contains(p.calls(), "github-release") {
+				t.Errorf("published anyway: %s", p.calls())
+			}
+		})
+	}
+}
+
+// A release whose upload failed can be finished from the same commit.
+func TestReleaseAgainFromTheSameCommit(t *testing.T) {
+	p := newRelease(t, "completed "+runURL+" success")
+	p.git(p.dir, "push", "-q", "origin", "HEAD:refs/tags/v9.9.9")
+	if out, err := p.release(); err != nil || !strings.Contains(p.calls(), "github-release") {
+		t.Errorf("err = %v, calls %q\n%s", err, p.calls(), out)
 	}
 }

@@ -11,6 +11,7 @@ set -euo pipefail
 sha="${1:?usage: $0 <full commit SHA>}"
 start_timeout="${CI_START_TIMEOUT:-180}"
 timeout="${CI_TIMEOUT:-1800}"
+poll="${CI_POLL:-10}"
 
 die() {
 	echo "Error: $1" >&2
@@ -19,7 +20,7 @@ die() {
 command -v gh >/dev/null || die "gh is not on PATH (see https://cli.github.com)"
 
 echo "Waiting for CI on ${sha:0:12}..."
-url=""
+url="" # of the run, once there is one
 while true; do
 	# A failed request is tried again, like a run that is not there yet.
 	run="$(gh run list --workflow go.yml --event push --commit "$sha" --limit 1 \
@@ -34,7 +35,7 @@ while true; do
 			exit 0
 		fi
 	fi
-	[[ -n "$url" ]] || ((SECONDS < start_timeout)) || die "no CI run found for $sha after ${start_timeout}s, so nothing is published. Is the commit pushed?"
+	[[ -n "$url" ]] || ((SECONDS < start_timeout)) || die "no CI run found for $sha after ${start_timeout}s, so nothing is published. Is the commit pushed, and may gh read the workflow runs?"
 	((SECONDS < timeout)) || die "CI has not finished after ${timeout}s, so nothing is published: $url"
-	sleep "${CI_POLL:-10}"
+	sleep "$poll"
 done

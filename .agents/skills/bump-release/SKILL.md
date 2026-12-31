@@ -23,4 +23,4 @@ description: Bumps the version, runs the tests, commits and pushes to the defaul
    - `Release macOS GUI` succeeded.
    - `gh release view <version>` lists the archives, with `scribble-gui_<version>_darwin_*` from that workflow among them.
 
-**If `make release` fails**, the version commit is already pushed. If CI failed, nothing was published, and the error links to the run. Fix the cause (or rerun CI if the failure was temporary), then run `make release` alone, which waits for CI again; `make bump-release` again would skip a version.
+**If `make release` fails**, the version commit is already pushed. If CI failed, nothing was published, and the error says why. Fix the cause (or rerun CI if the failure was temporary), then run `make release` alone, which waits for CI again; `make bump-release` again would skip a version.

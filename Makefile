@@ -92,14 +92,23 @@ docker-run:
 	VERSION=$(VERSION) docker compose up -d --build
 
 # Publishing starts the deploy, so it waits for CI to pass on this commit, and
-# the tag goes on that same commit (#375).
+# the tag goes on that same commit (#375). SHA is read before the builds, to
+# notice when they were made from something else.
+release: SHA := $(shell git rev-parse HEAD 2>/dev/null)
 release: dist #docker-push
-	@sha=$$(git rev-parse HEAD) && ./scripts/wait-for-ci.sh "$$sha" || exit 1; \
-	latest_tag=$$(git describe --tags `git rev-list --tags --max-count=1`); \
-	comparison="$$latest_tag..HEAD"; \
+	@if [ "$$(git rev-parse HEAD)" != "$(SHA)" ] || [ -n "$$(git status --porcelain)" ]; then \
+		echo "Error: the commit or the files changed since the release started, or there are uncommitted changes" >&2; exit 1; \
+	fi
+	@tagged=$$(git ls-remote origin "refs/tags/$(VERSION)" | cut -f1); \
+	if [ -n "$$tagged" ] && [ "$$tagged" != "$(SHA)" ]; then \
+		echo "Error: the tag $(VERSION) is already on another commit, $$tagged" >&2; exit 1; \
+	fi
+	@./scripts/wait-for-ci.sh "$(SHA)"
+	@latest_tag=$$(git describe --tags `git rev-list --tags --max-count=1`); \
+	comparison="$$latest_tag..$(SHA)"; \
 	if [ -z "$$latest_tag" ]; then comparison=""; fi; \
 	changelog=$$(git log $$comparison --oneline --no-merges); \
-	github-release $(GHACCOUNT)/$(GHREPO) $(VERSION) "$$sha" "**Changelog**<br/>$$changelog" 'dist/*' && \
+	github-release $(GHACCOUNT)/$(GHREPO) $(VERSION) "$(SHA)" "**Changelog**<br/>$$changelog" 'dist/*' && \
 	git pull
 
 # Renders every app icon from the vector source (#106). The maskable and
