@@ -205,11 +205,29 @@ func TestWebRemindersRepeatBrowser(t *testing.T) {
 	state("false false,false false")
 }
 
+// testWorker is sw.js, and also tells the page the title of each notification
+// once Chrome has shown it.
+const testWorker = `importScripts("/assets/js/sw.js");
+var show = ServiceWorkerRegistration.prototype.showNotification;
+ServiceWorkerRegistration.prototype.showNotification = function (title, options) {
+	return show.call(this, title, options).then(function () {
+		new BroadcastChannel("shown").postMessage(title);
+	});
+};`
+
 // sw.js shows what the server pushes, and a tap opens the note.
 func TestWebRemindersServiceWorkerBrowser(t *testing.T) {
 	d, srv, note := newRemindersDriver(t)
 	d.permission("granted")
-	d.exec(`navigator.serviceWorker.register("/assets/js/sw.js", {scope: "/"}).then(function (r) { return navigator.serviceWorker.ready; }).then(function () { window.ready = true; })`)
+	d.exec(`window.shown = [];
+		window.channel = new BroadcastChannel("shown");
+		channel.onmessage = function (e) { shown.push(e.data); };
+		navigator.serviceWorker.register("/test-sw.js").then(function () { return navigator.serviceWorker.ready; }).then(function () { window.ready = true; })`)
+	defer func() {
+		if t.Failed() {
+			t.Logf("shown: %s, then listed: %s", d.exec(`return window.shown`), d.exec(`return window.listed || null`))
+		}
+	}()
 	d.waitFor(`return window.ready === true`)
 	d.cdp("ServiceWorker.enable", map[string]any{})
 
@@ -222,17 +240,22 @@ func TestWebRemindersServiceWorkerBrowser(t *testing.T) {
 	push(1, "On time", time.Now())
 	push(2, "Late", time.Now().Add(-6*time.Minute))
 	push(2, "Late", time.Now().Add(-6*time.Minute)) // sent twice, shown once
-	d.exec(`window.shown = []; setInterval(function () {
-		navigator.serviceWorker.ready.then(function (r) { return r.getNotifications(); }).then(function (ns) {
-			window.shown = ns.map(function (n) { return {title: n.title, body: n.body, path: n.data.path, renotify: n.renotify}; });
-		});
-	}, 50)`)
-	d.waitFor(`return window.shown.length === 2`)
+	// getNotifications makes Chrome forget a notification that it has stored
+	// but not yet shown (#365), so list them only once all three pushes are
+	// handled. The two "Late" ones share a tag, so two are listed.
+	d.waitFor(`return window.shown.length === 3`)
+	d.exec(`navigator.serviceWorker.ready.then(function (r) { return r.getNotifications(); }).then(function (ns) {
+		window.listed = ns.map(function (n) { return {title: n.title, body: n.body, path: n.data.path, renotify: n.renotify}; });
+	})`)
+	d.waitFor(`return !!window.listed`)
 	var got []struct {
 		Title, Body, Path string
 		Renotify          bool
 	}
-	d.execInto(&got, `return window.shown.sort(function (a, b) { return a.title < b.title ? -1 : 1; })`)
+	d.execInto(&got, `return window.listed.sort(function (a, b) { return a.title < b.title ? -1 : 1; })`)
+	if len(got) != 2 {
+		t.Fatalf("%d notifications, want 2", len(got))
+	}
 	if got[0].Title != "Late" || !strings.HasPrefix(got[0].Body, "Was due ") || got[0].Path != note {
 		t.Errorf("late reminder = %+v", got[0])
 	}
