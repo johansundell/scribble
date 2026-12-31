@@ -61,17 +61,14 @@ const (
 func scanReminder(r rowScanner) (Reminder, error) {
 	var rem Reminder
 	var rep Repeat
-	var due, zone string
-	var first, done sql.NullString
+	var due, zone, first string
+	var done sql.NullString
 	if err := r.Scan(&rem.ID, &rem.NoteID, &rem.Title, &due, &rem.Attempts, &rem.LastError, &rep, &zone, &first, &done); err != nil {
 		return rem, err
 	}
 	rem.Due, _ = time.Parse(sqliteTimeLayout, due)
 	rem.DoneAt, _ = time.Parse(sqliteTimeLayout, done.String)
-	firstAt := rem.Due
-	if first.Valid {
-		firstAt, _ = time.Parse(sqliteTimeLayout, first.String)
-	}
+	firstAt, _ := time.Parse(sqliteTimeLayout, first)
 	var err error
 	if rem.Schedule, err = NewSchedule(rep, zone, firstAt); err != nil {
 		return rem, fmt.Errorf("reminder %d: %w", rem.ID, err)

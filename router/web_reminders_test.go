@@ -194,7 +194,7 @@ func TestWebReminders_Repeat(t *testing.T) {
 
 	wantRedirect(t, e.do(postForm(pane, repeatAt(due, "week"), c)), pane)
 	wantRedirect(t, e.do(postForm(pane, repeatAt(due, ""), c)), pane) // one time
-	next := "Every week · next <time data-short=\"next\" datetime=\"" + due.Format(time.RFC3339) + `">`
+	next := "Every week · next <time datetime=\"" + due.Format(time.RFC3339) + `" data-short="next">`
 	wantBody(t, e.do(get(pane, c)), http.StatusOK, next, ">Remove</button>")
 	page := e.do(get(notePath(n), c))
 	wantBody(t, page, http.StatusOK, next, remindBadge)
@@ -221,7 +221,7 @@ func TestWebReminders_Done(t *testing.T) {
 	}
 	wantRedirect(t, e.do(postForm(pane, on, c)), pane)
 	for _, path := range []string{pane, notePath(n)} {
-		wantBody(t, e.do(get(path, c)), http.StatusOK, ticked, `Last done <time data-short="done"`)
+		wantBody(t, e.do(get(path, c)), http.StatusOK, ticked, "Last done <time ", `data-short="done"`)
 	}
 
 	// From the note's page, back to it.

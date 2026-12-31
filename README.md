@@ -867,6 +867,7 @@ librsvg imagemagick`). Older distributions ship ImageMagick 6, which has
       other notes' titles into `[[links]]` (`notes.AutoLink`)
 - [x] Web: an Auto-link button on the open note (#239)
 - [x] Web: note reminders sent to the phone with Web Push (#361)
+- [x] Web: repeating reminders, with a Done checkbox (#363)
 - [x] GUI: an Auto-link button and menu item (#241)
 - [x] GUI: a note's history, with restore (#277)
 - [x] GUI: revision and last updated above a note (#283)

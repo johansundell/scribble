@@ -194,6 +194,11 @@ func TestWebRemindersRepeatBrowser(t *testing.T) {
 	d.click(".remind-done input[type=checkbox]")
 	state("true true,false false")
 	d.checkPage("note with a reminder that is done")
+	// On a page from before the reminder came round, the box clears.
+	d.clockAt("2040-06-02T08:00:00+02:00")
+	d.open(srv + note)
+	state("false true,false false")
+	d.clockAt("2040-06-01T16:00:00+02:00")
 	d.open(srv + note) // saved, not only shown
 	state("true true,false false")
 	d.click(".remind-done input[type=checkbox]")

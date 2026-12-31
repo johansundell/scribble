@@ -229,7 +229,8 @@ CREATE TABLE push_keys (
 		sql: `
 ALTER TABLE reminders ADD COLUMN repeat TEXT NOT NULL DEFAULT '';
 ALTER TABLE reminders ADD COLUMN zone TEXT NOT NULL DEFAULT '';
-ALTER TABLE reminders ADD COLUMN first_at TEXT;
+ALTER TABLE reminders ADD COLUMN first_at TEXT NOT NULL DEFAULT '';
+UPDATE reminders SET first_at = due_at;
 ALTER TABLE reminders ADD COLUMN done_at TEXT;
 ALTER TABLE reminders ADD COLUMN prev_done_at TEXT;
 `,

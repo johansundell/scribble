@@ -109,9 +109,9 @@ type reminderRow struct {
 	store.Reminder
 	// For a repeating reminder: how often it comes, when it next does, and
 	// whether its Done box is ticked.
-	Label string
-	Next  time.Time
-	Done  bool
+	Label   string
+	NextDue time.Time
+	Ticked  bool
 	// Action is where the Done box is posted, and OnNote whether it is on
 	// the note's page.
 	Action string
@@ -126,7 +126,7 @@ func reminderRows(id int64, rs []store.Reminder, filter string) []reminderRow {
 	for _, r := range rs {
 		row := reminderRow{Reminder: r, Action: RemindPath(id) + filter}
 		if r.Repeats() {
-			row.Next, row.Done = r.Next(now), r.Done(now)
+			row.NextDue, row.Ticked = r.Next(now), r.Done(now)
 			for _, choice := range repeatChoices {
 				if choice.Repeat == r.Repeat {
 					row.Label = choice.Label
@@ -158,12 +158,12 @@ func (h *Handler) noteRepeating(ctx context.Context, id int64, filter string) ([
 
 // nextTag and doneTag show when a repeating reminder next comes and when it
 // was last done. note.js shows them in the reader's time zone, as short.
-func nextTag(t time.Time) template.HTML { return shortTime(t, "next", "Mon 2 Jan, 15:04 UTC") }
-func doneTag(t time.Time) template.HTML { return shortTime(t, "done", "2 Jan, 15:04 UTC") }
+func nextTag(t time.Time) template.HTML {
+	return timeElement(t, "Mon 2 Jan, 15:04 UTC", ` data-short="next"`)
+}
 
-func shortTime(t time.Time, kind, layout string) template.HTML {
-	t = t.UTC()
-	return template.HTML(`<time data-short="` + kind + `" datetime="` + t.Format(time.RFC3339) + `">` + t.Format(layout) + `</time>`)
+func doneTag(t time.Time) template.HTML {
+	return timeElement(t, "2 Jan, 15:04 UTC", ` data-short="done"`)
 }
 
 // deviceID is the ID of the device with a push endpoint. An endpoint can't

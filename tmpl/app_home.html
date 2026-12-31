@@ -429,11 +429,11 @@ The form is an action-form, so nav.js still swaps notes in place. */}}
 				{{- if .OnNote}}
 				<input type="hidden" name="from" value="note" />
 				{{- end}}
-				<label><input type="checkbox" name="done" value="true" autocomplete="off" aria-describedby="repeating-{{.ID}}"{{if .Done}} checked{{end}} /> Done</label>
+				<label><input type="checkbox" name="done" value="true" autocomplete="off" aria-describedby="repeating-{{.ID}}"{{if .Ticked}} checked{{end}} /> Done</label>
 				<noscript><button type="submit" class="button">Save</button></noscript>
 			</form>
 			<div id="repeating-{{.ID}}">
-				<div>{{.Label}} · next {{nextTag .Next}}</div>
+				<div>{{.Label}} · next {{nextTag .NextDue}}</div>
 				{{- if not .DoneAt.IsZero}}
 				<div class="muted">Last done {{doneTag .DoneAt}}</div>
 				{{- end}}

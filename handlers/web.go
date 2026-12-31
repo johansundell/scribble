@@ -449,13 +449,14 @@ var authenticatorApps = []authenticatorApp{
 // timeTag shows t in UTC, in a <time> that note.js shows in the reader's
 // own time zone and language.
 func timeTag(t time.Time) template.HTML {
-	return timeElement(t, "2006-01-02 15:04 UTC")
+	return timeElement(t, "2006-01-02 15:04 UTC", "")
 }
 
-// timeElement is a <time> that shows t in UTC in layout.
-func timeElement(t time.Time, layout string) template.HTML {
+// timeElement is a <time> that shows t in UTC in layout. attrs is HTML for
+// more attributes, with a space before each.
+func timeElement(t time.Time, layout, attrs string) template.HTML {
 	t = t.UTC()
-	return template.HTML(`<time datetime="` + t.Format(time.RFC3339) + `">` + t.Format(layout) + `</time>`)
+	return template.HTML(`<time datetime="` + t.Format(time.RFC3339) + `"` + attrs + `>` + t.Format(layout) + `</time>`)
 }
 
 // renderWeb renders tmplFile inside the app layout. Web pages use

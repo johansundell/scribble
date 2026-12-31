@@ -142,6 +142,19 @@
 		if (done) done.submit();
 	});
 
+	// The box clears when the reminder comes round, also on a page left open,
+	// where the next tap would otherwise only untick it.
+	function clearDone() {
+		document.querySelectorAll(".repeating").forEach(function (el) {
+			if (new Date(el.querySelector('[data-short="next"]').dateTime) <= new Date()) {
+				el.querySelector("input[type=checkbox]").checked = false;
+			}
+		});
+	}
+	clearDone();
+	document.addEventListener("visibilitychange", clearDone);
+	setInterval(clearDone, 15 * 1000);
+
 	var form = document.querySelector(".remind-form");
 	if (!form) return;
 	var picker = form.querySelector("#remind-at");
