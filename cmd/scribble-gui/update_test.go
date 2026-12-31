@@ -135,20 +135,24 @@ func TestVersionThatDoesNotStartIsUndone(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("tested with a file Linux and macOS can't run")
 	}
-	u, exe := installed(t, "v1.0.0", "\x00not a program", os.Environ())
-	retaken := false
-	u.retake = func() { retaken = true }
-	if err := u.Download(context.Background(), "v1.2.3"); err != nil {
-		t.Fatal(err)
-	}
-	if err := u.Install(); err == nil || !strings.Contains(err.Error(), "could not be started") {
-		t.Errorf("error %v, want that it could not be started", err)
-	}
-	if !retaken {
-		t.Error("the hotkeys were not taken back")
-	}
-	if b, _ := os.ReadFile(exe); string(b) != "old" {
-		t.Errorf("the installed app is %q, want the old one", b)
+	for name, program := range map[string]string{"not a program": "\x00", "fails at once": "#!/bin/sh\nexit 2\n"} {
+		t.Run(name, func(t *testing.T) {
+			u, exe := installed(t, "v1.0.0", program, os.Environ())
+			retaken := false
+			u.retake = func() { retaken = true }
+			if err := u.Download(context.Background(), "v1.2.3"); err != nil {
+				t.Fatal(err)
+			}
+			if err := u.Install(); err == nil || !strings.Contains(err.Error(), "could not be started") {
+				t.Errorf("error %v, want that it could not be started", err)
+			}
+			if !retaken {
+				t.Error("the hotkeys were not taken back")
+			}
+			if b, _ := os.ReadFile(exe); string(b) != "old" {
+				t.Errorf("the installed app is %q, want the old one", b)
+			}
+		})
 	}
 }
 

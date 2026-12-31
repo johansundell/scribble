@@ -65,42 +65,53 @@ func (ui *UI) downloadUpdate() {
 	d.Show()
 	go func() {
 		err := ui.Updater.Download(ctx, version)
+		if err == nil {
+			err = ctx.Err()
+		}
+		if err == nil {
+			// The new version takes over the notes on disk. Not on the UI
+			// thread, as it waits for a sync under way.
+			ui.store.Suspend()
+		}
 		onUI(func() {
 			ui.updating = false
 			bar.Stop()
-			if errors.Is(ctx.Err(), context.Canceled) {
-				ui.Updater.Discard()
-				return
+			cancelled := errors.Is(ctx.Err(), context.Canceled)
+			if !cancelled {
+				d.Hide()
+				if err == nil {
+					err = ui.installUpdate(discarded)
+				}
+				if err == nil {
+					ui.exit()
+					return
+				}
 			}
-			d.Hide()
-			if err == nil {
-				err = ui.installUpdate(discarded)
-			}
-			if err != nil {
-				ui.Updater.Discard()
+			ui.Updater.Discard()
+			rerr := ui.store.Resume()
+			switch {
+			case rerr != nil:
+				rerr = fmt.Errorf("Edits can't be saved until you quit Scribble and start it again: %w.", rerr)
+				if !cancelled {
+					rerr = fmt.Errorf("%w %w", err, rerr)
+				}
+				ui.showUpdateProblem(version, rerr)
+			case !cancelled:
 				ui.showUpdateProblem(version, err)
 			}
 		})
 	}()
 }
 
-// installUpdate installs the downloaded release and quits. discarded is the
-// unsaved text the user agreed to lose, "" if none.
+// installUpdate installs the downloaded release and starts it. discarded is
+// the unsaved text the user agreed to lose, "" if none.
 func (ui *UI) installUpdate(discarded string) error {
 	// A sync during the download may have put an edit the server refused back
 	// in the editor, and that takes it out of the queue on disk.
 	if ui.hasUnsavedChanges() && ui.Editor.Text != discarded {
 		return errors.New("The server refused an edit, which is now back in the editor. Save it, then update again.")
 	}
-	ui.store.Suspend() // the new version takes over the notes on disk
-	if err := ui.Updater.Install(); err != nil {
-		if rerr := ui.store.Resume(); rerr != nil {
-			err = fmt.Errorf("%w Edits can't be saved until you quit Scribble and start it again: %w.", err, rerr)
-		}
-		return err
-	}
-	ui.exit()
-	return nil
+	return ui.Updater.Install()
 }
 
 // showUpdateProblem says why updating to version, "" for the latest, failed,

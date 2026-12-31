@@ -343,6 +343,23 @@ func TestOldAppComesBackWhenTheNewOneDoesNotStart(t *testing.T) {
 	assertGone(t, app+".old")
 }
 
+// After a rollback that failed too, the app is only at .old: trying again must
+// not remove it.
+func TestTheOnlyCopyIsNotRemoved(t *testing.T) {
+	a, app := installMac(t, releases(t, release(macArchive, targz(t, macFiles()...))))
+	if err := os.Rename(app, app+".old"); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.Download(context.Background(), "v1.2.3"); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.Replace(func(string) error { return nil }); err == nil {
+		t.Error("it replaced an app that is not there")
+	}
+	assertFile(t, filepath.Join(app+".old", macProgram), "old")
+	assertFile(t, filepath.Join(app+".old", "Contents/MacOS/.env"), "login")
+}
+
 func TestOldAppComesBackWhenTheNewOneCannotBePutInPlace(t *testing.T) {
 	a, exe := installWin(t, "")
 	// Nothing was downloaded, so the second rename fails.

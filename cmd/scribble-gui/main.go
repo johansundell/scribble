@@ -76,7 +76,8 @@ func main() {
 		up = newUpdater(exe, runtime.GOOS, runtime.GOARCH, Version, env)
 	}
 	if up != nil {
-		_ = up.app.RemoveOld() // tried again at the next start
+		// The next start tries again if it can't, or if this is too short.
+		time.AfterFunc(removeOldAfter, func() { _ = up.app.RemoveOld() })
 	}
 	w := newWindow(a, "Scribble "+ver)
 	w.Resize(fyne.NewSize(1000, 700))

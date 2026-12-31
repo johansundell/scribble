@@ -19,7 +19,7 @@ func (ui *UI) tooOldText() string {
 }
 
 // releaseURL is the page of release version.
-const releaseURL = "https://github.com/johansundell/scribble/releases/tag/"
+const releaseURL = client.Releases + "/tag/"
 
 // openURL opens a link in the browser. Swappable for testing.
 var openURL = func(u *url.URL) error { return fyne.CurrentApp().OpenURL(u) }

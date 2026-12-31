@@ -4,9 +4,19 @@ import (
 	"context"
 	"fmt"
 	"os/exec"
+	"time"
 
 	"github.com/johansundell/scribble/client"
 	"github.com/johansundell/scribble/selfupdate"
+)
+
+const (
+	// startWait is how long the new version is watched: if it fails within
+	// it, the old one is put back.
+	startWait = time.Second
+	// removeOldAfter is how long the new version runs before it removes the
+	// old one, well after startWait.
+	removeOldAfter = 10 * time.Second
 )
 
 // updater is Update and restart (#370), a gui.Updater.
@@ -55,15 +65,31 @@ func (u *updater) Install() error {
 	defer savingLogin.Unlock()
 	return u.app.Replace(func(program string) error {
 		u.release()
-		cmd := exec.Command(program)
-		cmd.Env = u.env
-		if err := cmd.Start(); err != nil {
+		err := startApp(program, u.env)
+		if err != nil {
 			u.retake()
-			return err
 		}
-		_ = cmd.Process.Release()
-		return nil
+		return err
 	})
+}
+
+// startApp starts program with the environment env, to go on when this
+// process ends. It is an error if program fails within startWait.
+func startApp(program string, env []string) error {
+	cmd := exec.Command(program)
+	cmd.Env = env
+	detach(cmd)
+	if err := cmd.Start(); err != nil {
+		return err
+	}
+	ended := make(chan error, 1)
+	go func() { ended <- cmd.Wait() }()
+	select {
+	case err := <-ended:
+		return err
+	case <-time.After(startWait):
+		return nil
+	}
 }
 
 // Discard implements gui.Updater.

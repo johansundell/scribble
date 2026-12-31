@@ -28,8 +28,12 @@ import (
 // what a new level adds (ADR 8).
 const APILevel = 13
 
-// ReleasesURL is where the latest release can be downloaded.
-const ReleasesURL = "https://github.com/johansundell/scribble/releases/latest"
+// Releases is the address of the releases, and ReleasesURL is where the
+// latest one can be downloaded.
+const (
+	Releases    = "https://github.com/johansundell/scribble/releases"
+	ReleasesURL = Releases + "/latest"
+)
 
 // DefaultURL is the server the clients use when SCRIBBLE_URL is unset.
 const DefaultURL = "https://notes.sudde.net"

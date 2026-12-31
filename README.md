@@ -201,7 +201,8 @@ sent are kept. Nothing is updated without a click.
 - The macOS app is ready some minutes after a release is published. Until
   then, updating says to try again.
 - The version before stays beside the app as `scribble-gui.exe.old` or
-  `scribble-gui.app.old` until a later start removes it.
+  `scribble-gui.app.old` until the new one has run for some seconds. If it
+  can't be removed then, the next start tries again.
 
 You can also cross-compile for Windows directly from Linux with MinGW:
 

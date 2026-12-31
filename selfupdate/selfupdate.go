@@ -24,6 +24,7 @@ import (
 	"path"
 	"path/filepath"
 	"strings"
+	"sync"
 
 	"github.com/johansundell/scribble/client"
 )
@@ -37,12 +38,14 @@ type App struct {
 	archive string // the release archive's name without .tar.gz; %s is the tag
 	member  string // the app's name in the archive
 	program string // the program to start, relative to a .app; "" for an exe
+
+	replacing sync.Mutex // keeps RemoveOld out of a Replace
 }
 
 // Find is the installed app that the program exe belongs to, or nil if there
 // is no released app for the system goos on goarch, or exe is not in one.
 func Find(exe, goos, goarch string) *App {
-	a := &App{Releases: strings.TrimSuffix(client.ReleasesURL, "/latest")}
+	a := &App{Releases: client.Releases}
 	switch {
 	case goos == "windows" && goarch == "amd64":
 		a.path = exe
@@ -68,7 +71,14 @@ func (a *App) newDir() string  { return a.path + ".new" }
 
 // RemoveOld removes the app an earlier Replace put aside. If it can't,
 // because a copy of it is still running, the next call tries again.
-func (a *App) RemoveOld() error { return os.RemoveAll(a.oldPath()) }
+//
+// Call it once this app has run for a while: until then the version before
+// may still put itself back, see Replace.
+func (a *App) RemoveOld() error {
+	a.replacing.Lock()
+	defer a.replacing.Unlock()
+	return os.RemoveAll(a.oldPath())
+}
 
 // Discard removes what Download unpacked.
 func (a *App) Discard() { _ = os.RemoveAll(a.newDir()) }
@@ -262,13 +272,20 @@ func unpackEntry(root *os.Root, name string, h *tar.Header, r io.Reader) error {
 // installed app is put back. Nothing may change the .env file meanwhile: on
 // macOS it is inside the app, and is copied to the new one.
 func (a *App) Replace(start func(program string) error) error {
+	a.replacing.Lock()
+	defer a.replacing.Unlock()
+	// If an earlier Replace could not put the installed app back, the only
+	// one left is the old one, which is removed below.
+	if _, err := os.Stat(a.path); err != nil {
+		return fmt.Errorf("The installed version is not in its place: %w. If %s exists, rename it back.", err, a.oldPath())
+	}
 	unpacked := filepath.Join(a.newDir(), a.member)
 	if a.program != "" {
 		if err := copyEnv(filepath.Join(a.path, filepath.Dir(a.program)), filepath.Join(unpacked, filepath.Dir(a.program))); err != nil {
 			return fmt.Errorf("The saved login could not be copied to the new version: %w. Nothing was replaced.", err)
 		}
 	}
-	if err := a.RemoveOld(); err != nil {
+	if err := os.RemoveAll(a.oldPath()); err != nil {
 		return fmt.Errorf("The version before this one could not be removed: %w. Quit any other Scribble that is running and try again.", err)
 	}
 	if err := os.Rename(a.path, a.oldPath()); err != nil {
