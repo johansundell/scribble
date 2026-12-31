@@ -224,7 +224,12 @@ func newBrowserServerWith(t *testing.T, opts []handlers.Option, bodies ...string
 		}
 		ns = append(ns, n)
 	}
-	return serveToBrowser(t, newWebRouter(t, s, a, &testLogger{}, nil, opts...)), ns
+	r := newWebRouter(t, s, a, &testLogger{}, nil, opts...)
+	// For TestWebRemindersServiceWorkerBrowser.
+	r.GET("/test-sw.js", func(c *gin.Context) {
+		c.Data(http.StatusOK, "text/javascript", []byte(testWorker))
+	})
+	return serveToBrowser(t, r), ns
 }
 
 // serveToBrowser serves h and returns its URL as the browser reaches it:
