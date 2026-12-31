@@ -64,6 +64,7 @@ func TestMainMenuHasItemsWithShortcuts(t *testing.T) {
 		{"File", "Save", ctrl(fyne.KeyS)},
 		{"File", "Rename…", &desktop.CustomShortcut{KeyName: fyne.KeyF2}},
 		{"File", "Delete…", nil},
+		{"File", "Deleted notes…", nil},
 		{"File", "Export notes…", nil},
 		{"File", "Import notes…", nil},
 		{"File", "Settings…", ctrl(fyne.KeyComma)},
@@ -254,7 +255,7 @@ func TestMenuActionsDoNothingWhileADialogIsOpen(t *testing.T) {
 	test.Tap(ui.Delete) // the dialog stays open
 	dialog := w.Canvas().Overlays().Top()
 	for _, item := range []struct{ menu, label string }{
-		{"File", "New note"}, {"File", "Rename…"}, {"File", "Delete…"}, {"File", "Export notes…"}, {"File", "Import notes…"}, {"File", "Settings…"}, {"File", "Quit"},
+		{"File", "New note"}, {"File", "Rename…"}, {"File", "Delete…"}, {"File", "Deleted notes…"}, {"File", "Export notes…"}, {"File", "Import notes…"}, {"File", "Settings…"}, {"File", "Quit"},
 		{"Edit", "Find"}, {"View", "Edit note"}, {"View", "Appearance…"},
 		{"Help", "Markdown help"}, {"Help", "Keyboard shortcuts"}, {"Help", "Full help"}, {"Help", "About Scribble"},
 	} {

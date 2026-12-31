@@ -28,6 +28,7 @@ func (ui *UI) setupMenu() {
 	ui.shareItem = menuItem("Share note…", nil, ui.whenEnabled(ui.Share, ui.showShare))
 	ui.autoLinkItem = menuItem("Auto-link", nil, ui.whenEnabled(ui.AutoLink, ui.autoLink))
 	ui.historyItem = menuItem("History…", nil, ui.whenEnabled(ui.History, ui.showHistory))
+	ui.deletedItem = menuItem("Deleted notes…", nil, ui.unlessDialog(func() { ui.afterPaste(ui.showDeleted) }))
 	ui.pinItem = menuItem("Pin note", nil, ui.unlessDialog(ui.togglePinCurrent))
 	ui.noteLinkItem = menuItem("Link to note…",
 		&desktop.CustomShortcut{KeyName: fyne.KeyK, Modifier: fyne.KeyModifierShortcutDefault | fyne.KeyModifierShift}, ui.linkToNote)
@@ -54,6 +55,7 @@ func (ui *UI) setupMenu() {
 			ui.renameItem,
 			ui.deleteItem,
 			fyne.NewMenuItemSeparator(),
+			ui.deletedItem,
 			menuItem("Export notes…", nil, ui.unlessDialog(ui.askExport)),
 			menuItem("Import notes…", nil, ui.unlessDialog(ui.askImport)),
 			fyne.NewMenuItemSeparator(),
@@ -244,6 +246,10 @@ func (ui *UI) updateMenu() {
 	}
 	if ui.pinItem.Label != pinLabel || ui.pinItem.Disabled != pinOff {
 		ui.pinItem.Label, ui.pinItem.Disabled = pinLabel, pinOff
+		changed = true
+	}
+	if off := !ui.canUndelete(); ui.deletedItem.Disabled != off {
+		ui.deletedItem.Disabled = off
 		changed = true
 	}
 	if off := !ui.Editor.Visible(); ui.noteLinkItem.Disabled != off {

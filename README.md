@@ -127,6 +127,7 @@ The window has a menu bar (on macOS, the system menu bar; there Ctrl is Cmd):
 | File | History… | none (see [History](#web-app); also a toolbar button) |
 | File | Rename… | `F2` (when the note list or nothing has focus) |
 | File | Delete… | none |
+| File | Deleted notes… | none (see [Deleted notes](#web-app)) |
 | File | Export notes… / Import notes… | none (a ZIP archive of Markdown files, see [Export and import](#export-and-import)) |
 | File | Quit | `Ctrl+Q` (quits fully, even with a tray, after asking about unsaved changes) |
 | Edit | Undo / Redo | `Ctrl+Z` / `Ctrl+Y` (`Cmd+Shift+Z` on macOS) |
@@ -162,7 +163,7 @@ from a spreadsheet make a table. The rules are the web editor's, and one
 unreachable you can still browse, search and edit: saves are queued on disk
 and sent when it is back. If the server refuses a queued edit (someone else
 changed the note meanwhile), opening the note brings the edit back into the
-editor. Renaming and deleting need the server. The status bar shows real-time
+editor. Renaming, deleting and undeleting need the server. The status bar shows real-time
 connection status (Connected with a green dot, or Offline with a red dot);
 clicking it retries the connection immediately.
 
@@ -486,7 +487,9 @@ limit stays. Never set it on a server with notes of your own.
   `/deleted`, which lists every deleted note, most recently deleted first,
   whatever the filter. **Undelete** brings the note back and opens it, by the
   same rules as `sn undelete`: if a live note has its title `X`, it comes back
-  as `X (revived)`. (#344)
+  as `X (revived)`. (#344) The desktop app has the same in File → Deleted
+  notes…, while the server is reachable and the open note has no unsaved
+  text. (#346)
 - **Edit links:** the Share pane has a second section, **Edit link**, with
   its own expiry (1 day by default; #157), Copy link, QR code and Stop sharing edit link. Anyone with an edit link
   (`/e/<token>`) can, without logging in, read the note, edit it in the web

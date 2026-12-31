@@ -100,6 +100,7 @@ type UI struct {
 	saveItem, renameItem, deleteItem, toggleItem, shareItem *fyne.MenuItem // greyed out like their toolbar buttons
 	autoLinkItem, historyItem                               *fyne.MenuItem // greyed out like AutoLink and History
 	pinItem                                                 *fyne.MenuItem // pins or unpins the open note (#140)
+	deletedItem                                             *fyne.MenuItem // Deleted notes…, greyed out unless canUndelete (#346)
 	noteLinkItem                                            *fyne.MenuItem // Link to note…, greyed out in view mode (#285)
 	lastFocus                                               editable       // the text field or viewer that had focus last, nil if another widget did
 
@@ -824,13 +825,18 @@ func (ui *UI) openFromServer(n notes.Note) {
 	ui.open(n)
 }
 
-// confirmDelete asks before deleting the open note.
+// confirmDelete asks before deleting the open note. One that never reached
+// the server is only dropped from the local copy, so it can't be undeleted.
 func (ui *UI) confirmDelete() {
 	if !ui.isSaved() {
 		return
 	}
 	n, resets := *ui.current, ui.resets
-	d := dialog.NewConfirm("Delete note", "Delete \""+n.Title+"\"? This cannot be undone.",
+	outcome := "This cannot be undone."
+	if ui.store.ServerID(n.ID) > 0 {
+		outcome = "You can bring it back from File → Deleted notes."
+	}
+	d := dialog.NewConfirm("Delete note", "Delete \""+n.Title+"\"? "+outcome,
 		func(ok bool) {
 			if ok && !ui.refuseAfterReset(resets, "Nothing was deleted.") {
 				ui.delete(n)
@@ -1091,7 +1097,7 @@ func (ui *UI) reportOnline(err error) bool {
 	if err == nil {
 		return false
 	}
-	ui.Status.SetText(ui.serverTrouble(err, "The server is unreachable. Renaming, auto-linking, deleting, sharing and overwriting a note, its history, and exporting and importing notes, need it; try again when it is back."))
+	ui.Status.SetText(ui.serverTrouble(err, "The server is unreachable. Renaming, auto-linking, deleting, undeleting, sharing and overwriting a note, its history, and exporting and importing notes, need it; try again when it is back."))
 	return true
 }
 
