@@ -91,12 +91,15 @@ docker-push: docker
 docker-run:
 	VERSION=$(VERSION) docker compose up -d --build
 
+# Publishing starts the deploy, so it waits for CI to pass on this commit, and
+# the tag goes on that same commit (#375).
 release: dist #docker-push
-	@latest_tag=$$(git describe --tags `git rev-list --tags --max-count=1`); \
+	@sha=$$(git rev-parse HEAD) && ./scripts/wait-for-ci.sh "$$sha" || exit 1; \
+	latest_tag=$$(git describe --tags `git rev-list --tags --max-count=1`); \
 	comparison="$$latest_tag..HEAD"; \
 	if [ -z "$$latest_tag" ]; then comparison=""; fi; \
 	changelog=$$(git log $$comparison --oneline --no-merges); \
-	github-release $(GHACCOUNT)/$(GHREPO) $(VERSION) "$$(git rev-parse --abbrev-ref HEAD)" "**Changelog**<br/>$$changelog" 'dist/*' && \
+	github-release $(GHACCOUNT)/$(GHREPO) $(VERSION) "$$sha" "**Changelog**<br/>$$changelog" 'dist/*' && \
 	git pull
 
 # Renders every app icon from the vector source (#106). The maskable and
@@ -117,7 +120,7 @@ icons:
 	rsvg-convert -w 64 -h 64 $(ICON_SRC) -o cmd/scribble-gui/tray.png
 
 # Bumps VERSION, runs the tests, commits and pushes to the default branch, and
-# runs make release. Usage:
+# runs make release, which waits for CI. Usage:
 # make bump-release [BUMP=patch|minor|major|vX.Y.Z] [DRY_RUN=1]
 bump-release:
 	@DRY_RUN=$(DRY_RUN) ./scripts/bump-release.sh $(BUMP)

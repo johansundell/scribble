@@ -8,8 +8,8 @@ description: Bumps the version, runs the tests, commits and pushes to the defaul
 `make bump-release` does the whole release through `scripts/bump-release.sh`. The user asking for a release is the go-ahead for its commit and push to the default branch.
 
 1. **Pick the bump.** Patch unless the user names `minor`, `major` or a version.
-2. **Check what the script does not.** It looks only for `gox`, `github-release` and `GITHUB_TOKEN`. Done when `docker info` succeeds and `fyne-cross` is on `PATH` (`make deps` installs it): `make release` builds the Windows `scribble-gui.exe` with it, in Docker.
-3. **Release.** Run it in the background, since the builds are slow:
+2. **Check what the script does not.** It looks only for `gox`, `github-release`, `gh` and `GITHUB_TOKEN`. Done when `docker info` succeeds and `fyne-cross` is on `PATH` (`make deps` installs it): `make release` builds the Windows `scribble-gui.exe` with it, in Docker.
+3. **Release.** Run it in the background, since it builds and then waits for CI to pass on the version commit, often a few minutes:
 
    ```bash
    make bump-release              # patch
@@ -23,4 +23,4 @@ description: Bumps the version, runs the tests, commits and pushes to the defaul
    - `Release macOS GUI` succeeded.
    - `gh release view <version>` lists the archives, with `scribble-gui_<version>_darwin_*` from that workflow among them.
 
-**If `make release` fails**, the version commit is already pushed. Fix the cause and run `make release` alone; `make bump-release` again would skip a version.
+**If `make release` fails**, the version commit is already pushed. If CI failed, nothing was published, and the error links to the run. Fix the cause (or rerun CI if the failure was temporary), then run `make release` alone, which waits for CI again; `make bump-release` again would skip a version.
