@@ -154,21 +154,42 @@ func retryAfter(failed int) time.Duration {
 	return min(wait, maxRetry)
 }
 
-// send sends r to every device, and removes the devices that are gone. It
-// returns "" when at least one push service took it, else why none did.
-func (s *Sender) send(ctx context.Context, r store.Reminder) (reason string, err error) {
+// nextDevice returns a device that is not in tried, and adds it, or nil when
+// there is none.
+func (s *Sender) nextDevice(ctx context.Context, tried map[string]bool) (*store.Device, error) {
 	devices, err := s.store.Devices(ctx)
 	if err != nil {
-		return "", err
+		return nil, err
 	}
+	for _, d := range devices {
+		if !tried[d.ID] {
+			tried[d.ID] = true
+			return &d, nil
+		}
+	}
+	return nil, nil
+}
+
+// send sends r to every device, also one turned on meanwhile, and removes
+// the devices that are gone. It returns "" when at least one push service
+// took it, else why none did.
+func (s *Sender) send(ctx context.Context, r store.Reminder) (reason string, err error) {
 	msg, err := json.Marshal(message{ID: r.ID, Title: shorten(r.Title), Path: fmt.Sprintf("/note/%d", r.NoteID), Due: r.Due})
 	if err != nil {
 		return "", err
 	}
 	sent := false
 	reason = reasonNoDevice
-	for _, d := range devices {
-		status, err := s.push(ctx, d, msg)
+	tried := map[string]bool{}
+	for {
+		d, err := s.nextDevice(ctx, tried)
+		if err != nil {
+			return "", err
+		}
+		if d == nil {
+			break
+		}
+		status, err := s.push(ctx, *d, msg)
 		switch {
 		case ctx.Err() != nil && !sent:
 			return "", ctx.Err() // stopping: not a failure
@@ -185,6 +206,8 @@ func (s *Sender) send(ctx context.Context, r store.Reminder) (reason string, err
 			s.log.Warningf("reminder %d: push service answered %d", r.ID, status)
 		default:
 			sent = true
+			// It won't be tried again, so stopping waits for the other devices.
+			ctx = context.WithoutCancel(ctx)
 		}
 	}
 	if sent {

@@ -32,6 +32,8 @@ type phone struct {
 	key    *ecdh.PrivateKey
 	auth   []byte
 	device store.Device
+	// during, when set, runs while a message is being delivered.
+	during func()
 
 	mu     sync.Mutex
 	status int
@@ -62,6 +64,9 @@ func newPhone(t *testing.T, id string) *phone {
 }
 
 func (p *phone) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if p.during != nil {
+		p.during()
+	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	body, _ := io.ReadAll(r.Body)
@@ -354,6 +359,41 @@ func TestSend_GoneDeviceIsRemovedAndTheNextOneGetsIt(t *testing.T) {
 		}
 		e.wantUnsent(id, 0, "")
 	}
+}
+
+// A device turned on while the others are being tried doesn't wait for the
+// retry.
+func TestSend_DeviceTurnedOnMeanwhile(t *testing.T) {
+	e := newEnv(t)
+	bad, next := newPhone(t, "a"), newPhone(t, "b")
+	bad.answer(http.StatusInternalServerError)
+	bad.during = func() { e.turnOn(next) }
+	e.turnOn(bad)
+	id := e.note("# Alpha")
+	e.remind(id, e.now)
+	e.round(0)
+	if len(next.messages()) != 1 {
+		t.Error("the new device got nothing")
+	}
+	e.wantUnsent(id, 0, "")
+}
+
+// Once one device has a reminder it counts as sent, so a server that stops
+// just then still sends it to the others.
+func TestSend_StoppingStillReachesEveryDevice(t *testing.T) {
+	e := newEnv(t)
+	a, b, c := newPhone(t, "a"), newPhone(t, "b"), newPhone(t, "c")
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	b.during = cancel
+	e.turnOn(a, b, c)
+	id := e.note("# Alpha")
+	e.remind(id, e.now)
+	e.send.Round(ctx)
+	if len(c.messages()) != 1 {
+		t.Error("the last device got nothing")
+	}
+	e.wantUnsent(id, 0, "")
 }
 
 func TestRun_StopsWithItsContext(t *testing.T) {

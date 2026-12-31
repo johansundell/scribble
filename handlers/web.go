@@ -94,7 +94,7 @@ type webPage struct {
 	// Shared is which listed notes have a working view or edit link, for
 	// the list's badges (#208).
 	Shared map[int64]notes.ShareMarks
-	// Reminded is which listed notes have an upcoming reminder (#361).
+	// Reminded is which listed notes have an unsent reminder (#361).
 	Reminded  map[int64]bool
 	Note      *notes.Note
 	NoteHTML  template.HTML

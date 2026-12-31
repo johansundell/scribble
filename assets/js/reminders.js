@@ -164,6 +164,7 @@
 	}
 	hideEvening();
 	document.addEventListener("visibilitychange", hideEvening);
+	setInterval(hideEvening, 15 * 1000);
 
 	function send(time) {
 		form.elements.at.value = time.toISOString();

@@ -81,6 +81,14 @@
 			});
 	}
 
+	// renewed removes this page's element sel and returns doc's, if it has one.
+	function renewed(doc, sel) {
+		var old = document.querySelector(sel);
+		if (old) old.remove();
+		var el = doc.querySelector(sel);
+		return el && document.importNode(el, true);
+	}
+
 	// swap puts doc's note pane in place of this one, and reports whether
 	// doc had one to show.
 	function swap(doc) {
@@ -96,16 +104,12 @@
 		// Phones show the note pane only with has-note.
 		document.querySelector(".app-main").className = main.className;
 		document.title = doc.title;
-		// The news (#347) may be new, or gone.
-		var old = document.querySelector(".app-news");
-		var news = doc.querySelector(".app-news");
-		if (old) old.remove();
-		if (news) document.querySelector(".app-header").after(document.importNode(news, true));
-		// So may the reminders that could not be sent (#361).
-		old = document.querySelector(".reminder-alert");
-		var failed = doc.querySelector(".reminder-alert");
-		if (old) old.remove();
-		if (failed) document.querySelector(".app-main").before(document.importNode(failed, true));
+		// The news (#347) and the alert about reminders that could not be sent
+		// (#361) may be new, or gone.
+		var news = renewed(doc, ".app-news");
+		if (news) document.querySelector(".app-header").after(news);
+		var failed = renewed(doc, ".reminder-alert");
+		if (failed) document.querySelector(".app-main").before(failed);
 		// On phones the page scrolls, not the note pane.
 		window.scrollTo(0, 0);
 		// For the scripts already loaded, such as note.js.

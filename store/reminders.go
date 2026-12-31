@@ -38,10 +38,13 @@ type PushKeys struct {
 	Private string
 }
 
-// unsentReminders selects the unsent reminders of live notes.
-const unsentReminders = `SELECT r.id, r.note_id, n.title, r.due_at, r.attempts, r.last_error
-	FROM reminders r JOIN notes n ON n.id = r.note_id
+// fromUnsent is the unsent reminders of live notes, and unsentReminders
+// selects them for scanReminder.
+const (
+	fromUnsent = ` FROM reminders r JOIN notes n ON n.id = r.note_id
 	WHERE r.sent_at IS NULL AND n.deleted = 0`
+	unsentReminders = `SELECT r.id, r.note_id, n.title, r.due_at, r.attempts, r.last_error` + fromUnsent
+)
 
 func scanReminder(r rowScanner) (Reminder, error) {
 	var rem Reminder
@@ -91,8 +94,7 @@ func (s *SQLStore) NoteReminders(ctx context.Context, noteID int64) ([]Reminder,
 
 // RemindedNotes returns which live notes have an unsent reminder.
 func (s *SQLStore) RemindedNotes(ctx context.Context) (map[int64]bool, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT DISTINCT r.note_id FROM reminders r JOIN notes n ON n.id = r.note_id
-		WHERE r.sent_at IS NULL AND n.deleted = 0`)
+	rows, err := s.db.QueryContext(ctx, `SELECT DISTINCT r.note_id`+fromUnsent)
 	if err != nil {
 		return nil, err
 	}
@@ -143,13 +145,12 @@ func (s *SQLStore) FailedReminders(ctx context.Context) (n int, noteID int64, er
 	// With MIN, SQLite takes note_id from the row that has it.
 	var first sql.NullString
 	var note sql.NullInt64
-	err = s.db.QueryRowContext(ctx, `SELECT COUNT(*), MIN(r.due_at), r.note_id FROM reminders r JOIN notes n ON n.id = r.note_id
-		WHERE r.sent_at IS NULL AND r.attempts > 0 AND n.deleted = 0`).Scan(&n, &first, &note)
+	err = s.db.QueryRowContext(ctx, `SELECT COUNT(*), MIN(r.due_at), r.note_id`+fromUnsent+` AND r.attempts > 0`).Scan(&n, &first, &note)
 	return n, note.Int64, err
 }
 
 // SaveDevice turns notifications on for d, or replaces its subscription.
-// Reminders waiting for a retry become due again, so that d gets them.
+// Reminders that could not be sent start afresh, so that d gets them at once.
 func (s *SQLStore) SaveDevice(ctx context.Context, d Device) error {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -160,7 +161,7 @@ func (s *SQLStore) SaveDevice(ctx context.Context, d Device) error {
 		VALUES (?, ?, ?, ?, ?)`, d.ID, d.Endpoint, d.P256dh, d.Auth, timeArg(time.Now())); err != nil {
 		return err
 	}
-	if _, err := tx.ExecContext(ctx, `UPDATE reminders SET retry_at = NULL WHERE sent_at IS NULL`); err != nil {
+	if _, err := tx.ExecContext(ctx, `UPDATE reminders SET retry_at = NULL, attempts = 0, last_error = '' WHERE sent_at IS NULL`); err != nil {
 		return err
 	}
 	return tx.Commit()

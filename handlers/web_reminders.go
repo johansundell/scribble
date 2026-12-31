@@ -1,7 +1,6 @@
 package handlers
 
 import (
-	"context"
 	"crypto/ecdh"
 	"crypto/sha256"
 	"encoding/base64"
@@ -35,6 +34,14 @@ const deviceCookie = "scribble_device"
 
 // deviceCookieAge is the longest browsers keep a cookie. Every page renews it.
 const deviceCookieAge = 400 * 24 * time.Hour
+
+// What the reminders pane and reminders.js post as "action".
+const (
+	actionRemindAdd    = "add"
+	actionRemindRemove = "remove"
+	actionPushOn       = "on"
+	actionPushOff      = "off"
+)
 
 const (
 	msgPastTime = "That time has passed. Pick a later one."
@@ -87,7 +94,7 @@ func (h *Handler) setDevice(c *gin.Context, id string) {
 	http.SetCookie(c.Writer, h.auth.Cookie(deviceCookie, id, age))
 }
 
-// forgetDevice turns notifications off for the browser that sent r.
+// forgetDevice turns notifications off for the browser that made the request.
 func (h *Handler) forgetDevice(c *gin.Context) error {
 	id, err := c.Cookie(deviceCookie)
 	if err != nil || id == "" {
@@ -130,56 +137,20 @@ func (h *Handler) pushData(c *gin.Context) (*pushPage, error) {
 // AppRemindForm shows the reminders pane: the note's reminders, and the ways
 // to add one.
 func (h *Handler) AppRemindForm(c *gin.Context) error {
-	return h.remind(c, func(context.Context, *notes.Note) (int, string, error) { return http.StatusOK, "", nil })
+	if h.pushKey == "" {
+		return httperror.ReturnWithHTTPStatus(errRemindersOff, http.StatusNotFound)
+	}
+	p, _, n, err := h.webNote(c)
+	if err != nil || n == nil {
+		return err
+	}
+	return h.renderRemind(c, http.StatusOK, p, n, "")
 }
 
-// AppRemind adds or removes a reminder, and goes back to the pane.
+// AppRemind adds or removes a reminder, and goes back to the pane. The time
+// to add one at is an RFC 3339 time, which reminders.js makes from the
+// browser's local one.
 func (h *Handler) AppRemind(c *gin.Context) error {
-	return h.remind(c, func(ctx context.Context, n *notes.Note) (int, string, error) {
-		switch c.PostForm("action") {
-		case "add":
-			return h.addReminder(ctx, n.ID, c.PostForm("at"))
-		case "remove":
-			id, err := strconv.ParseInt(c.PostForm("id"), 10, 64)
-			if err != nil {
-				return 0, "", httperror.ReturnWithHTTPStatus(err, http.StatusBadRequest)
-			}
-			if err := h.store.RemoveReminder(ctx, n.ID, id); err != nil {
-				return 0, "", noteError(err)
-			}
-			return http.StatusSeeOther, "", nil
-		}
-		return 0, "", httperror.ReturnWithHTTPStatus(errUnknownAction, http.StatusBadRequest)
-	})
-}
-
-// addReminder adds a reminder at at, an RFC 3339 time that reminders.js
-// makes from the browser's local one. It returns the status to answer with
-// and, when the reminder was refused, why.
-func (h *Handler) addReminder(ctx context.Context, noteID int64, at string) (int, string, error) {
-	due, err := time.Parse(time.RFC3339, at)
-	if err != nil {
-		return http.StatusBadRequest, msgNoTime, nil
-	}
-	if !due.After(time.Now()) {
-		return http.StatusBadRequest, msgPastTime, nil
-	}
-	devices, err := h.store.Devices(ctx)
-	if err != nil {
-		return 0, "", noteError(err)
-	}
-	if len(devices) == 0 {
-		return http.StatusConflict, msgNoDevice, nil
-	}
-	if err := h.store.AddReminder(ctx, noteID, due); err != nil {
-		return 0, "", noteError(err)
-	}
-	return http.StatusSeeOther, "", nil
-}
-
-// remind runs do on the note :id, then shows its reminders pane with the
-// status and message do returned, or goes back to the pane on a 303.
-func (h *Handler) remind(c *gin.Context, do func(context.Context, *notes.Note) (int, string, error)) error {
 	if h.pushKey == "" {
 		return httperror.ReturnWithHTTPStatus(errRemindersOff, http.StatusNotFound)
 	}
@@ -188,14 +159,44 @@ func (h *Handler) remind(c *gin.Context, do func(context.Context, *notes.Note) (
 		return err
 	}
 	ctx := c.Request.Context()
-	status, msg, err := do(ctx, n)
-	if err != nil {
-		return err
+	switch c.PostForm("action") {
+	case actionRemindAdd:
+		due, err := time.Parse(time.RFC3339, c.PostForm("at"))
+		if err != nil {
+			return h.renderRemind(c, http.StatusBadRequest, p, n, msgNoTime)
+		}
+		if !due.After(time.Now()) {
+			return h.renderRemind(c, http.StatusBadRequest, p, n, msgPastTime)
+		}
+		devices, err := h.store.Devices(ctx)
+		if err != nil {
+			return noteError(err)
+		}
+		if len(devices) == 0 {
+			return h.renderRemind(c, http.StatusConflict, p, n, msgNoDevice)
+		}
+		if err := h.store.AddReminder(ctx, n.ID, due); err != nil {
+			return noteError(err)
+		}
+	case actionRemindRemove:
+		id, err := strconv.ParseInt(c.PostForm("id"), 10, 64)
+		if err != nil {
+			return httperror.ReturnWithHTTPStatus(err, http.StatusBadRequest)
+		}
+		if err := h.store.RemoveReminder(ctx, n.ID, id); err != nil {
+			return noteError(err)
+		}
+	default:
+		return httperror.ReturnWithHTTPStatus(errUnknownAction, http.StatusBadRequest)
 	}
-	if status == http.StatusSeeOther {
-		c.Redirect(status, RemindPath(n.ID)+p.Filter())
-		return nil
-	}
+	c.Redirect(http.StatusSeeOther, RemindPath(n.ID)+p.Filter())
+	return nil
+}
+
+// renderRemind shows n's reminders pane, with msg when a reminder was
+// refused.
+func (h *Handler) renderRemind(c *gin.Context, status int, p webPage, n *notes.Note, msg string) error {
+	ctx := c.Request.Context()
 	rows, err := h.store.NoteReminders(ctx, n.ID)
 	if err != nil {
 		return noteError(err)
@@ -219,7 +220,7 @@ func (h *Handler) AppPush(c *gin.Context) error {
 		return httperror.ReturnWithHTTPStatus(errRemindersOff, http.StatusNotFound)
 	}
 	switch c.PostForm("action") {
-	case "on":
+	case actionPushOn:
 		d := store.Device{Endpoint: c.PostForm("endpoint"), P256dh: c.PostForm("p256dh"), Auth: c.PostForm("auth")}
 		if !validSubscription(d) {
 			return httperror.ReturnWithHTTPStatus(errBadSubscription, http.StatusBadRequest)
@@ -235,7 +236,7 @@ func (h *Handler) AppPush(c *gin.Context) error {
 			return noteError(err)
 		}
 		h.setDevice(c, d.ID)
-	case "off":
+	case actionPushOff:
 		if err := h.forgetDevice(c); err != nil {
 			return err
 		}

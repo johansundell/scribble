@@ -169,7 +169,13 @@ func TestReminders_Retry(t *testing.T) {
 	if err := s.SaveDevice(ctx, Device{ID: "a", Endpoint: "https://push.test/a", P256dh: "p", Auth: "s"}); err != nil {
 		t.Fatal(err)
 	}
-	wantDue(t, s, now, r)
+	// Until then it has not failed, so the banner doesn't come back.
+	if got := wantDue(t, s, now, r); got.Attempts != 0 || got.LastError != "" {
+		t.Errorf("after a device was turned on: %+v", got)
+	}
+	if n, _, _ := s.FailedReminders(ctx); n != 0 {
+		t.Errorf("%d failed after a device was turned on", n)
+	}
 	if err := s.ReminderSent(ctx, r, now); err != nil {
 		t.Fatal(err)
 	}
