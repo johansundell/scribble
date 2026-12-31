@@ -63,6 +63,12 @@ func TestDashDashBeforeATitle(t *testing.T) {
 	if _, err := c.ByTitle(ctx, "--help"); !client.IsNotFound(err) {
 		t.Errorf("after rm, ByTitle: %v, want not found", err)
 	}
+	if err := runWith(&bytes.Buffer{}, []string{"undelete", "--", "--help"}); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := c.ByTitle(ctx, "--help"); err != nil || n.Body != out.String() {
+		t.Errorf("after undelete, ByTitle: %v, %v", n, err)
+	}
 }
 
 // Only the first argument asks for help; later ones are the note's text.
