@@ -102,7 +102,7 @@ type UI struct {
 
 	backlinkButtons *fyne.Container   // inside Backlinks
 	viewScroll      *container.Scroll // scrolls page
-	page            *fyne.Container   // Revision and Viewer, see notePage
+	page            *fyne.Container   // Revision and Viewer, see lineAbove
 	window          *fyne.Container   // all of it: News and the rest, see lineAbove
 
 	menu                                                    *fyne.MainMenu
@@ -131,8 +131,8 @@ type UI struct {
 	newRelease string     // the newer release NewRelease shows, "" if none
 	updating   bool       // an update is being downloaded or installed
 	news       *news.Item // the news News shows, nil if none
-	// newsSets counts the times the user set or removed the news here. The
-	// sync goroutine reads it too.
+	// newsSets counts the times the user tried to set or remove the news
+	// here. The sync goroutine reads it too.
 	newsSets atomic.Int64
 	notes    []notes.Note
 	projects []string // the #projects in use, as of the last reload
@@ -173,7 +173,7 @@ func New(w fyne.Window, c *client.Client, store *offline.Store) *UI {
 	ui.Search.OnChanged = func(string) { ui.refresh() }
 	ui.Viewer = newViewer(ui)
 	ui.Revision = newRevisionLine()
-	ui.page = container.New(notePage{ui.Revision, ui.Viewer}, ui.Revision, ui.Viewer)
+	ui.page = container.New(lineAbove{ui.Revision, ui.Viewer}, ui.Revision, ui.Viewer)
 	ui.viewScroll = container.NewVScroll(ui.page)
 	ui.Editor = newTextField(ui)
 	ui.Editor.MultiLine = true

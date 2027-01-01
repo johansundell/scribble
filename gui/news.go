@@ -32,34 +32,6 @@ func newNewsRow() *widget.Label {
 	return l
 }
 
-// lineAbove lays out a label that wraps above the rest, which gets the
-// other room. A border layout would give the label the height it had at its
-// last width.
-type lineAbove struct {
-	line *widget.Label
-	rest fyne.CanvasObject
-}
-
-func (b lineAbove) MinSize([]fyne.CanvasObject) fyne.Size {
-	size := b.rest.MinSize()
-	if b.line.Visible() {
-		line := b.line.MinSize()
-		size = fyne.NewSize(max(size.Width, line.Width), size.Height+line.Height)
-	}
-	return size
-}
-
-func (b lineAbove) Layout(_ []fyne.CanvasObject, size fyne.Size) {
-	top := float32(0)
-	if b.line.Visible() {
-		b.line.Resize(fyne.NewSize(size.Width, b.line.MinSize().Height))
-		top = b.line.MinSize().Height // at this width
-		b.line.Resize(fyne.NewSize(size.Width, top))
-	}
-	b.rest.Move(fyne.NewPos(0, top))
-	b.rest.Resize(fyne.NewSize(size.Width, size.Height-top))
-}
-
 // fetchNews gets the news from the server and shows it, in the background.
 // If that fails, or this version is too old for the server, the last news
 // stays until it is too old.
@@ -139,6 +111,9 @@ func (ui *UI) showNewsDialog() {
 		}
 	}
 	picker := emoji.NewPicker(func(e string) {
+		if n.field.SelectedText() != "" {
+			n.field.TypedKey(rightKey) // to its end: only typing replaces it
+		}
 		n.field.TypedShortcut(&fyne.ShortcutPaste{Clipboard: textClipboard(e)})
 		ui.w.Canvas().Focus(n.field)
 	})
@@ -195,7 +170,7 @@ func (n *newsDialog) remove() {
 // done closes the dialog and shows the news it set, nil for none, or says
 // why that failed.
 func (n *newsDialog) done(it *news.Item, err error) {
-	n.ui.newsSets.Add(1)
+	n.ui.newsSets.Add(1) // also after an error: a post that timed out may have been saved
 	if err != nil {
 		n.say(n.trouble(err))
 		return

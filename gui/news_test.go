@@ -284,6 +284,31 @@ func TestPickedEmojiLandsAtTheCursor(t *testing.T) {
 	}
 }
 
+// Typing replaces the old news, which starts selected, but an emoji is added
+// to it.
+func TestPickedEmojiKeepsTheOldNews(t *testing.T) {
+	c, b := newNewsServer(t)
+	ui, w := open(t, c)
+	post(t, b, "Pizza on Friday")
+	gui.SyncInBackgroundForTest(ui)
+	d := openNews(t, w)
+	d.picker.Search.SetText("pizza")
+	d.pick(t, "🍕")
+	if want := "Pizza on Friday🍕"; d.field.Text != want {
+		t.Errorf("the field holds %q, want %q", d.field.Text, want)
+	}
+}
+
+func TestNewsDateIsLocal(t *testing.T) {
+	old := time.Local
+	t.Cleanup(func() { time.Local = old })
+	time.Local = time.FixedZone("", 2*60*60)
+	it := &news.Item{Text: "Pizza", Name: "Johan", Time: time.Date(2026, 12, 30, 23, 0, 0, 0, time.UTC)}
+	if got, want := gui.NewsLineForTest(it), "Pizza · Johan, 31 Dec"; got != want {
+		t.Errorf("the row says %q, want %q", got, want)
+	}
+}
+
 func TestFailedPostKeepsTheDialogOpen(t *testing.T) {
 	offline := "The server is unreachable."
 	for _, tc := range []struct {

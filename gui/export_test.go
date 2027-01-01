@@ -13,6 +13,7 @@ import (
 	"fyne.io/fyne/v2/test"
 	"fyne.io/fyne/v2/widget"
 	"github.com/alecthomas/chroma/v2"
+	"github.com/johansundell/scribble/news"
 	"github.com/johansundell/scribble/offline"
 	"golang.design/x/hotkey"
 )
@@ -39,6 +40,9 @@ func SyncInBackgroundForTest(ui *UI) {
 	ui.syncInBackground()
 	ui.fetchNews()
 }
+
+// NewsLineForTest is the text of the news row for it.
+func NewsLineForTest(it *news.Item) string { return newsLine(it) }
 
 // SetNewsNowForTest swaps the clock that tells how old the news is.
 func SetNewsNowForTest(fn func() time.Time) func() {

@@ -6,8 +6,8 @@ import (
 	"fyne.io/fyne/v2/widget"
 )
 
-// serverDialog is what the dialogs that work on the server's notes share
-// (#368): History, Share and Deleted notes embed it.
+// serverDialog is what the dialogs that need the server share (#368):
+// History, Share, Deleted notes and News embed it.
 type serverDialog struct {
 	ui     *UI
 	resets int // ui.resets when the dialog opened
@@ -30,7 +30,8 @@ func (s *serverDialog) closeIfReset(outcome string) bool {
 	return true
 }
 
-// problemDialog is a serverDialog that says at its bottom what went wrong.
+// problemDialog is a serverDialog that says what went wrong, at its bottom
+// or, in News, below the text field.
 type problemDialog struct {
 	serverDialog
 	problem *widget.Label // what went wrong last, if anything
@@ -45,9 +46,9 @@ func newProblemDialog(ui *UI) problemDialog {
 	return problemDialog{serverDialog: newServerDialog(ui), problem: problem}
 }
 
-// say puts msg at the bottom of the dialog.
+// say shows msg in the dialog.
 func (p *problemDialog) say(msg string) {
 	p.problem.SetText(msg)
-	p.problem.Show()    // Deleted notes hides it until there is something to say
+	p.problem.Show()    // Deleted notes and News hide it until there is something to say
 	p.content.Refresh() // makes room for it
 }
