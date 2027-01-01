@@ -18,7 +18,7 @@ a note, the list otherwise. */}}
 			<select name="project" class="project-select" aria-label="Project">
 				<option value="">All notes</option>
 				{{- range .Projects}}
-				<option value="{{.}}"{{if eq . $.Project}} selected{{end}}>#{{.}}</option>
+				<option value="{{.}}"{{if eq . $.Project}} selected{{end}}>{{.}}</option>
 				{{- end}}
 			</select>
 			<button type="submit" class="button filter-submit">Filter</button>
