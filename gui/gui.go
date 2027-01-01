@@ -22,6 +22,7 @@ import (
 	"fyne.io/fyne/v2/theme"
 	"fyne.io/fyne/v2/widget"
 	"github.com/johansundell/scribble/client"
+	"github.com/johansundell/scribble/news"
 	"github.com/johansundell/scribble/notes"
 	"github.com/johansundell/scribble/offline"
 )
@@ -62,6 +63,8 @@ type UI struct {
 	// the open one, hidden when there are none.
 	Backlinks *fyne.Container
 
+	News *widget.Label // the news, above everything else, hidden when there is none (#377)
+
 	Status     *widget.Label  // the last error, empty when all is well
 	ConnStatus *ConnStatus    // connection indicator in status bar
 	ConnDot    *canvas.Circle // status dot: grey/green/red
@@ -99,7 +102,8 @@ type UI struct {
 
 	backlinkButtons *fyne.Container   // inside Backlinks
 	viewScroll      *container.Scroll // scrolls page
-	page            *fyne.Container   // Revision and Viewer, see notePage
+	page            *fyne.Container   // Revision and Viewer, see lineAbove
+	window          *fyne.Container   // all of it: News and the rest, see lineAbove
 
 	menu                                                    *fyne.MainMenu
 	saveItem, renameItem, deleteItem, toggleItem, shareItem *fyne.MenuItem // greyed out like their toolbar buttons
@@ -124,10 +128,14 @@ type UI struct {
 	// outdated is set once the server refuses this version as too old
 	// (426): syncing stops for good. The sync goroutine reads it too.
 	outdated   atomic.Bool
-	newRelease string // the newer release NewRelease shows, "" if none
-	updating   bool   // an update is being downloaded or installed
-	notes      []notes.Note
-	projects   []string // the #projects in use, as of the last reload
+	newRelease string     // the newer release NewRelease shows, "" if none
+	updating   bool       // an update is being downloaded or installed
+	news       *news.Item // the news News shows, nil if none
+	// newsSets counts the times the user tried to set or remove the news
+	// here. The sync goroutine reads it too.
+	newsSets atomic.Int64
+	notes    []notes.Note
+	projects []string // the #projects in use, as of the last reload
 	// current is the open note, nil when none; ID 0 for a new, unsaved
 	// note, negative for one saved only on this computer so far. Its
 	// working text, saved or not, is always Editor.Text.
@@ -165,7 +173,7 @@ func New(w fyne.Window, c *client.Client, store *offline.Store) *UI {
 	ui.Search.OnChanged = func(string) { ui.refresh() }
 	ui.Viewer = newViewer(ui)
 	ui.Revision = newRevisionLine()
-	ui.page = container.New(notePage{ui.Revision, ui.Viewer}, ui.Revision, ui.Viewer)
+	ui.page = container.New(lineAbove{ui.Revision, ui.Viewer}, ui.Revision, ui.Viewer)
 	ui.viewScroll = container.NewVScroll(ui.page)
 	ui.Editor = newTextField(ui)
 	ui.Editor.MultiLine = true
@@ -200,7 +208,10 @@ func New(w fyne.Window, c *client.Client, store *offline.Store) *UI {
 	)
 	split.Offset = 0.3
 	statusBar := container.NewBorder(nil, nil, container.NewHBox(ui.Upgrade, ui.NewRelease), ui.ConnStatus, ui.Status)
-	w.SetContent(container.NewBorder(nil, statusBar, nil, nil, split))
+	ui.News = newNewsRow()
+	rest := container.NewBorder(nil, statusBar, nil, nil, split)
+	ui.window = container.New(lineAbove{ui.News, rest}, ui.News, rest)
+	w.SetContent(ui.window)
 	w.SetCloseIntercept(ui.Close)
 	w.SetOnDropped(ui.dropped)
 	ui.setupMenu()
@@ -913,18 +924,27 @@ func (ui *UI) syncNow() error {
 	return err
 }
 
-// StartSync syncs now and then every interval in the background, until
-// the app quits.
+// StartSync syncs now and then every interval in the background, and gets
+// the news, until the app quits.
 func (ui *UI) StartSync(interval time.Duration) {
 	go func() {
-		for !ui.outdated.Load() {
-			ctx, cancel := requestContext()
-			r, err := ui.store.Sync(ctx, ui.c)
-			cancel()
-			fyne.Do(func() { ui.synced(r, err) })
-			time.Sleep(interval)
+		for {
+			if !ui.outdated.Load() {
+				ui.syncInBackground()
+			}
+			next := time.After(interval) // however long the news takes
+			ui.fetchNews()
+			<-next
 		}
 	}()
+}
+
+// syncInBackground syncs and shows the result.
+func (ui *UI) syncInBackground() {
+	ctx, cancel := requestContext()
+	defer cancel()
+	r, err := ui.store.Sync(ctx, ui.c)
+	fyne.Do(func() { ui.synced(r, err) })
 }
 
 // synced shows the outcome of a sync: the refreshed list, the open note's

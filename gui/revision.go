@@ -18,17 +18,18 @@ func newRevisionLine() *widget.Label {
 	return l
 }
 
-// notePage lays out the revision line above the viewer, which gets the rest
-// of the height. An empty line takes no room. Both keep their room while
-// hidden in edit mode, so the note is still scrolled to the same place when
-// view mode comes back.
-type notePage struct {
-	line   *widget.Label
-	viewer *Viewer
+// lineAbove lays out a label that wraps above the rest, which gets the rest
+// of the height. An empty line takes no room. One with text keeps its room
+// while hidden, so that in edit mode the note stays scrolled to the same
+// place for when view mode comes back. A border layout would give the line
+// the height it had at its last width.
+type lineAbove struct {
+	line *widget.Label
+	rest fyne.CanvasObject
 }
 
-func (p notePage) MinSize([]fyne.CanvasObject) fyne.Size {
-	size := p.viewer.MinSize()
+func (p lineAbove) MinSize([]fyne.CanvasObject) fyne.Size {
+	size := p.rest.MinSize()
 	if p.line.Text != "" {
 		line := p.line.MinSize()
 		size = fyne.NewSize(max(size.Width, line.Width), size.Height+line.Height)
@@ -36,7 +37,7 @@ func (p notePage) MinSize([]fyne.CanvasObject) fyne.Size {
 	return size
 }
 
-func (p notePage) Layout(_ []fyne.CanvasObject, size fyne.Size) {
+func (p lineAbove) Layout(_ []fyne.CanvasObject, size fyne.Size) {
 	top := float32(0)
 	if p.line.Text != "" {
 		// How high it is depends on the width it wraps at.
@@ -44,15 +45,15 @@ func (p notePage) Layout(_ []fyne.CanvasObject, size fyne.Size) {
 		top = p.line.MinSize().Height
 		p.line.Resize(fyne.NewSize(size.Width, top))
 	}
-	p.viewer.Move(fyne.NewPos(0, top))
-	p.viewer.Resize(fyne.NewSize(size.Width, size.Height-top))
+	p.rest.Move(fyne.NewPos(0, top))
+	p.rest.Resize(fyne.NewSize(size.Width, size.Height-top))
 }
 
 // showRevision brings the line above the open note up to date with the
 // local copy.
 func (ui *UI) showRevision() {
 	if ui.Editor.Visible() {
-		ui.Revision.Hide() // but keep its room, see notePage
+		ui.Revision.Hide() // but keep its room, see lineAbove
 		return
 	}
 	text := ui.revisionText(time.Now())

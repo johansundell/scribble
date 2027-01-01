@@ -13,6 +13,7 @@ import (
 	"fyne.io/fyne/v2/test"
 	"fyne.io/fyne/v2/widget"
 	"github.com/alecthomas/chroma/v2"
+	"github.com/johansundell/scribble/news"
 	"github.com/johansundell/scribble/offline"
 	"golang.design/x/hotkey"
 )
@@ -31,6 +32,23 @@ func PendingForTest(ui *UI, id int64) (offline.Edit, bool) { return ui.store.Pen
 func QueueForTest(ui *UI, id int64, body string, base int64) error {
 	_, err := ui.store.Queue(id, body, base)
 	return err
+}
+
+// SyncInBackgroundForTest does one round of the background sync, with the
+// news, and returns when it is done.
+func SyncInBackgroundForTest(ui *UI) {
+	ui.syncInBackground()
+	ui.fetchNews()
+}
+
+// NewsLineForTest is the text of the news row for it.
+func NewsLineForTest(it *news.Item) string { return newsLine(it) }
+
+// SetNewsNowForTest swaps the clock that tells how old the news is.
+func SetNewsNowForTest(fn func() time.Time) func() {
+	old := newsNow
+	newsNow = fn
+	return func() { newsNow = old }
 }
 
 // SetOpenURLForTest swaps how links are opened.
