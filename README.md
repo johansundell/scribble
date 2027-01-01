@@ -129,6 +129,7 @@ The window has a menu bar (on macOS, the system menu bar; there Ctrl is Cmd):
 | File | Delete… | none |
 | File | Deleted notes… | none (see [Deleted notes](#web-app)) |
 | File | Export notes… / Import notes… | none (a ZIP archive of Markdown files, see [Export and import](#export-and-import)) |
+| File | News… | none (sets or removes the news, see [News](#web-app)) |
 | File | Quit | `Ctrl+Q` (quits fully, even with a tray, after asking about unsaved changes) |
 | Edit | Undo / Redo | `Ctrl+Z` / `Ctrl+Y` (`Cmd+Shift+Z` on macOS) |
 | Edit | Cut / Copy / Paste / Select all | `Ctrl+X` / `Ctrl+C` / `Ctrl+V` / `Ctrl+A` |
@@ -473,6 +474,9 @@ limit stays. Never set it on a server with notes of your own.
   the same on every instance on the server. Set it with `sn news`. It shows on
   logged-in pages only, for 5 days after it was posted. Add `NEWS_NAME` to `.env` to show who posted it
   ([setup](docs/install-instance.md#news)). (#347, #351)
+  The desktop app shows the same row at the top of its window, and sets it in
+  File → News…, with an emoji picker. It has the emoji that the app draws
+  correctly, and shows `�` for others in news from elsewhere. (#377)
 - **Share links:** Share on a note creates a public, read-only link
   (`/s/<token>`, 128 random bits) and shows it with a Copy link button and a
   QR code, drawn on the server as inline SVG (`rsc.io/qr`), so a phone can

@@ -93,8 +93,8 @@ func objectsIn(o fyne.CanvasObject) []fyne.CanvasObject {
 }
 
 // startServer starts the server, with the web app on when a is not nil, at
-// API level apiLevel (0: the current one).
-func startServer(t *testing.T, a *auth.Authenticator, apiLevel int) *client.Client {
+// API level apiLevel (0: the current one) and with extra options more.
+func startServer(t *testing.T, a *auth.Authenticator, apiLevel int, more ...handlers.Option) *client.Client {
 	t.Helper()
 	gin.SetMode(gin.TestMode)
 	s, err := store.NewSQLite(filepath.Join(t.TempDir(), "gui.db"))
@@ -102,7 +102,7 @@ func startServer(t *testing.T, a *auth.Authenticator, apiLevel int) *client.Clie
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { s.Close() })
-	var opts []handlers.Option
+	opts := more
 	if a != nil {
 		opts = append(opts, handlers.WithAuth(a))
 	}

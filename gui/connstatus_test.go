@@ -182,7 +182,7 @@ func TestConnectionStatusLayout(t *testing.T) {
 		t.Fatalf("expected root container, got %T", w.Content())
 	}
 	var statusBar *fyne.Container
-	for _, obj := range root.Objects {
+	for _, obj := range objectsIn(root) {
 		if c, ok := obj.(*fyne.Container); ok && slices.Contains(c.Objects, fyne.CanvasObject(ui.ConnStatus)) {
 			statusBar = c
 			break

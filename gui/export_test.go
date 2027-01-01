@@ -33,6 +33,20 @@ func QueueForTest(ui *UI, id int64, body string, base int64) error {
 	return err
 }
 
+// SyncInBackgroundForTest does one round of the background sync, with the
+// news, and returns when it is done.
+func SyncInBackgroundForTest(ui *UI) {
+	ui.syncInBackground()
+	ui.fetchNews()
+}
+
+// SetNewsNowForTest swaps the clock that tells how old the news is.
+func SetNewsNowForTest(fn func() time.Time) func() {
+	old := newsNow
+	newsNow = fn
+	return func() { newsNow = old }
+}
+
 // SetOpenURLForTest swaps how links are opened.
 func SetOpenURLForTest(fn func(*url.URL) error) func() {
 	old := openURL
