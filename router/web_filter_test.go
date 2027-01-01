@@ -58,10 +58,10 @@ func TestWebFilter_Project(t *testing.T) {
 	e.note(t, "# Gamma\n#work and nginx")
 
 	w := e.do(get("/", c))
-	wantBody(t, w, http.StatusOK, `<option value="">All notes</option>`, `<option value="home">#home</option>`, `<option value="work">#work</option>`)
+	wantBody(t, w, http.StatusOK, `<option value="">All notes</option>`, `<option value="home">home</option>`, `<option value="work">work</option>`)
 
 	w = e.do(get("/?project=Work", c))
-	wantBody(t, w, http.StatusOK, `<option value="work" selected>#work</option>`)
+	wantBody(t, w, http.StatusOK, `<option value="work" selected>work</option>`)
 	wantListed(t, w.Body.String(), []string{"Alpha", "Gamma", "?project=work"}, []string{"Beta"})
 
 	// q and project combine.
@@ -74,7 +74,7 @@ func TestWebFilter_Project(t *testing.T) {
 
 	// A project no note has any more is still shown as chosen.
 	w = e.do(get("/?project=gone", c))
-	wantBody(t, w, http.StatusOK, `<option value="gone" selected>#gone</option>`, "No notes match")
+	wantBody(t, w, http.StatusOK, `<option value="gone" selected>gone</option>`, "No notes match")
 }
 
 func TestWebFilter_SurvivesNavigation(t *testing.T) {
