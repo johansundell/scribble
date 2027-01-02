@@ -1,5 +1,5 @@
 {{define "content"}}
-{{/* Below 700 px only one pane shows (#65): the note pane on pages about
+{{/* On phones only one pane shows (#65): the note pane on pages about
 a note, the list otherwise. */}}
 <main class="app-main{{if .NotePane}} has-note{{end}}">
 	<nav class="note-list" aria-label="Notes">
@@ -47,7 +47,7 @@ a note, the list otherwise. */}}
 	<section class="note-view">
 		{{- if .NotePane}}
 		{{/* The note pane's top bar. On phones it holds the way back to the
-		list, the title and the note's actions; from 700 px up only the
+		list, the title and the note's actions; on wide screens only the
 		actions show, as before, less New (the list has its own then). */}}
 		<div class="note-bar">
 			<a class="button back-link" href="/{{.Filter}}" data-filtered="back">← Notes</a>

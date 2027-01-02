@@ -29,8 +29,8 @@ import (
 // (default 127.0.0.1; host.docker.internal for a browser in Docker). Without
 // SCRIBBLE_WEBDRIVER they are skipped.
 
-// phoneNote has the parts that could widen a phone's page.
-var phoneNote = "# A note with wide parts\n#work, see [[Beta]].\n\n" +
+// phoneNote has the parts that could widen a phone's page, and a task.
+var phoneNote = "# A note with wide parts\n#work, see [[Beta]].\n\n- [ ] A task\n\n" +
 	"https://example.com/a/very/long/address/that/has/no/spaces/at/all/and/goes/on/and/on/" + strings.Repeat("x", 80) + "\n\n" +
 	strings.Repeat("Unbreakable", 12) + "\n\n" +
 	"| Column one | Column two | Column three | Column four | Column five | Column six |\n" +
@@ -50,8 +50,10 @@ func TestWebPhoneBrowser(t *testing.T) {
 		width, height int
 		ratio         float64
 	}{
-		{"iPhone SE", 375, 667, 2},
-		{"Pixel 7", 412, 915, 2.625},
+		{"Galaxy S22", 360, 780, 3},
+		{"Pixel 10 Pro", 412, 915, 2.625},
+		{"Galaxy S22 landscape", 780, 360, 3},
+		{"Pixel 10 Pro landscape", 915, 412, 2.625},
 	} {
 		for _, dark := range []bool{false, true} {
 			name := dev.name + " light"
@@ -59,7 +61,7 @@ func TestWebPhoneBrowser(t *testing.T) {
 				name = dev.name + " dark"
 			}
 			t.Run(name, func(t *testing.T) {
-				d := newDriver(t, wd, dev.width, dev.height, dev.ratio, dark)
+				d := newTouchDriver(t, wd, dev.width, dev.height, dev.ratio, dark)
 				if got := d.exec(`return matchMedia("(prefers-color-scheme: dark)").matches`); string(got) != fmt.Sprint(dark) {
 					t.Fatalf("prefers dark = %s, want %v", got, dark)
 				}
@@ -68,22 +70,116 @@ func TestWebPhoneBrowser(t *testing.T) {
 		}
 	}
 
-	// From 700 px up, both panes show, as before.
-	t.Run("wide", func(t *testing.T) {
-		d := newDriver(t, wd, 1024, 768, 1, false)
+	// The keyboard leaves a phone in landscape with a strip of screen. The
+	// line being typed shows in it, with a few more.
+	t.Run("landscape phone with keyboard", func(t *testing.T) {
+		d := newTouchDriver(t, wd, 780, 180, 3, false)
 		d.login(srv)
-		d.open(fmt.Sprintf("%s/note/%d", srv, n.ID))
-		for _, sel := range []string{".note-list", ".note-view", ".note-actions .wide-only"} {
-			if !d.visible(sel) {
-				t.Errorf("%s is hidden at 1024 px", sel)
-			}
+		d.open(fmt.Sprintf("%s/note/%d/edit", srv, n.ID))
+		d.waitEditor("live")
+		d.exec(`document.querySelector(".cm-content").focus()`)
+		for range 12 {
+			d.keys("\uE015") // Down
 		}
-		for _, sel := range []string{".back-link", ".more-menu", `[data-filtered="note-new"]`} {
-			if d.visible(sel) {
-				t.Errorf("%s shows at 1024 px", sel)
-			}
+		d.waitFor(`var c = document.querySelector(".cm-cursor-primary").getBoundingClientRect();
+			return c.top >= Math.max(0, document.querySelector(".note-bar").getBoundingClientRect().bottom) &&
+				c.bottom <= document.querySelector(".editor-actions").getBoundingClientRect().top`)
+		var room float64
+		d.execInto(&room, `return document.querySelector(".editor-actions").getBoundingClientRect().top -
+			Math.max(0, document.querySelector(".note-bar").getBoundingClientRect().bottom)`)
+		if room < 100 {
+			t.Errorf("%v px for the text between the bars, want at least 100", room)
 		}
 	})
+
+	// A tablet keeps both panes (#381), also when the keyboard makes the
+	// screen shorter, with tap targets as large as a phone's.
+	for _, dev := range []struct {
+		name          string
+		width, height int
+	}{
+		{"tablet portrait", 800, 1280},
+		{"tablet landscape", 1280, 800},
+		{"tablet portrait with keyboard", 800, 850},
+		{"tablet landscape with keyboard", 1280, 400},
+	} {
+		t.Run(dev.name, func(t *testing.T) {
+			d := newTouchDriver(t, wd, dev.width, dev.height, 2, false)
+			d.login(srv)
+			d.open(fmt.Sprintf("%s/note/%d", srv, n.ID))
+			d.checkTwoPanes()
+			if !d.visible(`.note-body input[type="checkbox"]`) || !d.visible(".code-copy") {
+				t.Error("note: no checkbox or Copy button to check")
+			}
+			d.checkPage("note")
+			d.open(fmt.Sprintf("%s/note/%d/edit", srv, n.ID))
+			d.waitEditor("live")
+			if !d.visible(".live-task") {
+				t.Error("editor: no checkbox to check")
+			}
+			d.checkPage("editor")
+		})
+	}
+
+	// With a mouse, from 700 px up, both panes show, as before, also in a
+	// short window, and the boxes stay small.
+	for _, height := range []int{768, 400} {
+		t.Run(fmt.Sprintf("wide, %d high", height), func(t *testing.T) {
+			d := newDriver(t, wd, 900, height, 1, false)
+			d.login(srv)
+			d.open(fmt.Sprintf("%s/note/%d", srv, n.ID))
+			d.checkTwoPanes()
+			if w, h := d.size(`.note-body input[type="checkbox"]`); w != 28 || h != 28 {
+				t.Errorf("the checkbox is %v×%v px with a mouse, want 28×28", w, h)
+			}
+			if w, h := d.size(".code-copy"); h >= 44 {
+				t.Errorf(".code-copy is %v×%v px with a mouse", w, h)
+			}
+		})
+	}
+}
+
+// TestPhoneLayoutCondition checks that the scripts use app.css's condition
+// for the phone layout (#381).
+func TestPhoneLayoutCondition(t *testing.T) {
+	const phone = "(width < 700px) or ((width < 1000px) and (height < 500px) and (pointer: coarse))"
+	for file, want := range map[string]string{
+		"css/app.css": "@media " + phone + " {",
+		"js/app.js":   `var PHONE = window.matchMedia("` + phone + `");`,
+		"js/live.js":  `var PHONE = window.matchMedia("` + phone + `");`,
+	} {
+		b, err := os.ReadFile(filepath.Join("..", "assets", filepath.FromSlash(file)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(string(b), want) {
+			t.Errorf("%s has no %s", file, want)
+		}
+	}
+}
+
+// checkTwoPanes checks that the open note's page has the wide layout.
+func (d *webDriver) checkTwoPanes() {
+	d.t.Helper()
+	for _, sel := range []string{".note-list", ".note-view", ".note-actions .wide-only"} {
+		if !d.visible(sel) {
+			d.t.Errorf("%s is hidden", sel)
+		}
+	}
+	for _, sel := range []string{".back-link", ".more-menu", `[data-filtered="note-new"]`} {
+		if d.visible(sel) {
+			d.t.Errorf("%s shows", sel)
+		}
+	}
+}
+
+// size returns the size of the first element sel finds.
+func (d *webDriver) size(sel string) (width, height float64) {
+	d.t.Helper()
+	var s struct{ Width, Height float64 }
+	d.execInto(&s, `var r = document.querySelector(`+jsString(sel)+`).getBoundingClientRect();
+		return {width: r.width, height: r.height}`)
+	return s.Width, s.Height
 }
 
 func checkPhone(t *testing.T, d *webDriver, srv string, n *notes.Note) {
@@ -124,10 +220,17 @@ func checkPhone(t *testing.T, d *webDriver, srv string, n *notes.Note) {
 
 	// The editor: the action bar is on screen, the toolbar one row.
 	d.open(fmt.Sprintf("%s/note/%d/edit", srv, n.ID))
+	d.waitEditor("live")
+	if !d.visible(".live-task") {
+		t.Error("editor: no checkbox to check")
+	}
 	d.checkPage("editor")
-	var bar struct{ Top, Bottom, Height float64 }
+	var bar struct{ Top, Bottom, Height, Width, Screen float64 }
 	d.execInto(&bar, `var r = document.querySelector(".editor-actions").getBoundingClientRect();
-		return {top: r.top, bottom: r.bottom, height: innerHeight}`)
+		return {top: r.top, bottom: r.bottom, height: innerHeight, width: r.width, screen: document.documentElement.clientWidth}`)
+	if bar.Width != bar.Screen {
+		t.Errorf("editor: action bar is %v px wide on a %v px screen", bar.Width, bar.Screen)
+	}
 	if bar.Top < 0 || bar.Bottom > bar.Height {
 		t.Errorf("editor: action bar at %v–%v, screen is %v high", bar.Top, bar.Bottom, bar.Height)
 	}
@@ -252,7 +355,20 @@ type webDriver struct {
 	session string // base URL of the session
 }
 
+// newDriver starts a browser with a screen of width×height. Under 700 px it
+// is a phone's touch screen, from there up a desktop's, with a mouse.
 func newDriver(t *testing.T, base string, width, height int, ratio float64, dark bool) *webDriver {
+	t.Helper()
+	return startDriver(t, base, width, height, ratio, dark, width < 700)
+}
+
+// newTouchDriver is newDriver with a touch screen at any width.
+func newTouchDriver(t *testing.T, base string, width, height int, ratio float64, dark bool) *webDriver {
+	t.Helper()
+	return startDriver(t, base, width, height, ratio, dark, true)
+}
+
+func startDriver(t *testing.T, base string, width, height int, ratio float64, dark, touch bool) *webDriver {
 	t.Helper()
 	args := []string{"--headless=new", "--no-sandbox"}
 	if dark {
@@ -263,7 +379,7 @@ func newDriver(t *testing.T, base string, width, height int, ratio float64, dark
 		"goog:chromeOptions": map[string]any{
 			"args": args,
 			"mobileEmulation": map[string]any{"deviceMetrics": map[string]any{
-				"width": width, "height": height, "pixelRatio": ratio, "touch": width < 700,
+				"width": width, "height": height, "pixelRatio": ratio, "touch": touch,
 			}},
 		},
 	}}}
@@ -418,7 +534,7 @@ func (d *webDriver) checkPage(page string) {
 	}
 	var small []string
 	d.execInto(&small, `var small = [];
-		document.querySelectorAll("a[href], button, input:not([type=hidden]), select, textarea, summary, [role=button]").forEach(function (el) {
+		document.querySelectorAll("a[href], button, input:not([type=hidden]), select, textarea, summary, [role=button], [role=checkbox]").forEach(function (el) {
 			// checkVisibility also leaves out what a closed <details> holds.
 			if (!el.checkVisibility({visibilityProperty: true})) return;
 			// The live editor's textarea (#301), out of sight and out of reach.

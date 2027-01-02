@@ -617,7 +617,7 @@ body.web:has(.app-main) {
 	outline-offset: 2px;
 }
 
-/* The note pane's top bar. From 700 px up only its actions show, as a row
+/* The note pane's top bar. On wide screens only its actions show, as a row
    above the note; the back link, the title, New and the ⋯ menu are for
    phones (wide screens have New above the list). */
 .note-bar {
@@ -1707,20 +1707,9 @@ body.web:has(.app-main) {
 	font-weight: 600;
 }
 
-/* Phones (#65): one pane at a time, the note pane with a top bar, and the
-   editor's actions in a bar stuck to the bottom of the screen. */
-@media (width < 700px) {
-	.app-tagline,
-	.settings-label,
-	.logout-label {
-		display: none;
-	}
-
-	body.web:has(.app-main) {
-		height: auto;
-	}
-
-	/* A tap target, as the other buttons are (#160). */
+/* Tap targets (#160, #381): on a small screen, and on a touch screen of any
+   size, the controls inside a note are as large as the other buttons. */
+@media (width < 700px) or (pointer: coarse) {
 	.code-copy {
 		min-width: 44px;
 		min-height: 44px;
@@ -1729,6 +1718,36 @@ body.web:has(.app-main) {
 	/* A block of one line has room for it. */
 	.note-body .code-block pre {
 		min-height: calc(44px + 0.8rem);
+	}
+
+	/* [[links]] and #tags: taller to tap, without spreading the lines. */
+	.note-body a {
+		padding-block: 0.8125rem;
+	}
+
+	.live-task,
+	.remind-done input[type="checkbox"],
+	.note-body input[type="checkbox"] {
+		width: 44px;
+		height: 44px;
+	}
+}
+
+/* Phones (#65): one pane at a time, the note pane with a top bar, and the
+   editor's actions in a bar stuck to the bottom of the screen. A phone in
+   landscape is a short touch screen (#381); the width limit there keeps a
+   tablet out when its keyboard makes the screen short. PHONE in app.js and
+   live.js is the same condition, and the landscape part is used again
+   below. */
+@media (width < 700px) or ((width < 1000px) and (height < 500px) and (pointer: coarse)) {
+	.app-tagline,
+	.settings-label,
+	.logout-label {
+		display: none;
+	}
+
+	body.web:has(.app-main) {
+		height: auto;
 	}
 
 	.app-main {
@@ -1840,9 +1859,10 @@ body.web:has(.app-main) {
 		box-shadow: 0 4px 16px rgb(15 23 42 / 0.2);
 	}
 
-	/* [[links]] and #tags: taller to tap, without spreading the lines. */
-	.note-body a {
-		padding-block: 0.8125rem;
+	/* A phone in landscape can be wider than the text's usual limit (#381). */
+	.editor,
+	.note-body {
+		max-width: none;
 	}
 
 	/* The text fills the screen between the bars. 22rem is roughly the
@@ -1857,13 +1877,6 @@ body.web:has(.app-main) {
 	.editor-text {
 		field-sizing: content;
 		resize: none;
-	}
-
-	.live-task,
-	.remind-done input[type="checkbox"],
-	.note-body input[type="checkbox"] {
-		width: 44px;
-		height: 44px;
 	}
 
 	/* Write / Preview tabs on top, then the toolbar on one row that
@@ -1910,6 +1923,14 @@ body.web:has(.app-main) {
 
 	.editor-actions [data-rename] {
 		display: none;
+	}
+}
+
+/* A phone in landscape has room for one stuck bar above its keyboard (#381):
+   the editor's top bar scrolls away with the page, its action bar stays. */
+@media (700px <= width < 1000px) and (height < 500px) and (pointer: coarse) {
+	.note-view:has(.editor) .note-bar {
+		position: static;
 	}
 }
 
