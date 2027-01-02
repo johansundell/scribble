@@ -24,8 +24,8 @@ import {
 	syntaxTree,
 } from "./vendor/codemirror/codemirror-374ffa80f07b.js";
 
-// The phone breakpoint, as in app.css.
-var PHONE = window.matchMedia("(width < 700px)");
+// The condition for the phone layout, as in app.css.
+var PHONE = window.matchMedia("(width < 700px) or ((width < 1000px) and (height < 500px) and (pointer: coarse))");
 
 // [[links]] and #tags as the server reads them (notes.linkRe, projectRe).
 var NOTE_LINK = /\[\[([^\[\]\n]+)\]\]/g;
@@ -287,7 +287,11 @@ export function mount(form, text) {
 				EditorView.contentAttributes.of({ "aria-label": "Note text", spellcheck: "true", autocorrect: "on", autocapitalize: "sentences" }),
 				// The bars that stick to a phone's screen cover the text.
 				EditorView.scrollMargins.of(function () {
-					return PHONE.matches ? { top: 72, bottom: 80 } : null;
+					if (!PHONE.matches) return null;
+					// In landscape the top bar scrolls away with the page.
+					var bar = document.querySelector(".note-bar");
+					var stuck = bar && getComputedStyle(bar).position === "sticky";
+					return { top: stuck ? 72 : 0, bottom: 80 };
 				}),
 				// Enter continues a list. A pasted URL is the textarea's to
 				// handle, below.

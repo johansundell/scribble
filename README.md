@@ -464,7 +464,8 @@ limit stays. Never set it on a server with notes of your own.
   License), kept in `assets/fonts/nunito/` and fetched only by the styles
   that use it. The styles need a browser from May 2024 or later (CSS
   `light-dark()`). (#87, #270, #338)
-- **On a phone** (below 700 px wide) the app shows one screen at a time: the
+- **On a phone** (below 700 px wide, or a short touch screen: a phone in
+  landscape) the app shows one screen at a time: the
   list, or the open note with "← Notes" to go back (the search and project
   filter stay). New and Edit are at the top; History, Pin note, Auto-link, Share,
   Rename and Delete are under **⋯**. In the editor, Save, Done and Cancel sit in a bar
@@ -863,10 +864,11 @@ Go client and the CLI against a real server. GUI tests drive the window headless
 also against a real server.
 
 The web app's phone checks (`router/web_phone_browser_test.go`) open the login,
-list, note, editor and rename pages in Chrome's phone emulation (375×667 and
-412×915, light and dark). They check that no page scrolls sideways, that tap
-targets are at least 44 px, that the back link works and that the editor's
-action bar is on screen. They need a WebDriver server and are skipped
+list, note, editor and rename pages in Chrome's phone emulation (360×780,
+412×915 and, in landscape, 780×360, light and dark). They check that no page
+scrolls sideways, that tap targets are at least 44 px, that the back link works
+and that the editor's action bar is on screen. They also check that a touch
+tablet keeps both panes, with tap targets as large. They need a WebDriver server and are skipped
 without one; CI starts chromedriver. With Chrome in Docker
 (`selenium/standalone-chrome` on port 4444):
 

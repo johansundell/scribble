@@ -22,8 +22,8 @@ var MAC = /Mac|iPhone|iPad/.test(navigator.platform);
 
 // On phones the textarea grows with the text (#65). app.css does it with
 // field-sizing where the browser has it; grow does it elsewhere. PHONE is
-// app.css's phone breakpoint.
-var PHONE = window.matchMedia("(width < 700px)");
+// app.css's condition for the phone layout.
+var PHONE = window.matchMedia("(width < 700px) or ((width < 1000px) and (height < 500px) and (pointer: coarse))");
 var FIELD_SIZING = window.CSS && CSS.supports("field-sizing", "content");
 
 function grow(text) {
