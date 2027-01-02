@@ -865,11 +865,11 @@ also against a real server.
 
 The web app's phone checks (`router/web_phone_browser_test.go`) open the login,
 list, note, editor and rename pages in Chrome's phone emulation (360×780,
-412×915 and, in landscape, 780×360, light and dark). They check that no page
-scrolls sideways, that tap targets are at least 44 px, that the back link works
-and that the editor's action bar is on screen. They also check that a touch
-tablet keeps both panes, with tap targets as large. They need a WebDriver server and are skipped
-without one; CI starts chromedriver. With Chrome in Docker
+412×915 and both in landscape, light and dark). They check that no page scrolls
+sideways, that tap targets are at least 44 px, that the back link works and that
+the editor's action bar is on screen. They also check that a touch tablet keeps
+both panes, with tap targets as large. They need a WebDriver server and are
+skipped without one; CI starts chromedriver. With Chrome in Docker
 (`selenium/standalone-chrome` on port 4444):
 
 ```sh

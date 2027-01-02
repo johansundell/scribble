@@ -52,7 +52,8 @@ func TestWebPhoneBrowser(t *testing.T) {
 	}{
 		{"Galaxy S22", 360, 780, 3},
 		{"Pixel 10 Pro", 412, 915, 2.625},
-		{"landscape phone", 780, 360, 3},
+		{"Galaxy S22 landscape", 780, 360, 3},
+		{"Pixel 10 Pro landscape", 915, 412, 2.625},
 	} {
 		for _, dark := range []bool{false, true} {
 			name := dev.name + " light"
@@ -219,10 +220,17 @@ func checkPhone(t *testing.T, d *webDriver, srv string, n *notes.Note) {
 
 	// The editor: the action bar is on screen, the toolbar one row.
 	d.open(fmt.Sprintf("%s/note/%d/edit", srv, n.ID))
+	d.waitEditor("live")
+	if !d.visible(".live-task") {
+		t.Error("editor: no checkbox to check")
+	}
 	d.checkPage("editor")
-	var bar struct{ Top, Bottom, Height float64 }
+	var bar struct{ Top, Bottom, Height, Width, Screen float64 }
 	d.execInto(&bar, `var r = document.querySelector(".editor-actions").getBoundingClientRect();
-		return {top: r.top, bottom: r.bottom, height: innerHeight}`)
+		return {top: r.top, bottom: r.bottom, height: innerHeight, width: r.width, screen: document.documentElement.clientWidth}`)
+	if bar.Width != bar.Screen {
+		t.Errorf("editor: action bar is %v px wide on a %v px screen", bar.Width, bar.Screen)
+	}
 	if bar.Top < 0 || bar.Bottom > bar.Height {
 		t.Errorf("editor: action bar at %v–%v, screen is %v high", bar.Top, bar.Bottom, bar.Height)
 	}

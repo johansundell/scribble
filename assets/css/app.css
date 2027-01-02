@@ -617,7 +617,7 @@ body.web:has(.app-main) {
 	outline-offset: 2px;
 }
 
-/* The note pane's top bar. From 700 px up only its actions show, as a row
+/* The note pane's top bar. On wide screens only its actions show, as a row
    above the note; the back link, the title, New and the ⋯ menu are for
    phones (wide screens have New above the list). */
 .note-bar {
@@ -1737,7 +1737,8 @@ body.web:has(.app-main) {
    editor's actions in a bar stuck to the bottom of the screen. A phone in
    landscape is a short touch screen (#381); the width limit there keeps a
    tablet out when its keyboard makes the screen short. PHONE in app.js and
-   live.js is the same condition. */
+   live.js is the same condition, and the landscape part is used again
+   below. */
 @media (width < 700px) or ((width < 1000px) and (height < 500px) and (pointer: coarse)) {
 	.app-tagline,
 	.settings-label,
@@ -1856,6 +1857,12 @@ body.web:has(.app-main) {
 		border-radius: var(--radius);
 		background: var(--surface);
 		box-shadow: 0 4px 16px rgb(15 23 42 / 0.2);
+	}
+
+	/* A phone in landscape can be wider than the text's usual limit (#381). */
+	.editor,
+	.note-body {
+		max-width: none;
 	}
 
 	/* The text fills the screen between the bars. 22rem is roughly the
